@@ -41,13 +41,13 @@ Se adopta **LL(k) predictivo con `k` acotada (k ≤ 2) y sin backtracking**:
 
 ## 2. Contexto: qué ya existe y no se duplica
 
-- **Tokens y tipos** → [`include/t_types.py`](../../../include/t_types.py):
+- **Tokens y tipos** → [`include/t_types/`](../../../include/t_types/):
   `TokenType`, `Token`, `StringValue`/`Interp`, tablas `KEYWORDS`/`DIRECTIVES`.
-- **Nodos del AST** → [`include/ast_nodes.py`](../../../include/ast_nodes.py).
+- **Nodos del AST** → [`include/ast_nodes/`](../../../include/ast_nodes/).
   **Decisión tomada:** el AST permanece como contrato compartido en `include/`
   (junto a `t_types`); el parser lo **importa** y construye instancias
   directamente. El parser *no* redefine ni re-empaqueta nodos.
-- **Errores** → [`error_handler/ParseError.py`](../../../error_handler/ParseError.py):
+- **Errores** → [`error_handler/ParseError/`](../../../error_handler/ParseError/):
   taxonomía completa `PAR000`–`PAR024` (sintaxis, tipos, funciones, `match`,
   memoria, directivas, `extern`…). El parser **lanza** estos errores;
   no crea clases nuevas salvo que aparezca una categoría no cubierta.
@@ -58,40 +58,73 @@ Se adopta **LL(k) predictivo con `k` acotada (k ≤ 2) y sin backtracking**:
 
 ---
 
-## 3. Árbol de carpetas/archivos propuesto
+## 3. Árbol de carpetas/archivos
 
 ```
 V0/src/frontend/parser/
-├── ARQUITECTURA.md          # este documento
-├── __init__.py              # API pública del paquete (parse(tokens) -> AST)
-│
-├── parser.py                # ORQUESTADOR padre (ya existe: se reencuadra)
-├── cursor.py                # Primitivas de cursor sobre list[Token] (+ expect_name)
-├── context.py               # Estado sintáctico compartido durante el parseo
-├── recovery.py              # Recuperación de errores (modo pánico consciente de
-│                            #   profundidad de llaves — ver secc. 9.7; el
-│                            #   'firstsets.py' original se eliminó, sin consumidores)
-│
-├── pratt.py                 # MOTOR Pratt (algoritmo de precedencia)
-├── precedence.py            # Fuente única de binding power + asociatividad
-│
-├── expressions/             # Capa Pratt: handlers por rol del token
-│   ├── __init__.py
-│   ├── registry.py          # TokenType -> (nud, led) enlazado a precedence
-│   ├── nud.py               # Null denotation: átomos y operadores prefijos
-│   └── led.py               # Left denotation: operadores infijos y postfijos
-│
-└── grammar/                 # Capa LL(k): descenso recursivo por dominio
-    ├── __init__.py
-    ├── program.py           # Punto de entrada gramatical (items top-level)
-    ├── declarations.py      # const/mutable, fn, struct, enum, type
-    ├── statements.py        # bloques, expr-stmt, asignación, return
-    ├── control_flow.py      # if/else, while, match/case, break/continue
-    ├── memory.py            # move, free
-    ├── types.py             # anotaciones de tipo
-    ├── patterns.py          # patrones de match/case
-    └── directives.py        # #import/#export/#extern/#test/#from, RAW_BLOCK
+├── ARQUITECTURA.md                 # este documento
+├── __init__.py                     # API pública del paquete (Parser, parse)
+├── context.py                      # Estado sintactico compartido entre ``grammar/`` y ``expressions/`` durante...
+├── cursor.py                       # Cursor sobre ``list[Token]``: unico punto de acceso a la secuencia de tokens.
+├── pratt.py                        # Motor Pratt: bucle de precedencia binaria sobre ``expressions/``.
+├── precedence.py                   # Fuente unica de verdad de la precedencia de operadores infijos.
+├── recovery.py                     # Recuperacion de errores: modo panico consciente de profundidad de llaves.
+├── typed_ast.py                    # Fase **AST-tipado**: resuelve las anotaciones de tipo ESCRITAS en el
+├── expressions/
+│   ├── led.py                      # Construccion de nodos INFIJOS (la mitad ``led`` del bucle de ``pratt.py``).
+│   ├── registry.py                 # Punto unico de acceso a las tablas de despacho de expresiones.
+│   └── nud/                        # Handlers de la posicion PREFIJO de una expresion.
+│       ├── calls.py                # Los argumentos de una llamada.
+│       ├── fstrings.py             # El interior de una f-string: expresiones interpoladas y su formato.
+│       ├── generics.py             # Leer '<...>' tras un nombre: argumentos de tipo o una comparación.
+│       ├── keywords.py             # Primarias con palabra reservada: sizeof, move, cast.
+│       ├── lambda_expr.py          # La lambda: firma, forma corta y forma de bloque.
+│       ├── literals.py             # Literales: enteros, flotantes, caracteres, booleanos, null y cadenas.
+│       ├── names.py                # Nombres, '.campo' de un with y paréntesis de agrupación.
+│       ├── postfix.py              # Los sufijos: '.campo', '(args)', '[i]'.
+│       ├── primary.py              # La tabla de primarias y su punto de entrada.
+│       ├── struct_literal.py       # El literal de struct 'Tipo{ campo: valor }' y cuándo se admite.
+│       └── unary.py                # Operadores prefijos: not, -, ~, &.
+├── grammar/
+│   ├── block.py                    # ``block = "{" { statement } "}"`` -- compartido por ``fn``, ``if``/``else``,
+│   ├── control_flow.py             # Control de flujo: ``if``/``else``, ``while``, ``match``/``case``,
+│   ├── decorators.py               # ``decorator_decl`` GENERALIZADO (EBNF).
+│   ├── directives.py               # Directivas (``#import``/``#export``/``#from``) e interoperabilidad
+│   ├── enums.py                    # ``enum_decl`` (EBNF):
+│   ├── errors.py                   # Manejo de errores por EXCEPCIONES: ``throw``, ``try``/``catch`` (EBNF).
+│   ├── functions.py                # ``function_decl`` (EBNF).
+│   ├── memory.py                   # Modelo de memoria: *ownership + move-semantics* (EBNF).
+│   ├── modifiers.py                # Prefijo de modificadores de un item top-level y despacho del item.
+│   ├── prefixes.py                 # Prefijos opcionales de una declaración: visibilidad y especificador.
+│   ├── program.py                  # Punto de entrada gramatical: ``program = { top_level } EOF`` (EBNF).
+│   ├── structs.py                  # ``struct_decl`` (EBNF). Nombre AL FINAL (estilo C):
+│   ├── testing.py                  # Las pruebas: ``test`` y ``expect`` (EBNF).
+│   ├── traits.py                   # ``@trait`` -> declaración de un contrato (``TraitDecl``).
+│   ├── with_stmt.py                # ``with``: un recurso, un guardián o un receptor con ámbito.
+│   ├── statements/                 # ``statement`` dispatch + ``var_decl`` + ``type_decl`` + ``expr_stmt``
+│   │   ├── container_decl.py       # La declaración con capacidad 'int vec.Vector v[5];'.
+│   │   ├── dispatch.py             # La tabla de sentencias y su punto de entrada.
+│   │   ├── expr_stmt.py            # La sentencia de expresión (y x++/x--).
+│   │   ├── import_binding.py       # Ligar un módulo a un nombre (const io = #import IO;).
+│   │   ├── lookahead.py            # Mirar adelante para decidir qué sentencia empieza (declaración, tipo, expre...
+│   │   ├── misuse.py               # Errores con pista: mutable, visibilidad, especificador y ptr prefijo mal pu...
+│   │   ├── special.py              # Sentencias que empiezan por with, fn o '('.
+│   │   ├── type_decl.py            # La declaración de tipos (const type T;).
+│   │   └── var_decl.py             # La declaración de variables.
+│   └── types/                      # ``type = base_type { type_suffix }`` (EBNF).
+│       ├── base_type.py            # Los tipos base y sus sufijos (ptr, mutable, ?).
+│       ├── function_type.py        # El tipo función fn(A) -> R.
+│       ├── names.py                # Nombres cualificados (a.b.C).
+│       └── type_params.py          # Parámetros de tipo con cotas (<T: Ord>) y argumentos de tipo (<int>).
+└── parser/                         # Parser de suriaX: orquestador.
+    ├── dumps.py                    # Los volcados de cada fase (tokens, JSON, HIR, Semántica).
+    ├── parser.py                   # El Parser: la entrada del análisis sintáctico.
+    └── stages.py                   # La directiva #test <fase> y --emit-stage: correr una fase y volcarla.
 ```
+
+El árbol sale del disco (la primera línea del docstring de cada archivo):
+un archivo, una responsabilidad. Si una regla falla, el nombre del archivo
+dice dónde mirar: `nud/struct_literal.py`, `statements/var_decl.py`...
 
 ---
 
@@ -104,8 +137,11 @@ Expone la única función que el resto del compilador consume:
 `parse(tokens: list[Token]) -> ASTNode`. Oculta la estructura interna: `main.py`
 y fases posteriores no deben conocer `pratt`, `grammar` ni `cursor`.
 
-#### `parser.py` — Orquestador padre
+#### `parser/` — Orquestador padre
 El equivalente a `lexer.py`. **No** contiene reglas gramaticales: coordina.
+Es un paquete de tres archivos: `parser.py` (la clase `Parser`), `stages.py`
+(la directiva `#test <fase>` y `--emit-stage`) y `dumps.py` (los volcados de
+cada fase); `Parser` compone los dos últimos como mixins.
 - Construye el `Cursor` y el `Context` a partir de la `list[Token]`.
 - Atiende las **directivas de prueba** ya implementadas (`#test lexer`) y su
   volcado de tokens (código actual conservado).
@@ -164,7 +200,7 @@ Mapea `TokenType -> (nud_handler, led_handler)` y enlaza cada operador con su
 binding power de `precedence.py`. Es la "tabla de despacho" que consulta
 `pratt.py`. Registrar un operador nuevo = una entrada aquí (extensibilidad).
 
-#### `expressions/nud.py` — Null denotation (prefijos / átomos)
+#### `expressions/nud/` — Null denotation (prefijos / átomos)
 Handlers para tokens que **abren** una expresión sin operando izquierdo:
 - literales (`INT_LIT`, `FLOAT_LIT`, `STRING_LIT` con interpolación, `CHAR_LIT`,
   `TRUE`, `FALSE`, `NULL`), `IDENTIFIER`, `DUNDER`;
@@ -190,7 +226,7 @@ Bindings (`const`/`mutable`), funciones (`fn`, firma con `->` y tipo de retorno)
 `struct`, `enum` y `type`. Emite `PAR016`/`PAR017` ante firmas o cuerpos mal
 formados. Consume los modificadores/decoradores pendientes de `context.py`.
 
-#### `grammar/statements.py` — Sentencias
+#### `grammar/statements/` — Sentencias
 Bloques `{ … }`, sentencia-expresión (delega en `pratt.py`), asignaciones a nivel
 de sentencia, `return`, y el terminador `;` (`PAR004`). Es el despachador de
 sentencias dentro de un bloque.
@@ -206,7 +242,7 @@ sentencias del modelo (la destrucción por defecto no tiene sintaxis: ocurre al
 cerrar el ámbito). Define la **forma sintáctica**; la validación de propiedad
 es semántica. Emite `PAR021`.
 
-#### `grammar/types.py` — Anotaciones de tipo
+#### `grammar/types/` — Anotaciones de tipo
 Analiza posiciones de tipo (`name: T`, retorno `-> T`, campos de `struct`):
 tipos primitivos (`int float char str bool void`), nominales (`IDENTIFIER`),
 `ptr T`, `T?` (nullable), tipo de función. Exige la anotación donde el lenguaje
@@ -226,44 +262,44 @@ desconocida/mal ubicada), `PAR024` (bloque `extern` inválido).
 
 ## 5. Cobertura de **todos** los tokens → módulo responsable
 
-Cada `TokenType` de [`t_types.py`](../../../include/t_types.py) tiene un dueño.
+Cada `TokenType` de [`t_types.py`](../../../include/t_types/) tiene un dueño.
 Algunos tokens aparecen en dos roles (p. ej. un keyword de tipo que también
 inicia una declaración): se anota el matiz.
 
 | Token(s) | Módulo responsable | Rol |
 |----------|--------------------|-----|
-| `IDENTIFIER` | `expressions/nud.py` · `grammar/types.py` | átomo de expresión / nombre de tipo nominal |
-| `INT_LIT` `FLOAT_LIT` `CHAR_LIT` `STRING_LIT` | `expressions/nud.py` | literales (string resuelve `Interp` recursivamente) |
-| `TRUE` `FALSE` `NULL` | `expressions/nud.py` | literales atómicos |
-| `DUNDER` | `expressions/nud.py` · `grammar/declarations.py` | identificador especial `__x__` |
-| `VOID` `BOOL` `INT` `FLOAT` `CHAR` `STR` | `grammar/types.py` | tipos primitivos en posición de tipo |
+| `IDENTIFIER` | `expressions/nud/` · `grammar/types/` | átomo de expresión / nombre de tipo nominal |
+| `INT_LIT` `FLOAT_LIT` `CHAR_LIT` `STRING_LIT` | `expressions/nud/` | literales (string resuelve `Interp` recursivamente) |
+| `TRUE` `FALSE` `NULL` | `expressions/nud/` | literales atómicos |
+| `DUNDER` | `expressions/nud/` · `grammar/declarations.py` | identificador especial `__x__` |
+| `VOID` `BOOL` `INT` `FLOAT` `CHAR` `STR` | `grammar/types/` | tipos primitivos en posición de tipo |
 | `TYPE` | `grammar/declarations.py` | keyword `type` que declara un tipo |
 | `CONST` `MUTABLE` | `grammar/declarations.py` (+ `context.py`) | modificadores de binding |
 | `FUNCTION` | `grammar/declarations.py` | `fn` + firma |
 | `STRUCT` `ENUM` | `grammar/declarations.py` | declaración de tipos compuestos |
-| `SIZEOF` | `expressions/nud.py` | `sizeof(T)` como expresión |
+| `SIZEOF` | `expressions/nud/` | `sizeof(T)` como expresión |
 | `IF` `ELSE` `WHILE` `RETURN` `BREAK` `CONTINUE` | `grammar/control_flow.py` | sentencias de control |
 | `MATCH` `CASE` | `grammar/control_flow.py` (+ `grammar/patterns.py`) | selección + patrones |
-| `TEST` | `expressions/nud.py` | función nativa `test(...)` (≠ directiva `#test`) |
+| `TEST` | `expressions/nud/` | función nativa `test(...)` (≠ directiva `#test`) |
 | `MOVE` `FREE` | `grammar/memory.py` | modelo ownership + move |
-| `POINTER` (`ptr`) | `grammar/types.py` · `grammar/memory.py` | tipo puntero / expresión |
-| `ADDRESS` (`&`) | `expressions/nud.py` (memoria) | prefijo address-of |
-| `NULLABLE` (`?`) | `grammar/types.py` · `expressions/led.py` | tipo `T?` / postfijo |
+| `POINTER` (`ptr`) | `grammar/types/` · `grammar/memory.py` | tipo puntero / expresión |
+| `ADDRESS` (`&`) | `expressions/nud/` (memoria) | prefijo address-of |
+| `NULLABLE` (`?`) | `grammar/types/` · `expressions/led.py` | tipo `T?` / postfijo |
 | `ASSIGN` (`=`) | `expressions/led.py` | asignación (asoc. derecha) |
 | `PLUS` `MINUS` | `expressions/led.py` (binario) · `nud.py` (unario) | aritmético / signo |
 | `MULTIPLY` `DIVIDE` | `expressions/led.py` | aritmético binario |
 | `EQUAL` `NOT_EQUAL` `LESS` `LESS_EQUAL` `GREATER` `GREATER_EQUAL` | `expressions/led.py` | comparación |
 | `AND` `OR` | `expressions/led.py` | lógicos binarios |
-| `NOT` | `expressions/nud.py` | lógico prefijo |
-| `ARROW` (`->`) | `grammar/declarations.py` · `grammar/types.py` | retorno de firma / tipo función |
-| `L_PAREN` | `expressions/nud.py` (grupo) · `led.py` (llamada) | agrupación / llamada |
+| `NOT` | `expressions/nud/` | lógico prefijo |
+| `ARROW` (`->`) | `grammar/declarations.py` · `grammar/types/` | retorno de firma / tipo función |
+| `L_PAREN` | `expressions/nud/` (grupo) · `led.py` (llamada) | agrupación / llamada |
 | `L_BRACKET` | `expressions/led.py` (indexado) · `nud.py` (literal) | índice / literal de arreglo |
-| `L_BRACE` | `grammar/statements.py` · `declarations.py` · `control_flow.py` | bloque / cuerpo |
+| `L_BRACE` | `grammar/statements/` · `declarations.py` · `control_flow.py` | bloque / cuerpo |
 | `R_PAREN` `R_BRACKET` `R_BRACE` | consumidos vía `cursor.expect` por su apertura | cierre de delimitador |
 | `DOT` | `expressions/led.py` | acceso a miembro |
 | `COMMA` | parsers de listas (args/params/campos) vía `cursor` | separador |
-| `SEMICOLON` | `grammar/statements.py` | terminador de sentencia |
-| `COLON` | `grammar/types.py` · `patterns.py` · `control_flow.py` | anotación / `case X:` |
+| `SEMICOLON` | `grammar/statements/` | terminador de sentencia |
+| `COLON` | `grammar/types/` · `patterns.py` · `control_flow.py` | anotación / `case X:` |
 | `DECORATOR` (`@`) | `grammar/program.py` · `declarations.py` (+ `context.py`) | decorador sobre declaración |
 | `DIRECTIVE` (`#`) | `grammar/directives.py` | directivas del compilador |
 | `RAW_BLOCK` | `grammar/directives.py` | cuerpo crudo de `#extern cpp{}` |
@@ -287,10 +323,10 @@ main.py
                     │                  ├─ registry (nud/led)     │
                     │                  └─ precedence             │
                     │      └─ al necesitar un tipo/patrón:       │
-                    │            grammar/types.py · patterns.py  │
+                    │            grammar/types/ · patterns.py  │
                     └─ ante error: recovery.py (sync) ───────────┘
         ↓
-  AST (nodos de include/ast_nodes.py)
+  AST (nodos de include/ast_nodes/)
 ```
 
 Puntos clave de la interacción:
@@ -329,7 +365,7 @@ Puntos clave de la interacción:
 2. `precedence.py` + `pratt.py` + `expressions/` — expresiones aritméticas y de
    comparación (verificables de forma aislada, p. ej. vía una directiva
    `#test parser expr`).
-3. `firstsets.py` + `grammar/statements.py` + `grammar/types.py` — sentencias y
+3. `firstsets.py` + `grammar/statements/` + `grammar/types/` — sentencias y
    anotaciones.
 4. `grammar/functions.py` + `control_flow.py` — funciones y flujo.
 5. `grammar/memory.py` + `directives.py` — dominios avanzados.
@@ -380,7 +416,7 @@ Cada ajuste está documentado en el docstring del módulo que lo implementa:
    `var_decl` (exige tipo) ni por `import_dir`/`from_dir` (sentencias
    standalone, no expresiones). Se añadió el nodo
    `ast_nodes.ImportBinding` y detección por lookahead puro
-   (`IDENTIFIER ASSIGN DIRECTIVE`) en `grammar/statements.py`, sin tocar
+   (`IDENTIFIER ASSIGN DIRECTIVE`) en `grammar/statements/`, sin tocar
    `var_decl` ni la gramática de expresiones.
 
 ### 9.3 Bug crítico corregido: progreso garantizado en `recovery.py`
@@ -418,7 +454,7 @@ un tipo nominal se resuelve solo hasta su nombre
 hay interpolación (camino rápido, mismo que ya optimizaba el lexer con
 `StringValue.is_interpolated`). Con interpolación, produce
 `ast_nodes.InterpolatedString`: cada `{expr}` se re-tokeniza y re-parsea de
-forma aislada (`expressions/nud.py::_parse_interp`, vía
+forma aislada (`expressions/nud/::_parse_interp`, vía
 `src/frontend/lexer/lexer.tokenize`) — el EBNF es explícito en que el lexer
 solo delimita el texto crudo y el análisis es responsabilidad del parser. Las
 posiciones (`ln`/`col`) del sub-árbol resultante se reubican a la posición
@@ -453,7 +489,7 @@ función, nombre de variable, nombre de región, y el miembro de un
 nuevo, `Cursor.expect_name()` (acepta `IDENTIFIER` **o** `DUNDER`), aplicado
 uniformemente en los 11 sitios afectados (`cursor.py`, `structs.py`,
 `enums.py`, `functions.py`, `memory.py`, `statements.py`,
-`expressions/nud.py`). Las posiciones de nombre de librería/alias en
+`expressions/nud/`). Las posiciones de nombre de librería/alias en
 `directives.py` (`#import`/`#export`/`#from`) se dejaron **sin cambiar** a
 propósito: no son parte del sistema de hooks, son identificadores de
 módulo.

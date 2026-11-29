@@ -215,7 +215,7 @@ mismas llamadas de Windows que usa Python); la prueba diferencial la compara
 con el intérprete, que usa `os.path` tal cual.
 
 Implementaciones:
-- el intérprete: `runtime/interpreter/intrinsics.py`;
+- el intérprete: `runtime/interpreter/intrinsics/`;
 - la VM: `llamada_al_sistema` en `backend/src/vm.cpp` (y `backend/src/rutas.cpp`).
 
 La lista completa —cada llamada, su firma y qué motor la cumple— está en
@@ -231,7 +231,7 @@ El target web no las tiene y rechaza la librería al compilar.
 `mem` publica las primitivas crudas de memoria como **hooks** (`__reserve__`,
 `__copy__`, `__release__`, `__take__`, `__move__`), por el mismo patrón
 *prototipo + intrínseco* que `__write__`: un
-`fn` sin cuerpo que el host implementa (`runtime/interpreter/intrinsics.py`
+`fn` sin cuerpo que el host implementa (`runtime/interpreter/intrinsics/`
 en el intérprete; la VM, con sus propias instrucciones de memoria). Añadir un
 hook así **no toca el compilador** — es la vía para no cablear cada dunder en
 la Semántica. Sobre `mem` se construye un vector (reservar un bloque contiguo,

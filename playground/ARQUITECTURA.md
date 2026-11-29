@@ -19,7 +19,8 @@ el mismo vocabulario**.
 ```
  presentación   static/            la página: pide por HTTP y dibuja
  ───────────────────────────────────────────────────────────────── HTTP + JSON
- transporte     server.py          rutas, cabeceras, límites, errores HTTP
+ transporte     server.py          la entrada (python playground/server.py)
+                transport/         rutas, cabeceras, límites, errores HTTP
  aplicación     capas/aplicacion   a quién se le pide qué y cómo se junta
  adaptadores    capas/compilador   el compilador ── import ──▶ V0/driver
                 capas/web          el target web ── proceso ─▶ node web/main.ts
@@ -39,7 +40,8 @@ adaptadores, la aplicación le pregunta a cada uno por separado.
 | Pieza | Responsabilidad | No hace |
 |---|---|---|
 | [`static/`](static/) | Dibujar lo que llega. | Clasificar tokens, explicar errores, decidir si algo compila. |
-| [`server.py`](server.py) | HTTP: validar la petición, límites, cabeceras, errores de transporte. | Compilar. |
+| [`server.py`](server.py) | La entrada: el comando de despliegue y `import server`. | Nada más: reexporta `transport/`. |
+| [`transport/`](transport/) | HTTP: validar la petición, límites, cabeceras, errores de transporte. Un archivo por pieza: `settings` (rutas, límites, CSP), `responses` (cuerpo, cabeceras, RFC 9457), `routing` (GET/POST/OPTIONS, 405), `endpoints` (contrato del lenguaje, lectura del fuente), `check` (`--check`), `entry` (levantar el servidor). | Compilar. |
 | [`capas/aplicacion.py`](capas/aplicacion.py) | Orquestar: compilar, pasarle el `.phir` al target, juntar la respuesta. | Hablar HTTP, lanzar procesos. |
 | [`capas/compilador.py`](capas/compilador.py) | Llamar al compilador de uno en uno y convertir su fallo en un estado. | Saber del target web. |
 | [`capas/web.py`](capas/web.py) | Lanzar node, leer su informe y convertir cada forma de fallar en un estado. | Saber del compilador de Python. |

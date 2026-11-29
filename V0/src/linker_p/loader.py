@@ -11,7 +11,7 @@ correcto importado con el nombre equivocado se cachea igual (es válido), y
 un import posterior con el nombre correcto lo encuentra sin reparsear.
 
 Las declaraciones de la librería se recolectan con la MISMA pasada 1 del
-consumidor (``semantic/collect.py``) pero en un contexto propio: su scope
+consumidor (``semantic/collect/``) pero en un contexto propio: su scope
 global queda AISLADO del que la importa (cero polución de namespaces).
 """
 
@@ -80,7 +80,7 @@ def parse_and_collect(
     ``lib`` solo se usa para ubicar diagnósticos: el nombre público que sale
     de aquí es SIEMPRE el del ``#export`` del archivo.
     """
-    # imports diferidos: este paquete se usa desde 'semantic/collect.py' y el
+    # imports diferidos: este paquete se usa desde 'semantic/collect/' y el
     # pipeline de parseo importa medio frontend; cargarlo solo cuando de
     # verdad hay un '#import' que resolver (mismo patron que '#test sem').
     from ..frontend.lexer import source_reader

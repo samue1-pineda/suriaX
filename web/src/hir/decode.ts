@@ -1,8 +1,8 @@
 /**
  * Deserializador del HIR: bytes de un `.phir` -> {@link Module}.
  *
- * Es la contraparte exacta de `V0/src/HIR/emmit_IR.py` y el equivalente web
- * de `runtime/interpreter/loader.py`. Mismo contrato que el loader del
+ * Es la contraparte exacta de `V0/src/HIR/emmit_IR/` y el equivalente web
+ * de `runtime/interpreter/loader/`. Mismo contrato que el loader del
  * intérprete:
  *
  *  1. parsear los bytes como `Module`;
@@ -314,7 +314,7 @@ let TYPE_POOL: readonly (Type | null)[] = [];
  * MISMO módulo que su v2, los tipos inline entran al pool en el orden del
  * emisor (`emmit_IR._type_id`): el de cada nodo antes que el de sus hijos y,
  * en una lambda, parámetros, retorno y cuerpo (ver `prescanLambdaV1`). Es la
- * misma regla que `V0/src/HIR/schema_v1.py` y `backend/src/schema_v1.cpp`.
+ * misma regla que `V0/src/HIR/schema_v1/` y `backend/src/schema_v1.cpp`.
  */
 let V1_POOL: { readonly ids: Map<string, number> } | null = null;
 

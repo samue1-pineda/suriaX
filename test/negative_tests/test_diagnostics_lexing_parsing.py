@@ -98,11 +98,11 @@ def test_a_based_literal_has_no_exponent():
 def test_the_literal_and_parse_float_give_the_same_double():
     # el 'float()' que hay detras de text.parse_float en el interprete; la
     # VM usa strtod, que redondea igual (redondeo correcto)
-    from runtime.interpreter.intrinsics import _flotante_de
+    from runtime.interpreter.intrinsics import _parse_float_text
     for text in ("1e3", "2.5e-3", "1E+10", "1e300", "1e-310", "3.25", "0.1e1"):
-        assert _single_token(text)[1] == _flotante_de(text), text
+        assert _single_token(text)[1] == _parse_float_text(text), text
     # el literal rechaza lo que se perderia; la funcion, que lee datos, no
-    assert _flotante_de("1e-400") == 0.0
+    assert _parse_float_text("1e-400") == 0.0
 
 
 def test_a_float_that_overflows_is_an_error():

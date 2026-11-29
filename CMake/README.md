@@ -176,7 +176,7 @@ leen dos consumidores:
   `CMAKE_CXX_STANDARD_REQUIRED ON` y `CMAKE_CXX_EXTENSIONS OFF`. Sin
   extensiones, `gnu++20` no cuenta como C++20, y GCC, Clang y MSVC compilan
   el mismo lenguaje.
-- **[`runtime/extern_cpp.py`](../runtime/extern_cpp.py)** lo pasa como
+- **[`runtime/extern_cpp/`](../runtime/extern_cpp/)** lo pasa como
   `-std=c++20`.
 
 No es una opción. Si se pasa `-DSURIAX_CXX_STANDARD=23`, la configuración se

@@ -1,4 +1,4 @@
-"""La vista legible del HIR (``--hir-pretty``, ``V0/src/HIR/pretty.py``).
+"""La vista legible del HIR (``--hir-pretty``, ``V0/src/HIR/pretty/``).
 
 Lo que se fija aquí no es el formato exacto —cambiará— sino las propiedades
 que la hacen útil: que muestre el PROGRAMA (no el árbol del protobuf), que

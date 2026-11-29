@@ -1,5 +1,5 @@
 """HTIMS: escaneo estático de las declaraciones en Python
-(``htims/declarations.py``).
+(``htims/declarations/``).
 
 El test que MANDA en este archivo es
 :func:`test_escanear_no_ejecuta_el_archivo`: la garantía de que compilar un
@@ -258,8 +258,8 @@ def test_vocabulario_reservado_sincronizado_con_la_semantica():
 
     esperado = {f"__{name}__" for name in HOOK_SPECS}
     assert set(declarations.RESERVED_HOOKS) == esperado, (
-        "el vocabulario fijo cambió en semantic/hooks.py: actualiza "
-        "RESERVED_HOOKS en htims/declarations.py")
+        "el vocabulario fijo cambió en semantic/hooks/: actualiza "
+        "RESERVED_HOOKS en htims/declarations/")
 
 
 def test_htims_no_importa_el_frontend():

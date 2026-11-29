@@ -45,7 +45,7 @@ si alguno no dice lo mismo que esta tabla, falla.
    librería que corresponda (un área nueva de `sistema` es un archivo nuevo
    en `lib/sistema/`).
 2. Su implementación en el intérprete: una entrada en `REGISTRY`
-   (`runtime/interpreter/intrinsics.py`).
+   (`runtime/interpreter/intrinsics/`).
 3. Su fila aquí. La VM y el target web pueden llegar después: la tabla dice
    dónde está y dónde no, y la prueba lo comprueba.
 

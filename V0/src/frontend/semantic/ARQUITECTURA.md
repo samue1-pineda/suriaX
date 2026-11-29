@@ -40,9 +40,9 @@ con una responsabilidad cerrada:
 
 | # | Pasada | Módulo | Qué resuelve |
 |---|--------|--------|---------------|
-| 1 | **Recolección** | `collect.py` | Registra todo símbolo de nivel superior (`fn`, `struct`, `enum`, imports) en el scope global, **antes** de mirar ningún cuerpo. |
-| 2 | **Resolución de scopes** | `scope_resolver.py` | Recorre cuerpos de función; scope por bloque; resuelve cada `Identifier`/`Assignment`/`MemberAccess`; valida mutabilidad (`const`); y **enlaza los tipos nominales** con `TypeBinder` (`type_resolver.py`). |
-| 3 | **Memoria ligera** | `memory_check.py` | Move-semantics y pertenencia a región — **deliberadamente no exhaustivo**, ver secc. 4. |
+| 1 | **Recolección** | `collect/` | Registra todo símbolo de nivel superior (`fn`, `struct`, `enum`, imports) en el scope global, **antes** de mirar ningún cuerpo. |
+| 2 | **Resolución de scopes** | `scope_resolver.py` | Recorre cuerpos de función; scope por bloque; resuelve cada `Identifier`/`Assignment`/`MemberAccess`; valida mutabilidad (`const`); y **enlaza los tipos nominales** con `TypeBinder` (`type_resolver/`). |
+| 3 | **Memoria ligera** | `memory_check/` | Move-semantics y pertenencia a región — **deliberadamente no exhaustivo**, ver secc. 4. |
 
 **Fueron cuatro.** El enlace de tipos era una pasada aparte con su propio
 recorrido PLANO, y ahí estaba el problema: validar un tipo exige saber qué
@@ -72,7 +72,7 @@ más barato que 1 pasada con retrocesos.
 
 ## 2. Contexto: qué ya existe y no se duplica
 
-- **AST y AST-tipado** → [`include/ast_nodes.py`](../../../include/ast_nodes.py):
+- **AST y AST-tipado** → [`include/ast_nodes/`](../../../include/ast_nodes/):
   la Semántica **consume** `Program` tal como lo deja `parser/typed_ast.py`
   (con `restype`/`return_restype` ya resueltos desde anotaciones explícitas).
   No reconstruye nodos; **anota** (mismo patrón mutable-en-sitio que
@@ -90,50 +90,149 @@ más barato que 1 pasada con retrocesos.
   diagnóstico de *tipos* — son exactamente las categorías que necesita el
   `TypeService` (secc. 5) y ya existen con código estable. **No** se
   duplica una jerarquía paralela `SEM-tipos`.
-- **Errores nuevos** → `error_handler/SemanticError.py` (a crear, secc. 6):
+- **Errores nuevos** → `error_handler/SemanticError/` (a crear, secc. 6):
   cubre lo que ASTError **no** cubre: símbolos (no declarado, duplicado),
   mutabilidad (`const` reasignado), y memoria (move/región). Estas
   categorías no existen hoy en ningún archivo de `error_handler/`.
 - **Patrón de referencia** → el **parser**
-  ([`parser/parser.py`](../parser/parser.py) + [`parser/grammar/`](../parser/grammar/)):
+  ([`parser/parser/`](../parser/parser/) + [`parser/grammar/`](../parser/grammar/)):
   orquestador padre + subpaquete con un archivo por responsabilidad, cursor
   (aquí: tabla de símbolos) compartido por referencia entre todas las
   pasadas. La Semántica replica esta filosofía.
 
 ---
 
-## 3. Árbol de carpetas/archivos propuesto
+## 3. Árbol de carpetas/archivos
 
 ```
 V0/src/frontend/semantic/
-├── ARQUITECTURA.md          # este documento
-├── __init__.py              # API pública: analyze(program) -> (SymbolTable, errors)  [IMPLEMENTADO]
-│
-├── semantic.py               # ORQUESTADOR: corre las pasadas en orden,
-│                              #   atiende '#test sem' (vuelca símbolos/diagnósticos)  [IMPLEMENTADO — parcial, secc. 12]
-├── context.py                # Estado compartido entre pasadas (scope actual,
-│                              #   función actual, acumulador de errores)  [IMPLEMENTADO]
-│
-├── symbol_table.py           # Estructura CENTRAL: Symbol, Scope, SymbolTable  [IMPLEMENTADO]
-├── hooks.py                   # Vocabulario y lógica de métodos "dunder" como
-│                              #   HOOKS de tipo (__free__/__make__/__sizeof__/
-│                              #   __print__/__len__), firma COMPLETA  [IMPLEMENTADO, secc. 12–13]
-├── type_service.py           # Interfaz de consulta de tipos (secc. 5) — la
-│                              #   pieza que la futura Fase 3 (sistema de tipos)
-│                              #   extenderá sin tocar sus llamadores  [IMPLEMENTADO]
-│                              # (la resolución REAL de .libsrx vive FUERA de
-│                              #  esta fase: `src/linker_p/`, el linker de
-│                              #  librerías nativas — secc. 13.2)
-│
-├── collect.py                 # Pasada 1: símbolos de nivel superior + hooks + imports  [IMPLEMENTADO]
-├── type_resolver.py           # TypeBinder: enlace de tipos nominales (+ __sizeof__), lo usa scope_resolver  [IMPLEMENTADO]
-├── scope_resolver.py          # Pasada 3: scopes de bloque + resolución de
-│                              #   nombres + mutabilidad (inline, ver secc. 4.3)
-│                              #   + despacho de hooks (secc. 13.3)  [IMPLEMENTADO]
-└── memory_check.py            # Pasada 4: move (ligero, ver secc. 4)  [IMPLEMENTADO]
+├── ARQUITECTURA.md                       # este documento
+├── __init__.py                           # API pública: analyze(program) -> (SymbolTable, errors)
+├── bounds.py                             # Cotas de los parametros de tipo (``<T: Ord + Contrato>``).
+├── context.py                            # Estado compartido entre las pasadas de la fase Semántica.
+├── extensions.py                         # Vocabulario de hooks aportado por el PROYECTO (HTIMS) -> ``HookSpec``.
+├── index.py                              # El ÍNDICE de un archivo: lo que un editor necesita para hover, ir a la
+├── scope_resolver.py                     # Pasada 3 — Resolución de scopes, nombres, mutabilidad y llamadas.
+├── semantic.py                           # Semántica de suriaX: orquestador.
+├── traits.py                             # Traits: contratos definidos por el usuario, verificados por el compilador.
+├── collect/                              # Pasada 1 — Recolección: símbolos de nivel superior al scope global.
+│   ├── dispatch.py                       # La tabla de la pasada 1 y su entrada.
+│   ├── functions.py                      # Funciones y globales.
+│   ├── hooks/                          # Hooks y dunders: firma, dueño y los hooks nativos de los enums simples.
+│   ├── imports.py                        # Imports: ligar un módulo, sus miembros visibles y la regla de paquete.
+│   ├── registry.py                       # Registrar un tipo y sus parámetros en el ámbito global; resolver cotas.
+│   ├── traits.py                         # Traits y la conformidad que declara @impl(Contrato).
+│   └── types.py                          # Structs, enums y tipos opacos.
+├── hooks/                                # Vocabulario y lógica de los métodos "dunder" (``__foo__``) como *hooks* de...
+│   ├── owner.py                          # De qué tipo es dueño un hook.
+│   ├── validation.py                     # Validar la firma de un hook declarado.
+│   └── vocabulary.py                     # El vocabulario fijo de hooks y su firma.
+├── memory_check/                         # Pasada 3 — Verificación LIGERA de la PROPIEDAD (intra-función).
+│   ├── checker.py                        # El verificador de propiedad: compone sentencias, expresiones y estado.
+│   ├── entry.py                          # La entrada de la pasada.
+│   ├── expressions.py                    # Recorrer expresiones y registrar cada uso.
+│   ├── marks.py                          # Marcar un valor como movido o liberado, y saber si ya no es suyo.
+│   ├── paths.py                          # Rutas de valores (a.b.c) y salidas de un bloque.
+│   ├── state.py                          # El estado de un valor en la verificación: movido, liberado, y por dónde se...
+│   └── statements.py                     # Recorrer sentencias y bloques.
+├── resolution/                           # Resolución de scopes de la Semántica (pasada 3), partida por responsabilidad.
+│   ├── assignment.py                     # Asignación: destinos que se pueden escribir, por qué uno es de solo lectura
+│   ├── constants.py                      # Constantes compartidas por la resolución.
+│   ├── drops.py                          # Destrucción: qué valores tienen destructor y los drops que el compilador
+│   ├── enums.py                          # Consultas sobre enums: sus variantes, sus instancias genéricas y la
+│   ├── hook_dispatch.py                  # Despacho de hooks: print/len/hash y demás sobre el tipo del valor.
+│   ├── lambdas.py                        # Lambdas y funciones como valores: capturas, dónde vale una lambda y los
+│   ├── literals.py                       # Literales: escalares, f-strings y literales de struct con sus campos.
+│   ├── node_utils.py                     # Funciones puras sobre nodos del AST.
+│   ├── records.py                        # Registros de datos de la resolución (el marco de una lambda, una posición).
+│   ├── resolver.py                       # Pasada 3 — Resolución de scopes, nombres, mutabilidad y llamadas.
+│   ├── toplevel_checks.py                # Comprobaciones de nivel superior que corren antes de los cuerpos.
+│   ├── type_utils.py                     # Funciones puras sobre tipos.
+│   ├── access/                           # Acceso: nombres, '&', índices, miembros y campos, también de módulos
+│   │   ├── address.py                    # '&x' y el préstamo de un elemento.
+│   │   ├── index.py                      # Índices: a[i] y el tipo del índice.
+│   │   ├── members.py                    # Miembros: x.f, métodos como valores, miembros de módulos y de tipos.
+│   │   ├── mixin.py                      # Acceso a nombres, direcciones, índices y miembros. La clase que compone los...
+│   │   └── names.py                      # Nombres: identificadores, cadenas de imports y tipos nombrados.
+│   ├── bound_checks/                     # Cotas: el entorno de cotas de un genérico y su comprobación en cada
+│   │   ├── checks.py                     # Comprobar las cotas de un tipo y de una llamada.
+│   │   ├── environment.py                # El entorno de cotas de un genérico.
+│   │   ├── failures.py                   # El diagnóstico de una cota que falta.
+│   │   └── mixin.py                      # Cotas, compuestas de sus partes. La clase que compone los sub-mixins de est...
+│   ├── calls/                            # Llamadas: a funciones, a valores función, a métodos y a campos; aridad y
+│   │   ├── arguments.py                  # Aridad y argumentos de una llamada, también de métodos y genéricos parciales.
+│   │   ├── dispatch.py                   # Despacho de una llamada: a una función, a un valor función o a algo que no...
+│   │   ├── members.py                    # Llamadas a métodos y a campos: x.m(), sobre primitivos y sobre un T sin cota.
+│   │   ├── mixin.py                      # Las llamadas, compuestas de sus partes. La clase que compone los sub-mixins...
+│   │   └── type_range.py                 # min(T)/max(T): el rango de un tipo numérico.
+│   ├── conversions/                      # Conversiones y asignabilidad: cast, sizeof, literales con rango y cómo se
+│   │   ├── assignability.py              # Asignabilidad y cómo se escribe un tipo en un mensaje.
+│   │   ├── casts.py                      # cast<T> y sizeof.
+│   │   ├── literal_coercion.py           # Literales con rango: cuándo un literal entra en un tipo.
+│   │   └── mixin.py                      # Conversiones, compuestas de sus partes. La clase que compone los sub-mixins...
+│   ├── declarations/                     # Declaraciones: firmas, cuerpos de funciones y pruebas, structs, enums y
+│   │   ├── functions.py                  # Firmas y cuerpos de funciones y pruebas.
+│   │   ├── globals.py                    # Globales e imports ligados a un nombre.
+│   │   ├── mixin.py                      # Declaraciones, compuestas de sus partes. La clase que compone los sub-mixin...
+│   │   └── types.py                      # Structs, enums y tipos declarados dentro de una función.
+│   ├── generics/                         # Genéricos: instancias, deducción de argumentos de tipo y la propagación de
+│   │   ├── deduction.py                  # Deducción de los argumentos de tipo de una llamada.
+│   │   ├── instances.py                  # Instancias de un genérico: parámetros, sustitución y registro de lo que cop...
+│   │   ├── mixin.py                      # Genéricos, compuestos de sus partes. La clase que compone los sub-mixins de...
+│   │   └── propagation.py                # Propagar lo que copia u ordena cada genérico y comprobar cada instancia.
+│   ├── operators/                        # Operadores: unarios, binarios, comparaciones, '??' y qué tipos se ordenan.
+│   │   ├── binary.py                     # Operadores binarios aritméticos y de bits.
+│   │   ├── coalesce.py                   # '??'.
+│   │   ├── comparison.py                 # Comparaciones y qué se ordena.
+│   │   ├── mixin.py                      # Operadores, compuestos de sus partes. La clase que compone los sub-mixins d...
+│   │   └── unary.py                      # Operadores unarios y operandos lógicos.
+│   ├── ownership/                        # Propiedad: transferencias, copias de dueños, préstamos que se ceden y
+│   │   ├── borrows.py                    # Préstamos: devolver la dirección de un local, ceder un préstamo, move.
+│   │   ├── copies.py                     # Escribir en una copia temporal.
+│   │   ├── mixin.py                      # Reglas de propiedad, compuestas de sus partes. La clase que compone los sub...
+│   │   └── transfers.py                  # Transferencias: argumentos, globales y campos con dueño.
+│   ├── patterns/                         # match/case: patrones, exhaustividad, ramas inalcanzables y lo que liga cada
+│   │   ├── bindings.py                   # Lo que liga un patrón.
+│   │   ├── exhaustiveness.py             # Exhaustividad y ramas repetidas o inalcanzables.
+│   │   ├── match.py                      # El match y cada rama.
+│   │   ├── mixin.py                      # match/case, compuesto de sus partes. La clase que compone los sub-mixins de...
+│   │   └── variants.py                   # La variante que nombra un patrón.
+│   └── statements/                       # Sentencias: declaración de variables, control de flujo, return, throw,
+│       ├── control.py                    # if, while, la condición y expect.
+│       ├── exceptions.py                 # throw, try y catch.
+│       ├── expr_stmt.py                  # La sentencia de expresión: print variádico y sentencias sin efecto.
+│       ├── memory.py                     # move y free como sentencias.
+│       ├── mixin.py                      # Las sentencias, compuestas de sus partes. La clase que compone los sub-mixi...
+│       ├── reachability.py               # Código inalcanzable tras una salida.
+│       ├── returns.py                    # return.
+│       └── var_decl.py                   # Declaración de variables: valor inicial, sin valor, capacidad de un contene...
+├── symbol_table/                         # Tabla de símbolos: estructura central de la fase Semántica.
+│   ├── debug.py                          # El volcado de la tabla para depurar (--dump-symbols-table).
+│   ├── kinds.py                          # Las clases de símbolo y de ámbito.
+│   ├── scope.py                          # Un ámbito: dos espacios de nombres (tipos y valores) con su padre.
+│   ├── symbol.py                         # Un símbolo: lo que la Semántica sabe de un nombre.
+│   └── table.py                          # La tabla: el ámbito global y los registros de hooks, casts y dunders.
+├── type_resolver/                        # Enlace de tipos nominales — colaborador de la resolución de scopes.
+│   ├── binder.py                         # TypeBinder: compone el enlace y las comprobaciones de los tipos escritos.
+│   ├── binding.py                        # Enlazar los tipos escritos: anotaciones, retornos, sizeof, literales, llama...
+│   └── checks.py                         # Comprobar un tipo escrito: void, funciones, cotas, aridad y nominales.
+└── type_service/                         # Servicio de consulta de tipos: el punto de enganche de la futura Fase 3.
+    ├── assignability.py                  # Asignabilidad y el null de un literal.
+    ├── canonical.py                      # El nombre canónico de un tipo (<unidad>.<Nombre>).
+    ├── equality.py                       # Cuándo dos tipos son el mismo, y el tipo desconocido.
+    ├── infinite_size.py                  # Detectar un tipo que se contiene a sí mismo por valor.
+    ├── lookup.py                         # Buscar un tipo por su nombre escrito o canónico.
+    ├── ownership.py                      # Qué tipos tienen destructor (poseen recursos).
+    └── substitution.py                   # Sustituir parámetros de tipo y ligar los de una instancia.
 ```
 
-Se sumó `hooks.py`, no previsto en el plan original (ver secc. 12–13); la
+El árbol sale del disco (primera línea del docstring de cada archivo). Desde
+el refactor de modularidad cada módulo grande es un PAQUETE con el mismo nombre de import: un
+archivo por responsabilidad, y las clases grandes (`ScopeResolver`,
+`TypeBinder`, el verificador de memoria) componen un mixin por área. Ningún
+importador cambió: el `__init__.py` de cada paquete reexporta lo de antes.
+
+Se sumó `hooks/`, no previsto en el plan original (ver secc. 12–13); la
 resolución de `.libsrx`, que también empezó aquí, se extrajo a `src/linker_p/`
 (secc. 13.2). Cada archivo tiene una pasada o una estructura de
 datos — misma proporción de modularidad que el parser (11 archivos en
@@ -156,7 +255,7 @@ punto fijo sobre ramas y bucles) sería igual de contraproducente por otros
 tres. La decisión adoptada es un **punto intermedio deliberado**, elegido por
 rendimiento y por no acoplarse a un sistema de tipos que todavía no existe:
 
-### 4.1 Qué SÍ hace `memory_check.py` (Semántica, Python)
+### 4.1 Qué SÍ hace `memory_check/` (Semántica, Python)
 
 Una pasada **lineal, O(n), de una sola pasada, conservadora e intra-función**:
 
@@ -184,7 +283,7 @@ Una pasada **lineal, O(n), de una sola pasada, conservadora e intra-función**:
 - Move condicionado por valor en tiempo de ejecución (fuera del alcance de
   cualquier análisis estático razonable en esta fase).
 - **Nunca rechaza un programa válido** (cero falsos positivos): ante duda,
-  `memory_check.py` deja pasar y confía en el MIR. Sí puede tener falsos
+  `memory_check/` deja pasar y confía en el MIR. Sí puede tener falsos
   **negativos** (dejar pasar algo que el MIR rechazará después) — es
   aceptable y esperado, se documenta como tal en el propio módulo.
 
@@ -223,25 +322,25 @@ Una pasada **lineal, O(n), de una sola pasada, conservadora e intra-función**:
 
 ### 4.4 Mutación en sitio, igual que `typed_ast.py`
 
-`memory_check.py` no reconstruye nada: añade una anotación `moved_at: Optional[int]`
+`memory_check/` no reconstruye nada: añade una anotación `moved_at: Optional[int]`
 (número de nodo o posición) a cada `Symbol` cuando corresponde, reutilizando el
 mismo principio de rendimiento que la fase AST-tipado (evitar duplicar
 estructuras solo para adjuntar un dato).
 
 ---
 
-## 5. `type_service.py`: el punto de enganche del futuro sistema de tipos
+## 5. `type_service/`: el punto de enganche del futuro sistema de tipos
 
 `DESIGN_PRINCIPLES.md` (secc. 7) es explícito: *"el sistema de tipos no es
 una fase, es un servicio"*. Para que la Fase 3 (sistema de tipos, hoy **sin
-definir**) no obligue a reescribir `type_resolver.py` ni `scope_resolver.py`,
+definir**) no obligue a reescribir `type_resolver/` ni `scope_resolver.py`,
 estos módulos **nunca comparan `Type` a mano**: consultan una interfaz
 mínima, implementada de forma simple hoy y **reemplazable** después:
 
 ```
 TypeService (interfaz, implementación mínima hoy):
     resolve_nominal(name: str, scope: Scope) -> Optional[Symbol]
-        # busca 'name' entre los StructDecl/EnumDecl registrados por collect.py
+        # busca 'name' entre los StructDecl/EnumDecl registrados por collect/
 
     is_assignable(target: Type, value: Type) -> bool
         # HOY: identidad estructural estricta (Type == Type), sin coerciones.
@@ -255,14 +354,14 @@ TypeService (interfaz, implementación mínima hoy):
 **Por qué esto importa para el rendimiento y para no perder meses**: el
 *costo de una interfaz mal anticipada* es bajo (son 3 funciones puras, sin
 estado propio) comparado con el *costo de 200 comparaciones `Type ==`
-dispersas por `scope_resolver.py`/`memory_check.py`* que habría que
+dispersas por `scope_resolver.py`/`memory_check/`* que habría que
 localizar y reescribir una por una cuando la Fase 3 llegue. Centralizar el
 punto de contacto es la misma lógica que ya usa el proyecto para
 `error_handler` (un solo lugar, muchos consumidores).
 
 ---
 
-## 6. Tabla de símbolos (`symbol_table.py`)
+## 6. Tabla de símbolos (`symbol_table/`)
 
 Estructura de datos central, viva durante toda la fase y **persistente**
 hacia el HIR (Fase 5, fuera de alcance):
@@ -279,7 +378,7 @@ Symbol:
                                 #   completo de cada función detrás de cada símbolo)
     type: Optional[Type]      # desde include/types_ast.py
     mutable: bool             # 'mutable' vs 'const'; N/A para FUNCTION/STRUCT/ENUM
-    moved_at: Optional[int]   # anotado por memory_check.py (secc. 4.4)
+    moved_at: Optional[int]   # anotado por memory_check/ (secc. 4.4)
     hook_kind: Optional[HookKind]   # solo si kind is HOOK (secc. 12)
     hook_owner: Optional[str]       # idem
 
@@ -333,22 +432,22 @@ serialización).
 `return <expr>;` contra `return_restype` vía `TypeService`), y
 `errors: list` acumulado (mismo patrón que `ParserContext.errors`).
 
-#### `symbol_table.py` — Estructura de datos
+#### `symbol_table/` — Estructura de datos
 `Symbol`, `Scope`, `SymbolTable` (secc. 6). Sin lógica de análisis: solo la
 estructura y sus operaciones O(1)/O(profundidad).
 
-#### `type_service.py` — Servicio de tipos
+#### `type_service/` — Servicio de tipos
 La interfaz de la secc. 5. Implementación mínima hoy (identidad estructural);
 punto único de extensión para la Fase 3.
 
-#### `collect.py` — Pasada 1
+#### `collect/` — Pasada 1
 Recorre `Program.items` (una sola vez, sin recursión a cuerpos de función) y
 registra en el scope global: `FunctionDecl`, `StructDecl` (+ sus `Field` en
 un scope propio del tipo), `EnumDecl` (+ sus `EnumItem`), `ImportBinding`,
 `ImportDirective`, `FromDirective`. Detecta `DuplicateSymbolError` si un
 nombre colisiona en el mismo namespace del mismo scope.
 
-#### `type_resolver.py` — `TypeBinder` (colaborador de la pasada 2)
+#### `type_resolver/` — `TypeBinder` (colaborador de la pasada 2)
 Enlaza cada `Type` que dejó `typed_ast.py` contra el símbolo del tipo, vía
 `TypeService`. Ausente → `ASTError.UnknownTypeError` (reutilizado, ver
 secc. 2). Ya **no es una pasada**: lo llama `scope_resolver` contra el scope
@@ -359,10 +458,38 @@ inicializador, el destino de un `cast<T>` antes de buscar la conversión).
 Su caché de nombres es **por scope**: cuando el recorrido era plano un nombre
 resolvía siempre a lo mismo, pero con scopes un tipo local puede sombrear a
 uno global y recordar el primero daría el tipo equivocado dentro del bloque.
-`scope_resolver._pop_scope()` la invalida al cerrar un scope que declaró
+`ScopeResolver._pop_scope()` (`resolution/resolver.py`) la invalida al cerrar un scope que declaró
 tipos.
 
-#### `scope_resolver.py` — Pasada 2
+#### El paquete `resolution/` — Pasada 3
+
+Hasta la 0.4.2 esta pasada era un solo archivo, `scope_resolver.py`, de 6302
+líneas, con una clase de 194 métodos. Se partió por responsabilidad (sin
+cambiar ningún comportamiento; la suite lo verifica):
+
+- **`resolver.ScopeResolver`** es el visitante: una sola clase que COMPONE un
+  mixin por área (`StatementsMixin`, `CallsMixin`, `GenericsMixin`...). Los
+  mixins comparten el estado del recorrido (`self.ctx`, `self.locals`, el
+  marco de las lambdas), así que cada uno ve los métodos de los demás. Cada
+  módulo tiene una responsabilidad y su propio docstring.
+- **Utilidades puras** sin estado: `constants.py`, `type_utils.py`,
+  `node_utils.py`, `records.py`. Lo que es de un `Type` (desenvolver
+  envoltorios, el nombre nominal bajo `ptr`/`?`) vive en
+  `include/types_ast.py` (`unwrap`, `core_nominal_name`), compartido con el
+  resto del frontend.
+- **`scope_resolver.py`** queda como la entrada (`run`, `run_generics`).
+- **Las áreas grandes son subpaquetes** (`calls/`, `access/`, `ownership/`,
+  `statements/`, `patterns/`, `generics/`, `bound_checks/`, `declarations/`,
+  `conversions/`, `operators/`): su `mixin.py` compone el mixin del área con
+  un sub-mixin por archivo, así que `resolver.py` sigue viendo UNA base por
+  área. Un fallo en la aridad de una llamada está en `calls/arguments.py`, no
+  "en algún sitio de las llamadas".
+
+Siguiente paso previsto: los mixins con poco acoplamiento al recorrido
+(`generics`, `bound_checks`) pasan a ser servicios con una interfaz
+explícita en vez de compartir `self`.
+
+#### La resolución — qué hace
 Recorre el cuerpo de cada `FunctionDecl` (y expresiones a nivel de
 `Program.items` si las hay). Empuja un scope `BLOCK` por cada `Block`.
 Resuelve `Identifier` (uso), valida
@@ -373,33 +500,32 @@ costo adicional, ver justificación de rendimiento en secc. 4.3 punto 1
 aplicada aquí también). Valida aridad de `Call` contra los `Parameter` de la
 `FunctionDecl` resuelta.
 
-#### `memory_check.py` — Pasada 4
+#### `memory_check/` — Pasada 4
 Ver secc. 4 completa.
 
 ---
 
 ## 8. Mapeo de nodos del AST → módulo responsable
 
-| Nodo (`include/ast_nodes.py`) | Módulo | Rol |
+| Nodo (`include/ast_nodes/`) | Módulo | Rol |
 |---|---|---|
 | `Program` | `semantic.py` | orquesta las 4 pasadas |
-| `FunctionDecl`, `StructDecl`, `EnumDecl` | `collect.py` | registro en scope global |
-| `ImportBinding`, `ImportDirective`, `FromDirective` | `collect.py` | registro como símbolo VALUE opaco (ver secc. 9) |
-| `ExternBlock`, `DecoratorDecl` | `collect.py` | registrados sin validación adicional (fuera de alcance, ver secc. 9) |
-| `Parameter`, `Field`, `EnumItem` | `collect.py` | registro en el scope de su dueño (función/struct/enum) |
-| `PrimitiveTypeExpr`, `NominalTypeExpr`, `PointerTypeExpr`, `NullableTypeExpr` | `type_resolver.py` | enlace nominal vía `TypeService` |
-| `Block` | `scope_resolver.py` | push/pop de scope |
-| `VarDecl` | `scope_resolver.py` | registro de símbolo local + chequeo de tipo del inicializador (vía `TypeService`) |
-| `Identifier` | `scope_resolver.py` | resolución de uso (`UndefinedSymbolError` si no existe) |
-| `Assignment` | `scope_resolver.py` | resolución de target + chequeo de mutabilidad |
-| `MemberAccess`, `Index`, `Call` | `scope_resolver.py` | resolución de la base / aridad de argumentos |
-| `IfStmt`, `WhileStmt`, `MatchStmt`, `CaseArm` | `scope_resolver.py` (scopes) + `memory_check.py` (ramas para `moved`) | ambos, ver secc. 4.1 |
-| `ReturnStmt` | `scope_resolver.py` | chequeo contra `return_restype` de la función actual (vía `TypeService`) |
+| `FunctionDecl`, `StructDecl`, `EnumDecl` | `collect/` | registro en scope global |
+| `ImportBinding`, `ImportDirective`, `FromDirective` | `collect/` | registro como símbolo VALUE opaco (ver secc. 9) |
+| `ExternBlock`, `DecoratorDecl` | `collect/` | registrados sin validación adicional (fuera de alcance, ver secc. 9) |
+| `Parameter`, `Field`, `EnumItem` | `collect/` | registro en el scope de su dueño (función/struct/enum) |
+| `PrimitiveTypeExpr`, `NominalTypeExpr`, `PointerTypeExpr`, `NullableTypeExpr` | `type_resolver/` | enlace nominal vía `TypeService` |
+| `Block` | `resolution/resolver.py` | push/pop de scope |
+| `VarDecl` | `resolution/statements/` | registro de símbolo local + chequeo de tipo del inicializador (vía `TypeService`) |
+| `Identifier` | `resolution/access/` | resolución de uso (`UndefinedSymbolError` si no existe) |
+| `Assignment` | `resolution/assignment.py` | resolución de target + chequeo de mutabilidad |
+| `MemberAccess`, `Index`, `Call` | `resolution/access/`, `resolution/calls/` | resolución de la base / aridad de argumentos |
+| `IfStmt`, `WhileStmt`, `MatchStmt`, `CaseArm` | `resolution/statements/`, `resolution/patterns/` (scopes) + `memory_check/` (ramas para `moved`) | ambos, ver secc. 4.1 |
+| `ReturnStmt` | `resolution/statements/` | chequeo contra `return_restype` de la función actual (vía `TypeService`) |
 | `BreakStmt`, `ContinueStmt` | — | ya validados por el parser (posición dentro de un bucle); Semántica no repite el chequeo |
-| `MoveStmt`, `FreeStmt` | `memory_check.py` | `moved`/uso-tras-move, doble-move |
-| `MakeExpr`, `Placement` | `memory_check.py` | asociación a región |
-| `SizeofExpr` | `type_resolver.py` | resuelve el `type` interno; sin verificación adicional |
-| `Literal`, `InterpolatedString`, `UnaryOp`, `BinaryOp` | `scope_resolver.py` (visita para recursión) | sin lógica propia — el tipo ya viene de `typed_ast.py`/`TypeService` |
+| `MoveStmt`, `FreeStmt` | `memory_check/` | `moved`/uso-tras-move, doble-move |
+| `SizeofExpr` | `type_resolver/` | resuelve el `type` interno; sin verificación adicional |
+| `Literal`, `InterpolatedString`, `UnaryOp`, `BinaryOp` | `resolution/literals.py`, `resolution/operators/` | tipos de los operandos, formato de las f-strings |
 
 ---
 
@@ -428,7 +554,7 @@ de `.libsrx` (secc. 13.2) y los dunder de biblioteca como hooks
   que `grammar/` en el parser.
 - **Cero pasadas redundantes**: 4 recorridos O(n) fijos, ninguno repite el
   trabajo de otro (secc. 1).
-- **Punto de enganche único para el sistema de tipos futuro** (`type_service.py`,
+- **Punto de enganche único para el sistema de tipos futuro** (`type_service/`,
   secc. 5): evita el riesgo de reescritura masiva que motivó esta decisión.
 - **Verificación de memoria dimensionada al lenguaje actual, no al lenguaje
   imaginado**: secc. 4, con criterio de cuándo ampliarla.
@@ -440,13 +566,13 @@ de `.libsrx` (secc. 13.2) y los dunder de biblioteca como hooks
 
 ## 11. Orden de implementación sugerido
 
-1. `symbol_table.py` + `context.py` — la base de datos, sin lógica.
-2. `collect.py` — primera pasada, verificable de forma aislada (`#test sem`
+1. `symbol_table/` + `context.py` — la base de datos, sin lógica.
+2. `collect/` — primera pasada, verificable de forma aislada (`#test sem`
    ya puede volcar el scope global tras esta pasada).
-3. `type_service.py` + `type_resolver.py` — enlace nominal.
-4. `scope_resolver.py` — la pasada más grande; cubre la mayoría de
+3. `type_service/` + `type_resolver/` — enlace nominal.
+4. `scope_resolver.py` + `resolution/` — la pasada más grande; cubre la mayoría de
    `SemanticError`/`ASTError` reales.
-5. `memory_check.py` — última, depende de que los scopes ya estén resueltos.
+5. `memory_check/` — última, depende de que los scopes ya estén resueltos.
 6. `semantic.py` + `__init__.py` — orquestador y API pública, igual que se
    hizo con `parser.py` al final en la implementación real del parser.
 
@@ -465,13 +591,13 @@ AST, parser y esta fase. Motivación del usuario: en `.libsrx` (y también en
 `.srcx` — la idea se mantiene en ambas extensiones) escribir un hook es
 **opcional**, y quien lo **consume** nunca escribe `__foo__` explícitamente.
 
-### 12.1 Vocabulario y convención de asociación (`hooks.py`)
+### 12.1 Vocabulario y convención de asociación (`hooks/`)
 
 | Hook | Dispara con | Convención de firma | Se asocia a su tipo por |
 |---|---|---|---|
-| `__free__` | (futuro: `free x;`, `memory_check.py`) | `fn __free__(T ptr x) -> void` | primer parámetro `ptr T` |
-| `__make__` | (futuro: `make T in r`, `memory_check.py`) | `fn __make__(...) -> T ptr` | tipo de **retorno** `ptr T` |
-| `__sizeof__` | (futuro: `sizeof(T)`, `type_resolver.py`) | `fn __sizeof__(T ptr x) -> int` | primer parámetro `ptr T` |
+| `__free__` | (futuro: `free x;`, `memory_check/`) | `fn __free__(T ptr x) -> void` | primer parámetro `ptr T` |
+| `__make__` | (futuro: `make T in r`, `memory_check/`) | `fn __make__(...) -> T ptr` | tipo de **retorno** `ptr T` |
+| `__sizeof__` | (futuro: `sizeof(T)`, `type_resolver/`) | `fn __sizeof__(T ptr x) -> int` | primer parámetro `ptr T` |
 | `__cast__` | `cast<T>(x)` (resuelto en `scope_resolver.py` contra la TABLA DE CONVERSIONES) | `fn __cast__(X x) -> T` | registro por PAR `(origen, destino)` en `SymbolTable.casts` — un tipo declara VARIAS conversiones (`int->int8`, `int8->int`, `str->Estado`...); duplicado = mismo par exacto. El "dueño" nominal (retorno con prioridad, si no el primer parámetro) solo identifica al hook en diagnósticos/HIR |
 
 `__make__` es asimétrico a propósito: `__free__`/`__sizeof__` operan
@@ -493,12 +619,12 @@ significado: formato/longitud lógica) se dejaron **fuera** de
   termina en `__`, ≥1 carácter dentro) para **cualquier** nombre y emite
   `TokenType.DUNDER` (`Token.value` = nombre sin guiones). No valida contra
   una lista cerrada — a diferencia de `DIRECTIVES` en `c_dir.py`. Añadir un
-  hook nuevo a futuro solo toca `hooks.py`.
+  hook nuevo a futuro solo toca `hooks/`.
 - **Parser** (`grammar/functions.py`): acepta `DUNDER` además de
   `IDENTIFIER` como nombre de `fn`; transporta el hecho estructural
   (`FunctionDecl.dunder: Optional[str]`, el nombre sin guiones) sin juzgar
   si es un hook reconocido.
-- **Semántica** (`hooks.py::classify_hook`): único lugar que decide qué
+- **Semántica** (`hooks/::classify_hook`): único lugar que decide qué
   nombres son hooks. Un `__foo__` no reconocido (p. ej. `__print__`,
   `__len__`, o cualquier otro) se **ignora silenciosamente** — sigue siendo
   una función normal. Cero errores por convención no usada: coherente con
@@ -525,7 +651,7 @@ Por lo mismo, un hook cuyo dueño pertenece a **otra unidad** se rechaza
 (`SEM006`): la tabla de despacho es una sola, y dos librerías extendiendo el
 mismo tipo ajeno volverían a dejar la elección al orden de carga.
 
-### 12.4 Errores nuevos (`error_handler/SemanticError.py`, creado en esta
+### 12.4 Errores nuevos (`error_handler/SemanticError/`, creado en esta
 misma entrega junto con el resto de la taxonomía prevista en la secc. 2)
 
 - `SEM006 InvalidHookSignatureError`: el nombre es un hook reconocido pero
@@ -536,7 +662,7 @@ misma entrega junto con el resto de la taxonomía prevista en la secc. 2)
 
 ### 12.5 `#test sem`
 
-Añadido a `Parser.run_test_directive` (`parser/parser.py`) igual que
+Añadido a `Parser.run_test_directive` (`parser/parser/`) igual que
 `lexer`/`parser`/`ast`, con una diferencia deliberada: el import de
 `semantic` es **diferido** (dentro del método, no al tope del módulo) para
 que el paquete `parser` no dependa de `semantic` en tiempo de carga — son
@@ -577,7 +703,7 @@ contradiga a esta sección, vale esta.
 
 - `__print__` y `__len__` se **promovieron** a hooks reconocidos (revierte
   la decisión de la secc. 12.1 de dejarlos fuera — decisión de usuario).
-  Vocabulario completo en `hooks.py::HOOK_SPECS`:
+  Vocabulario completo en `hooks/::HOOK_SPECS`:
   `__free__(T ptr)->void`, `__make__(...)->T ptr`, `__sizeof__(T ptr)->int`,
   `__print__(T ptr)->void`, `__len__(T ptr)->int`.
 - La validación ahora es de **firma completa** (`hooks.validate_hook`):

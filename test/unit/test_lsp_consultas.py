@@ -1,6 +1,6 @@
 """unit/lsp_consultas — la traducción del índice del compilador al LSP.
 
-``tooling/lsp/consultas.py`` son funciones puras: se prueban sin lanzar el
+``tooling/lsp/consultas/`` son funciones puras: se prueban sin lanzar el
 servidor. La sesión entera, por las tuberías, está en
 ``test/e2e/test_servidor_lsp.py``.
 """
@@ -32,7 +32,7 @@ def test_la_version_del_indice_es_la_que_el_servidor_sabe_leer():
     from tooling.lsp import consultas
 
     assert consultas.INDEX_VERSION_SOPORTADA == INDEX_VERSION, (
-        "el índice cambió de forma: actualiza tooling/lsp/consultas.py y "
+        "el índice cambió de forma: actualiza tooling/lsp/consultas/ y "
         "después INDEX_VERSION_SOPORTADA")
 
 

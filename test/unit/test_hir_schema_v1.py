@@ -3,7 +3,7 @@
 El esquema del HIR está VERSIONADO: el 2 (pool de tipos) rinde más que el 1
 (cada tipo inline), y precisamente por estar versionado el 1 puede seguir
 funcionando. ``--hir-schema 1`` lo emite y los lectores aceptan los dos. Ver
-la cabecera de ``V0/src/HIR/proto/hir.proto`` y ``V0/src/HIR/schema_v1.py``.
+la cabecera de ``V0/src/HIR/proto/hir.proto`` y ``V0/src/HIR/schema_v1/``.
 
 Lo que se sostiene aquí:
 

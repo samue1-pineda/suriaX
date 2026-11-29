@@ -24,7 +24,18 @@ for _p in (_REPO_ROOT, _V0):
 
 
 def _leer(rel: str) -> str:
-    with open(os.path.join(_REPO_ROOT, rel), encoding="utf-8") as fh:
+    """El texto de un archivo; de un PAQUETE (``ruta/``), el de todos sus
+    ``.py`` juntos: un módulo partido en archivos sigue diciendo lo mismo."""
+    ruta = os.path.join(_REPO_ROOT, rel)
+    if os.path.isdir(ruta):
+        partes = []
+        for raiz, dirs, nombres in os.walk(ruta):
+            dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+            for nombre in sorted(n for n in nombres if n.endswith(".py")):
+                with open(os.path.join(raiz, nombre), encoding="utf-8") as fh:
+                    partes.append(fh.read())
+        return "\n".join(partes)
+    with open(ruta, encoding="utf-8") as fh:
         return fh.read()
 
 
@@ -32,15 +43,30 @@ def _leer(rel: str) -> str:
 # el vocabulario de hooks
 # --------------------------------------------------------------------------- #
 
+#: El glosario de hooks es la tabla de la sección "Métodos especiales: los
+#: hooks" de la referencia del lenguaje (antes vivía en ``lib/HOOKS.md``, que
+#: ahora solo apunta ahí).
+_GLOSARIO = "documentation/source/reference/datamodel.rst"
+
+
+def _tabla_de_hooks() -> str:
+    """El trozo de la referencia que es la tabla de hooks, y nada más: el
+    resto del capítulo nombra dunders inventados en sus ejemplos."""
+    doc = _leer(_GLOSARIO)
+    inicio = doc.index(".. _ref-hooks:")
+    fin = doc.index(".. _ref-conversiones:", inicio)
+    return doc[inicio:fin]
+
+
 def test_el_glosario_documenta_todos_los_hooks():
     """``HOOK_SPECS`` es la fuente de verdad; el glosario debe cubrirla entera."""
     from src.frontend.semantic.hooks import HOOK_SPECS
 
-    doc = _leer("lib/HOOKS.md")
+    doc = _tabla_de_hooks()
     faltan = [f"__{nombre}__" for nombre in HOOK_SPECS
-              if f"__{nombre}__" not in doc]
+              if f"``__{nombre}__``" not in doc]
     assert not faltan, (
-        f"hooks sin documentar en lib/HOOKS.md: {faltan}. El glosario es lo "
+        f"hooks sin documentar en {_GLOSARIO}: {faltan}. El glosario es lo "
         "que lee quien escribe una librería")
 
 
@@ -48,9 +74,10 @@ def test_el_glosario_no_inventa_hooks():
     """Lo contrario: una fila del glosario que ya no exista en el compilador."""
     from src.frontend.semantic.hooks import HOOK_SPECS
 
-    doc = _leer("lib/HOOKS.md")
-    # la tabla del glosario: filas '| `__x__` | ...'
-    documentados = set(re.findall(r"\|\s*`__([a-z_]+)__`\s*\|", doc))
+    # las filas de la tabla empiezan con el hook en la primera columna:
+    # '   ``__x__``   ``hook fn ...``'
+    documentados = set(re.findall(r"^   ``__([a-z_]+)__``\s{2,}", _tabla_de_hooks(), re.M))
+    assert documentados, f"no se encontró la tabla de hooks en {_GLOSARIO}"
     inexistentes = sorted(documentados - set(HOOK_SPECS))
     assert not inexistentes, (
         f"el glosario documenta hooks que el compilador no reconoce: "
@@ -67,7 +94,7 @@ def test_el_esquema_del_hir_coincide_en_el_glosario_y_en_el_proto():
     del_proto = {name.lower() for name in pb.HookKind.keys()
                  if name not in ("HOOK_UNSPECIFIED", "EXTENDED")}
     assert del_proto == set(HOOK_SPECS), (
-        f"desajuste entre hir.proto y semantic/hooks.py: "
+        f"desajuste entre hir.proto y semantic/hooks/: "
         f"solo en proto={sorted(del_proto - set(HOOK_SPECS))}, "
         f"solo en HOOK_SPECS={sorted(set(HOOK_SPECS) - del_proto)}")
 
@@ -176,7 +203,7 @@ def test_la_version_tiene_una_sola_fuente():
 
     # El compilador y el contrato del LSP también la leen: sin esto,
     # 'suriaX --version' podría anunciar una y el sitio publicar otra.
-    for ruta in ("V0/cli/args.py", "V0/include/lang_info.py"):
+    for ruta in ("V0/cli/args.py", "V0/include/lang_info/"):
         assert "from version import VERSION" in _leer(ruta), (
             f"{ruta} tiene que LEER la versión de version.py, no repetirla")
 
@@ -232,15 +259,17 @@ def _codigos_del_compilador() -> set[str]:
     """
     codigos: set[str] = set()
     # frontend: 'code="XXX000"' en el constructor de cada clase
-    for archivo in (_REPO_ROOT + "/V0/error_handler",):
-        for nombre in os.listdir(archivo):
+    # recorre tambien los subpaquetes ('SemanticError/', 'ParseError/'): cada
+    # familia de errores vive en un archivo por tema
+    for raiz, _, nombres in os.walk(_REPO_ROOT + "/V0/error_handler"):
+        for nombre in nombres:
             if not nombre.endswith(".py"):
                 continue
-            with open(os.path.join(archivo, nombre), encoding="utf-8") as fh:
+            with open(os.path.join(raiz, nombre), encoding="utf-8") as fh:
                 codigos |= set(re.findall(r'code="([A-Z]{3}\d{3})"', fh.read()))
     # intérprete: 'code = "RT000"' como atributo de clase
     codigos |= set(re.findall(r'code = "([A-Z]{3}\d{3})"',
-                              _leer("runtime/interpreter/errors.py")))
+                              _leer("runtime/interpreter/errors/")))
     # HTIMS y configuración: constantes de módulo 'EXT001 = "EXT001"'
     for rel in ("htims/errors.py", "config/errors.py"):
         codigos |= set(re.findall(r'^([A-Z]{3}\d{3}) = ', _leer(rel), re.M))

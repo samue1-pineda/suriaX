@@ -140,7 +140,7 @@ Así `lib/io/stdp.libsrx` no usa `#extern`: toda su impresión pasa por
 **El HIR es lo que hace esto un desacople y no un parche.** La MISMA primitiva
 `__write__` la resuelve cada consumidor del HIR a su manera:
 
-- el **intérprete** la liga a un builtin Python (`intrinsics.py`);
+- el **intérprete** la liga a un builtin Python (`intrinsics/`);
 - la **VM** del backend nativo la liga a su propia implementación en C++
   (`llamada_al_sistema`, en `backend/src/vm.cpp`);
 
@@ -162,34 +162,102 @@ está en [`lib/LLAMADAS_AL_HOST.md`](../../lib/LLAMADAS_AL_HOST.md).
 
 Respeta el esqueleto ya presente (`enviroment/`, `hook/`, `memory/`) y añade lo
 que falta. Un archivo por responsabilidad, mismo criterio que el parser y la
-Semántica:
+Semántica. El árbol sale del disco (primera línea del docstring de cada
+archivo): desde el refactor de modularidad los módulos grandes son paquetes con el mismo nombre
+de import, y el `Evaluator` compone un mixin por área (llamadas, destrucción,
+sentencias, `match`, memoria, excepciones, expresiones, aritmética...), igual
+que el `ScopeResolver` de la Semántica.
 
 ```
 runtime/interpreter/
-├── ARQUITECTURA.md          # este documento
-├── __init__.py              # API pública: run(module, config) -> exit_code
-│
-├── loader.py                # deserializa el Module protobuf -> objetos Python
-├── interpreter.py           # ORQUESTADOR: monta el Environment global, liga
-│                            #   funciones (propias + librerías) e invoca entry
-├── evaluator.py             # el tree-walk: eval_expr / exec_stmt por despacho
-│                            #   O(1) sobre el 'case' del oneof HIR (mismo
-│                            #   patrón que scope_resolver._stmt_dispatch)
-├── values.py                # modelo de valores en runtime (secc. 5)
-│
-├── enviroment/              # [ya existe] scopes de ejecución (secc. 6)
-│   └── environment.py       #   cadena de frames nombre -> Cell; push/pop
-│
-├── hook/                    # [ya existe] despacho de hooks en runtime (secc. 7)
-│   └── dispatch.py          #   re-enlaza HookRef y ejecuta el hook
-│
-├── memory/                  # [ya existe] celdas, punteros, move/free (secc. 8)
-│   ├── block.py             #   bloque de celdas del backend Python puro
-│   ├── native.py            #   puente al backend nativo (SURIAX_NATIVE_MEM)
-│   └── pointer.py           #   Cell, &, deref, move (invalida origen)
-│
-├── intrinsics.py            # interfaz del host: registro nombre -> fn Python (secc. 3)
-└── errors.py                # RuntimeError propios (con código y ubicación)
+├── ARQUITECTURA.md                   # este documento
+├── __init__.py                       # API pública: run(module, config) -> exit_code
+├── main.py                           # CLI del intérprete de suriaX — hoy: lector/validador de ``.phir``.
+├── dap/                              # El depurador, hablado en DAP (Debug Adapter Protocol).
+│   ├── adapter.py                    # El adaptador DAP: estado y bucle de peticiones (una petición = un método _p...
+│   ├── breakpoints.py                # Puntos de parada y parada en errores.
+│   ├── channel.py                    # El canal con el editor: el fin pedido y la salida del programa hacia la con...
+│   ├── entry.py                      # Arrancar el adaptador sobre stdin/stdout.
+│   ├── execution.py                  # Compilar y ejecutar el programa en su hilo, y avisar al editor cuando se de...
+│   ├── inspection.py                 # Lo que el editor pregunta con el programa detenido: hilos, pila, ámbitos, v...
+│   ├── narrator.py                   # Lo que el compilador cuenta mientras compila, convertido en eventos de salida.
+│   ├── session.py                    # Arranque y fin de la sesión: initialize, launch, configurationDone, termina...
+│   ├── stepping.py                   # Reanudar, pasos y pausa.
+│   └── transport.py                  # Leer y escribir mensajes DAP (cabecera Content-Length + JSON).
+├── depurador/                        # El depurador del intérprete: parar, mirar y seguir.
+│   ├── control.py                    # Lo que pide el editor: puntos de parada, seguir, paso, pausa, parar en erro...
+│   ├── debugger.py                   # El depurador: el estado compartido entre el hilo del programa y el del editor.
+│   ├── events.py                     # Lo que avisa el evaluador al ejecutar: entrar/salir de funciones y de try,...
+│   ├── inspection.py                 # Lo que se puede mirar con el programa detenido: marcos, locales, globales,...
+│   ├── kinds.py                      # El vocabulario del depurador: por qué se detuvo, cuándo parar en errores, e...
+│   ├── location.py                   # La ruta del fuente que se está ejecutando.
+│   ├── model.py                      # Lo que el depurador enseña: marcos y variables (con sus hijos).
+│   ├── paths.py                      # Rutas de fuente: comparar dos rutas y saber de qué fuente viene una declara...
+│   └── sources.py                    # De qué fuente viene un nodo del HIR.
+├── enviroment/                       # Scopes de ejecución del intérprete (cadena de frames nombre -> Cell).
+│   └── environment.py                # Environment de ejecución: cadena de frames ``nombre -> Cell`` (secc. 6).
+├── errors/                           # Errores de RUNTIME del intérprete (``ARQUITECTURA.md`` — módulo ``errors/...
+│   ├── base.py                       # Las dos raíces: SuriaXRuntimeError (RTxxx, no se atrapa) y ExcepcionDelProg...
+│   ├── limits.py                     # Los límites de la máquina: pasos, memoria y pila.
+│   ├── lookup.py                     # Nombres, llamadas y nodos: lo que el intérprete no encuentra o no sabe ejec...
+│   ├── memory.py                     # Memoria y propiedad: usar tras move, doble move, usar tras free, null, free...
+│   ├── operations.py                 # Operaciones sin resultado posible (EXCxxx): cast, índice, archivo, conversi...
+│   └── unwinding.py                  # Excepciones que escapan: sin atrapar, desde un destructor, desde un finally.
+├── evaluator/                        # El tree-walk: ``exec_stmt`` / ``eval_expr`` por despacho O(1) (secc. 4).
+│   ├── access.py                     # Índices, miembros y miembros de un módulo.
+│   ├── arithmetic.py                 # Aritmética de 64 bits y operadores binarios.
+│   ├── assignment.py                 # La asignación.
+│   ├── call_exprs.py                 # La expresión de llamada: a funciones, métodos y valores.
+│   ├── calls.py                      # Llamar a una función o a una lambda: argumentos, préstamos y retorno.
+│   ├── cells.py                      # Celdas: la celda de una ruta, de un local, de un elemento o de un campo.
+│   ├── destruction.py                # Destruir: cerrar un ámbito, temporales, destructores, globales.
+│   ├── equality.py                   # Igualdad, orden y hash, con sus hooks.
+│   ├── evaluator/                  # El Evaluator: compone un mixin por responsabilidad.
+│   ├── exceptions.py                 # throw, try/catch/finally y expect.
+│   ├── expressions.py                # Expresiones simples: despacho, literales, nombres, unarios, &, lambdas, lit...
+│   ├── formatting.py                 # El texto de un valor: representación de cadenas y el formato de una f-string.
+│   ├── hashing.py                    # El hash nativo (splitmix64 y FNV-1a).
+│   ├── kinds.py                      # Constantes: los tipos y símbolos del esquema del HIR tal como los lee el in...
+│   ├── matching.py                   # match/case: qué rama encaja.
+│   ├── memory_ops.py                 # move y free.
+│   ├── signals.py                    # Las señales de control de flujo (return, break, continue), un expect fallid...
+│   ├── statements.py                 # Sentencias: despacho, declaraciones, if, while, return.
+│   ├── text.py                       # El texto de un valor y la interpolación de f-strings.
+│   └── types.py                      # Tipos en ejecución: cast, enums, byte, el struct o enum de un valor.
+├── hook/                             # Despacho de hooks de tipo en runtime (índices O(1) sobre el HIR).
+│   └── dispatch.py                   # Re-enlace de hooks y casts en runtime (secc. 7).
+├── interpreter/                      # ORQUESTADOR del intérprete: monta la imagen y ejecuta la entrada (secc. 4).
+│   ├── module_level.py               # El nivel de módulo: los globales de una unidad, sus sentencias sueltas y su...
+│   ├── running.py                    # Ejecutar un programa: run().
+│   ├── testing.py                    # Ejecutar las pruebas (test fn): run_tests() y el fallo de cada una.
+│   └── uncaught.py                   # Las excepciones del programa que nadie atrapó: reconocerlas y describirlas.
+├── intrinsics/                       # Interfaz del host: intrínsecos ``nombre -> callable`` (secc. 3).
+│   ├── casts.py                      # Conversiones de ancho fijo (d_types) que pone el host.
+│   ├── clock.py                      # El reloj y esperar.
+│   ├── commands.py                   # Lanzar otro programa.
+│   ├── files.py                      # Archivos y carpetas: leer, escribir, listar, borrar, renombrar, fecha.
+│   ├── io.py                         # Escribir en la salida estándar.
+│   ├── memory.py                     # Bloques de mem: reservar, copiar, sacar, mover, soltar; bits de un float.
+│   ├── paths.py                      # Rutas y variables de entorno (como os.path).
+│   ├── process.py                    # Argumentos del programa, salir y la salida de errores.
+│   ├── registry.py                   # El registro: nombre de cada llamada al host -> su implementación.
+│   ├── stdin.py                      # La entrada estándar del programa.
+│   └── text.py                       # Las primitivas de text: trozos, búsqueda, unión, conversión, UTF-8, partes...
+├── loader/                           # Loader del intérprete: deserializa y VALIDA un ``.phir`` (Module protobuf).
+│   ├── image.py                      # La imagen del programa: la unidad principal y las de sus librerías.
+│   ├── module.py                     # Leer un .phir: bytes -> Module, con el esquema comprobado (y el 1 normaliza...
+│   ├── summary.py                    # Resumen legible (CLI): qué trae el módulo, sin ejecutarlo.
+│   └── unit.py                       # Una unidad cargada e indexada (funciones, tipos, hooks, enums).
+├── memory/                           # Modelo de memoria en runtime (secc. 8): celdas, punteros, move y free.
+│   ├── block.py                      # Bloque de memoria: N celdas contiguas (base de los vectores).
+│   ├── native.py                     # Celdas respaldadas por el backend de memoria NATIVO (``memory_c``, C++).
+│   └── pointer.py                    # Celdas y punteros: las INSTRUCCIONES DE MEMORIA del runtime (secc. 8.2/8.3).
+└── values/                           # Modelo de valores en runtime (secc. 5).
+    ├── callables.py                  # Valores invocables: funciones y lambdas.
+    ├── enums.py                      # Enums: su namespace, el constructor de una variante, sus items y sus valores.
+    ├── formatting.py                 # Cómo se escribe un valor (repr del intérprete).
+    ├── namespaces.py                 # Nombres que agrupan otros: un namespace y un tipo usado como valor.
+    └── structs.py                    # Structs y la copia al ligar un valor (copy_on_bind).
 ```
 
 Flujo unidireccional: `loader` → `interpreter` → `evaluator` →
@@ -199,7 +267,7 @@ que todos usan. Ningún módulo importa `config/` (igual que el frontend):
 
 ---
 
-## 5. Modelo de valores (`values.py`)
+## 5. Modelo de valores (`values/`)
 
 Representación en Python de cada valor de suriaX. Criterio: **lo más directo
 que preserve la semántica**, sin boxing innecesario. El HIR trae el `TypeKind`
@@ -441,14 +509,14 @@ brechas antes de poder ejecutar todo:
 Con eso, las fases del intérprete — cada una deja algo **ejecutable y
 verificable**:
 
-1. **Loader + núcleo de expresiones.** `loader.py` deserializa el `Module`;
+1. **Loader + núcleo de expresiones.** `loader/` deserializa el `Module`;
    `evaluator.eval_expr` para `Literal`/`BinaryOp`/`UnaryOp`/`Identifier`
    contra un environment plano. *Test*: evaluar `2 + 3 * 4` desde un HIR mínimo.
 2. **Sentencias y control de flujo.** `exec_stmt` para `VarDecl`/`Assignment`/
    `IfStmt`/`WhileStmt`/`MatchStmt`/`ReturnStmt`/`Break`/`Continue`; frames de
    bloque. *Test*: un `main()` con un bucle que acumula y retorna un `int`.
 3. **Llamadas + intrínsecos.** Frames de función; `Call` a funciones propias;
-   `intrinsics.py` con `__write__`; ejecución de prototipos vía el registro.
+   `intrinsics/` con `__write__`; ejecución de prototipos vía el registro.
    *Test*: un HIR cuyo `main` llama a `__write__("hola\n")` **imprime en la
    terminal**. Primer "hola mundo" real.
 4. **Hooks.** `hook/dispatch.py` re-enlaza `HookRef` y ejecuta `__print__`/

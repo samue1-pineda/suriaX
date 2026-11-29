@@ -7,7 +7,7 @@ corrigieron juntos:
    ``'ptr C'`` (``Type.__repr__``, prefija) y ``'C ptr'``
    (``extensions.format_type``, la del lenguaje). Ahora hay un solo
    formateador, el ``repr``, y habla como se escribe el código.
-2. ``semantic/hooks.py`` convertía cualquier excepción al leer la firma de un
+2. ``semantic/hooks/`` convertía cualquier excepción al leer la firma de un
    hook en un tipo ``<?>`` dentro de un ``SEM006`` que culpaba al programa, y
    ``semantic/extensions.py`` devolvía ``None`` ("no es un tipo") ante
    cualquier excepción, sin decir cuál. Ahora solo se atrapa lo esperado (un
@@ -113,7 +113,7 @@ def test_an_internal_failure_while_parsing_a_declared_type_is_not_hidden():
 def test_an_internal_failure_while_checking_a_hook_is_not_hidden():
     """``hooks._validate_declared`` dejaba un ``<?>`` y culpaba al programa
     con un SEM006. El fallo simulado solo ocurre cuando quien llama es
-    ``hooks`` (el vocabulario se construye antes con el original)."""
+    un modulo de ``hooks`` (el vocabulario se construye antes con el original)."""
     from src.frontend.parser import typed_ast
     from test_extension_vocabulary import _compilar, _declaracion, _extension_set
 
@@ -121,7 +121,10 @@ def test_an_internal_failure_while_checking_a_hook_is_not_hidden():
     calls = {"n": 0}
 
     def broken_for_hooks(type_expr):
-        if sys._getframe(1).f_globals.get("__name__", "").endswith("semantic.hooks"):
+        # 'hooks' es un paquete: quien llama es uno de sus modulos
+        # ('semantic.hooks.validation'), no el paquete mismo.
+        caller = sys._getframe(1).f_globals.get("__name__", "")
+        if caller.endswith("semantic.hooks") or ".semantic.hooks." in caller:
             calls["n"] += 1
             raise RuntimeError("defecto interno simulado")
         return original(type_expr)

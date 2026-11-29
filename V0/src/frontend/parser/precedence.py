@@ -10,7 +10,7 @@ Cubre exactamente la cadena de precedencia de ``docs/gramar/grammar.ebnf``
 ``unary`` (``not``/``-``/``~``/``&``) y ``postfix``
 (``.``/``()``/``[]``) NO son parte de esta tabla: se resuelven de forma
 estructural (recursion right-nested / bucle de encadenamiento) en
-``expressions/nud.py`` antes de entrar al bucle binario de ``pratt.py``, ya
+``expressions/nud/`` antes de entrar al bucle binario de ``pratt.py``, ya
 que ligan mas fuerte que cualquier operador binario y no admiten mezclarse
 por precedencia numerica.
 

@@ -13,7 +13,117 @@ la lección.
 
 ---
 
-## [0.4.1] — en desarrollo
+## [0.4.2] — en desarrollo
+
+Lo que vino después de publicar la 0.4.1: la CI, las dependencias y el
+diferencial del póster.
+
+### Cambiado
+
+- **La Semántica de la V0 ya no es un archivo monolítico.** `scope_resolver.py`
+  tenía 6302 líneas y una clase de 194 métodos que resolvía nombres, tipos,
+  llamadas, genéricos, lambdas, `match` y propiedad a la vez. Ahora es una
+  entrada de 115 líneas, y el visitante vive en `semantic/resolution/`: un
+  mixin por responsabilidad (sentencias, llamadas, genéricos, cotas,
+  propiedad, patrones…) que compone `ScopeResolver`, más módulos de utilidades
+  puras. Los identificadores internos movidos pasaron al inglés. Se quitó la
+  duplicación que apareció: el mismo bucle para desenvolver `T?`/`error T`/
+  `ptr` estaba escrito 15 veces (ahora `types_ast.unwrap`), y la misma función
+  'nombre nominal bajo `ptr`/`?`' existía tres veces con tres nombres (ahora
+  `types_ast.core_nominal_name`); también el registro de tipos de `collect.py`,
+  la declaración de parámetros de funciones y lambdas, y el desenvolver de un
+  decorador (`ast_nodes.undecorated`). Sin cambios de comportamiento: la suite
+  de la V0 da exactamente lo mismo que antes del cambio.
+- **Todo el compilador en Python sigue el principio de mínima responsabilidad.**
+  La idea viene de LLVM: muchos archivos pequeños, para que ante un fallo se
+  sepa qué archivo mirar. Cada módulo grande es ahora un paquete con el mismo
+  nombre de import, con un archivo por responsabilidad. Las clases grandes
+  componen un mixin por área. Ningún importador cambió.
+  - **Frontend:** `ast_nodes/` (19 archivos), `SemanticError/` y `ParseError/`
+    por tema, los escáneres de cadenas y de directivas del lexer, `nud/`, el
+    `statements/` y el `types/` de la gramática, el `Parser` y, en la
+    Semántica, `collect/`, `type_service/`, `type_resolver/`, `memory_check/`,
+    `symbol_table/`, `hooks/` y un subpaquete por área de `resolution/`.
+  - **HIR:** `emmit_IR/`, `pretty/`, `wire/` y `schema_v1/` (v2→v1 y v1→v2 en
+    archivos distintos).
+  - **Intérprete:** el `Evaluator`, de 2596 líneas, compone 15 mixins. También
+    son paquetes `intrinsics/`, `extern_cpp/`, `loader/`, `values/`, `errors/`
+    (por familia), `interpreter/` (ejecutar frente a probar), el depurador y el
+    adaptador DAP (transporte, sesión, puntos de parada, inspección, pasos).
+  - **Driver:** `_compilar`, una función de 388 líneas con unas 30 variables
+    compartidas, pasa a ser la clase `Compilation` en `driver/pipeline/`.
+    `run()` solo fija el orden, y cada fase es un método de un archivo de
+    `stages/` (preparación, fuente, frontend, volcados, HIR). Los tres canales
+    de un diagnóstico (consola, log y resultado), que estaban repetidos en
+    seis sitios, son ahora un solo método. El cruce conocido hacia `config/`
+    vive en un archivo, `tooling_bridge.py`. También son paquetes
+    `artifacts/`, `inspect/` (un canal por archivo), `lang_info/`, `t_types/`,
+    `linker_p` (la lógica de su `__init__` pasa a `loading.py`),
+    `htims/declarations/` y `config/yaml_config/`.
+  - **Tooling:** el servidor de lenguaje (`tooling/lsp/servidor/`,
+    `consultas/`), el generador de la extensión (`tooling/vscode/generador/`)
+    y el transporte del playground (`playground/transport/`). `generar.py` y
+    `server.py` siguen siendo la entrada, así que el comando no cambia.
+
+  En esta tanda solo se hicieron los cambios. Se comprobaron con un programa
+  de humo y con las pruebas de cada área tocada, todas en verde: depurador y
+  DAP (41), esquema 1 del HIR, HTIMS, lang-info y canales del editor (141),
+  playground (62), LSP y configuración (21), driver y frontera (13). También
+  se pasó una sesión LSP real y un verificador que busca nombres globales sin
+  definir en los 457 archivos nuevos. La suite completa y los sanitizadores
+  van en la tanda siguiente. El C++ (`mir.cpp`, `vm.cpp`) todavía no se parte.
+- **`dev/quality/duplicates.py`** mide el primer principio de calidad (nada de
+  código repetido): reporta los bloques de código idénticos, sin contar
+  comentarios, docstrings ni imports.
+- **La documentación del lenguaje es ahora una referencia, como la de
+  Python**: la *Referencia del lenguaje* (`documentation/source/reference/`,
+  11 capítulos: léxico, modelo de datos, propiedad, ejecución, expresiones,
+  sentencias, declaraciones, módulos, pruebas y la gramática) y la
+  *Referencia de la librería* (`documentation/source/library/`, una página
+  por paquete). Antes el lenguaje estaba repartido entre `docs/syntax.md`,
+  `docs/gramar/t_types.md`, `lib/HOOKS.md`, `type_system.rst`,
+  `memory_model.rst`, `libsrx.rst` y `docs/examples/*.md`, que se
+  contradecían entre sí y con el compilador (un ternario que no existe,
+  sintaxis retirada, "no hay tipos recursivos"). Esos documentos quedan como
+  una página corta que apunta a la sección nueva. Cada construcción dice su
+  **estado** (implementado, con límites, diseño) y lo que nadie decidió se
+  marca "No especificado". Cada ejemplo se compila y se ejecuta en
+  `test/docs_examples.py`, y lo que imprime se comparó con lo que promete.
+  El glosario de hooks que vigila `test_docs_al_dia.py` es ahora la tabla de
+  la referencia, y `t_types.md` conserva solo el vocabulario de tokens.
+- **El diferencial (`dev/diff/run_diff.py`) escribe el informe y las
+  figuras en el mismo paso**: `RESULTS.md`, `figure.svg`, `size_change.svg`
+  y `methodology.svg` salen del mismo `results.json` (también con
+  `--render-only`), así que lo que se muestra no puede venir de otra corrida
+  que el informe. `RESULTS.md` suma las pruebas estadísticas del esquema 1
+  frente al 2 (Wilcoxon de rangos con signo para el tamaño; U de
+  Mann-Whitney con Holm para la lectura), calculadas sin dependencias y con
+  sus límites escritos al lado.
+- **`backend.yml` y `bootstrap.yml` corren solo a mano** mientras la VM y la
+  V1 están atrasadas respecto de la V0 (ver `c_errorstfix.md`, sección 12):
+  fallaban en cada push por algo ya documentado y tapaban cualquier fallo
+  nuevo. `release.yml` las sigue exigiendo antes de publicar.
+
+### Corregido
+
+- **Las 10 vulnerabilidades que reportaba OpenSSF Scorecard** (black,
+  protobuf y pyyaml) no eran del código de suriaX, sino de dependencias
+  opcionales sin versión o con solo una cota mínima: el escáner (OSV) supone
+  la versión más antigua que el manifiesto permite, y las viejas tienen CVE.
+  Los tres manifiestos de pip (`requirements.txt`,
+  `documentation/requirements.txt` y `docs/quality/requirements.txt`) fijan
+  ahora versiones exactas sin vulnerabilidades conocidas (comprobado contra
+  OSV), Dependabot propone las subidas por PR y la CI instala con
+  `-c requirements.txt`, así que prueba las mismas versiones que se
+  declaran. El compilador sigue sin depender de ninguna.
+- **El sitio de documentación vuelve a construirse**: `docs.yml` falla con
+  cualquier advertencia (`-W`) y había tres. `conf.py` no reescribía un
+  enlace relativo cuyo texto es una imagen (la medalla de ROADMAP.md que
+  enlaza a `version.py`); ahora lo lleva al archivo en GitHub, como hace con
+  el resto. Y dos bloques de `type_system.rst` pedían el lexer `suriax`, que
+  no existe: el de suriaX se registra como `srcx`.
+
+## [0.4.1]
 
 La 0.4.0 (el commit del punto fijo del bootstrap) no tuvo entrada propia:
 sus cambios están en esta sección, junto con los de la 0.4.1.
@@ -515,18 +625,6 @@ junto al `for`, en una versión posterior.
 
 ### Cambiado
 
-- **El diferencial (`dev/diff/run_diff.py`) escribe el informe y las
-  figuras en el mismo paso**: `RESULTS.md`, `figure.svg`, `size_change.svg`
-  y `methodology.svg` salen del mismo `results.json` (también con
-  `--render-only`), así que lo que se muestra no puede venir de otra corrida
-  que el informe. `RESULTS.md` suma las pruebas estadísticas del esquema 1
-  frente al 2 (Wilcoxon de rangos con signo para el tamaño; U de
-  Mann-Whitney con Holm para la lectura), calculadas sin dependencias y con
-  sus límites escritos al lado.
-- **`backend.yml` y `bootstrap.yml` corren solo a mano** mientras la VM y la
-  V1 están atrasadas respecto de la V0 (ver `c_errorstfix.md`, sección 12):
-  fallaban en cada push por algo ya documentado y tapaban cualquier fallo
-  nuevo. `release.yml` las sigue exigiendo antes de publicar.
 - **Las cotas `Ord` y `Hash` de un TIPO se comprueban por instancia**, como
   las de una función: `Box<U>` con `struct Box<T: Ord>`, dentro de una
   función genérica cuyo `U` no promete `Ord`, ya no es `SEM043`; la llamada
@@ -768,22 +866,6 @@ junto al `for`, en una versión posterior.
 
 ### Corregido
 
-- **Las 10 vulnerabilidades que reportaba OpenSSF Scorecard** (black,
-  protobuf y pyyaml) no eran del código de suriaX, sino de dependencias
-  opcionales sin versión o con solo una cota mínima: el escáner (OSV) supone
-  la versión más antigua que el manifiesto permite, y las viejas tienen CVE.
-  Los tres manifiestos de pip (`requirements.txt`,
-  `documentation/requirements.txt` y `docs/quality/requirements.txt`) fijan
-  ahora versiones exactas sin vulnerabilidades conocidas (comprobado contra
-  OSV), Dependabot propone las subidas por PR y la CI instala con
-  `-c requirements.txt`, así que prueba las mismas versiones que se
-  declaran. El compilador sigue sin depender de ninguna.
-- **El sitio de documentación vuelve a construirse**: `docs.yml` falla con
-  cualquier advertencia (`-W`) y había tres. `conf.py` no reescribía un
-  enlace relativo cuyo texto es una imagen (la medalla de ROADMAP.md que
-  enlaza a `version.py`); ahora lo lleva al archivo en GitHub, como hace con
-  el resto. Y dos bloques de `type_system.rst` pedían el lexer `suriax`, que
-  no existe: el de suriaX se registra como `srcx`.
 - **Documentación al día con la 0.4.1**: la versión ya no se escribe a mano
   en `c_errorstfix.md`, el ROADMAP ni el CHANGELOG (el badge sale de
   `version.py`). El ejemplo de `.suriaX_config.yaml` de `usage.rst` usaba

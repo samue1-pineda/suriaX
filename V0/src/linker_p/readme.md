@@ -7,7 +7,7 @@ la plataforma.
 
 Resuelve `#import` / `#from` entre archivos `.libsrx` (y `.srcx`), liga sus
 símbolos exportados y detecta imports circulares. El frontend
-(`semantic/collect.py`) es su único consumidor; este paquete **no importa
+(`semantic/collect/`) es su único consumidor; este paquete **no importa
 `config/`** (la configuración le llega ya cargada desde `V0/main.py`).
 
 ## Regla central

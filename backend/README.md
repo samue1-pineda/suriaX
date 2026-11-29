@@ -46,7 +46,7 @@ entrada ya está probada.
 | `#extern cpp` en la VM | [`include/suriax/mir/externo.hpp`](include/suriax/mir/externo.hpp) | Construye el C++ del programa, lo carga (`LoadLibrary`/`dlopen`) y llama a sus funciones con una firma tipada, sin libffi. |
 | CLI | [`tools/suriax_hir.cpp`](tools/suriax_hir.cpp) | `suriax-hir`. |
 
-Espejo deliberado de [`runtime/interpreter/loader.py`](../runtime/interpreter/loader.py):
+Espejo deliberado de [`runtime/interpreter/loader/`](../runtime/interpreter/loader/):
 mismas piezas, mismos índices y la misma regla de resolución de rutas. Dos
 lectores del mismo contrato que no se parecen son dos contratos.
 
@@ -165,7 +165,7 @@ que no sea `cpp` se rechaza con su unidad y su posición en vez de escribirse
 en un archivo que luego no compilaría.
 
 `--run` lo **construye y lo liga**, con el mismo contrato que el intérprete
-([`runtime/extern_cpp.py`](../runtime/extern_cpp.py)): la misma tabla de
+([`runtime/extern_cpp/`](../runtime/extern_cpp/)): la misma tabla de
 tipos, el mismo compilador (`$CXX`, `g++` o `clang++`) y la misma regla de
 caché. La biblioteca queda junto al `.phir` (`extern/extern_cpp_vm.*`); con
 `--extern <biblioteca>` se carga una ya construida.
@@ -191,7 +191,7 @@ símbolos COFF y se exportan los prototipos que de verdad define.
 el contenido. Un `.phir` de otra versión no es "casi correcto": es un
 artefacto cuyo significado cambió. Las versiones soportadas están en
 `kSupportedSchemaVersions` y se mueven a la vez que las de
-`runtime/interpreter/loader.py` y `web/src/hir/decode.ts` — son los tres
+`runtime/interpreter/loader/` y `web/src/hir/decode.ts` — son los tres
 lectores vivos del contrato. Hoy son la 1 y la 2: el esquema 1 (el *rollback*,
 `--hir-schema 1`) se normaliza en `load_module` con el mismo resultado y el
 mismo orden de pool que el lector de Python

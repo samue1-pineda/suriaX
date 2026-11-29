@@ -13,14 +13,14 @@ suri src/frontend/sintaxis.srcx     # el mismo tipo de programa, como árbol
 
 | archivo | qué es | en la V0 |
 |---|---|---|
-| `tokens.libsrx` | `enum TType` (con los mismos números que la V0), `struct Token`, palabras reservadas | `include/t_types.py` |
+| `tokens.libsrx` | `enum TType` (con los mismos números que la V0), `struct Token`, palabras reservadas | `include/t_types/` |
 | `lexer.libsrx` | `tokenizar(fuente, &errores)` → `Vector<Token>` terminado en `EOF` | `lexer/` |
-| `arbol.libsrx` | el árbol en una **arena** y su volcado canónico | `include/ast_nodes.py` |
+| `arbol.libsrx` | el árbol en una **arena** y su volcado canónico | `include/ast_nodes/` |
 | `cursor.libsrx` | el estado del parser, la lectura de tokens y `ErrorDeSintaxis` | `parser/cursor.py`, `context.py` |
-| `tipos.libsrx` | las anotaciones de tipo | `grammar/types.py` |
+| `tipos.libsrx` | las anotaciones de tipo | `grammar/types/` |
 | `expresiones.libsrx` | el motor Pratt, los literales y las f-strings | `pratt.py`, `expressions/` |
 | `directivas.libsrx` | `#import`, `#from`, `#export` | `grammar/directives.py` |
-| `sentencias.libsrx` | bloques, declaraciones, control de flujo, excepciones | `grammar/statements.py` y afines |
+| `sentencias.libsrx` | bloques, declaraciones, control de flujo, excepciones | `grammar/statements/` y afines |
 | `declaraciones.libsrx` | `fn`, `struct`, `enum`, decoradores, `@impl`, `@trait`, `test` | `grammar/modifiers.py` y afines |
 | `parser.libsrx` | el programa entero y la recuperación de errores | `grammar/program.py`, `recovery.py` |
 | `volcado.srcx`, `sintaxis.srcx` | los dos programas de ejemplo | — |

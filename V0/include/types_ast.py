@@ -8,7 +8,7 @@ No hay resolucion de simbolos aqui (eso es Semantica / Fase 4): un tipo
 nominal (``NOMINAL``) se resuelve solo hasta *nombre*, no hasta la declaracion
 ``struct``/``enum`` a la que apunta.
 
-Mismo patron que ``include/t_types.py``: dataclass plano con un discriminante
+Mismo patron que ``include/t_types/``: dataclass plano con un discriminante
 (``kind``) en lugar de una jerarquia de subclases, y tablas O(1) construidas
 una sola vez al importar.
 """
@@ -45,7 +45,7 @@ class Type:
     ``mut`` solo aplica a ``POINTER``: ``ptr mutable T`` (se puede escribir
     a traves del puntero) vs ``ptr T`` (solo lectura a traves de el).
     Participa de la igualdad: ``ptr mutable T != ptr T`` — la coercion
-    segura (mutable -> no-mutable) la decide ``semantic/type_service.py``,
+    segura (mutable -> no-mutable) la decide ``semantic/type_service/``,
     nunca una comparacion directa.
 
     ``args`` solo aplica a ``NOMINAL``: son los ARGUMENTOS DE TIPO de un
@@ -176,6 +176,30 @@ def is_function(t: Optional[Type]) -> bool:
     return t is not None and t.kind is TypeKind.FUNCTION
 
 
+def unwrap(t: Optional[Type], *kinds: TypeKind,
+           keep_bare: bool = False) -> Optional[Type]:
+    """``t`` sin las capas de afuera cuyo ``kind`` esta en ``kinds``.
+
+    Es la UNICA forma de atravesar envoltorios (``T?``, ``error T``,
+    ``T ptr``): antes el mismo bucle estaba escrito quince veces, cada una con
+    su propio conjunto de capas. Un envoltorio sin contenido (``error`` a
+    secas) da ``None``; con ``keep_bare`` se devuelve el envoltorio mismo.
+    """
+    while t is not None and t.kind in kinds:
+        if keep_bare and t.inner is None:
+            break
+        t = t.inner
+    return t
+
+
+def core_nominal_name(t: Optional[Type]) -> Optional[str]:
+    """El nombre del nominal bajo ``ptr`` y ``?`` (``Caja ptr?`` -> ``Caja``),
+    o ``None`` si no hay un nominal debajo. Es la identidad que usan los
+    hooks y los dunders: ``__free__(T ptr)`` es de ``T``."""
+    t = unwrap(t, TypeKind.POINTER, TypeKind.NULLABLE)
+    return t.name if t is not None and t.kind is TypeKind.NOMINAL else None
+
+
 def is_meta(t: Optional[Type]) -> bool:
     """¿``t`` es el metatipo ``type``? (helper para no comparar ``kind`` a mano)"""
     return t is not None and t.kind is TypeKind.META
@@ -183,6 +207,8 @@ def is_meta(t: Optional[Type]) -> bool:
 
 __all__ = [
     "TypeKind",
+    "unwrap",
+    "core_nominal_name",
     "Type",
     "PRIMITIVE_TYPES",
     "LITERAL_TYPES",

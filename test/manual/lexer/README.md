@@ -56,7 +56,7 @@ salida en consola
      (multilínea);
    - devuelve una `list[Token]` que termina siempre en un token `EOF`.
 
-3. **`Parser`** (`src/frontend/parser/parser.py`): aquí se usa *solo* para
+3. **`Parser`** (`src/frontend/parser/parser/`): aquí se usa *solo* para
    orquestar la directiva de prueba. Si el flujo empieza con `#test lexer`,
    imprime el arreglo completo de tokens usando el `__repr__` de `Token`. El
    parser real (descenso recursivo + Pratt) está completo y es el que usa

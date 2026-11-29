@@ -199,7 +199,7 @@ ISO_12207 = [
         "Técnico",
         "Integración",
         APPLIED,
-        ["V0/driver/pipeline.py", ".github/workflows/build.yml"],
+        ["V0/driver/pipeline/", ".github/workflows/build.yml"],
         "Pipeline de fases y build integrado en la CI (tres sistemas operativos).",
     ),
     (

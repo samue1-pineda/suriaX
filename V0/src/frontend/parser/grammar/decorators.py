@@ -40,7 +40,7 @@ from .traits import parse_trait_decl
 
 
 def parse_decorator_decl(cursor: Cursor, ctx: ParserContext) -> ast.Declaration:
-    tok = cursor.advance()  # DECORATOR ya trae el nombre en '.value' (scanners/c_dir.py)
+    tok = cursor.advance()  # DECORATOR ya trae el nombre en '.value' (scanners/c_dir/)
     args = _parse_decorator_args(cursor)
     visibility = consume_visibility(cursor)
 

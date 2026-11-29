@@ -1,6 +1,6 @@
 /**
  * Índices y *module linker* del HIR — espejo de
- * `runtime/interpreter/loader.py` (Unit/Image/load_image) y
+ * `runtime/interpreter/loader/` (Unit/Image/load_image) y
  * `runtime/interpreter/hook/dispatch.py` (índices de hooks/casts/dunders).
  *
  * Cada `.srcx`/`.libsrx` compila a SU propio `.phir`; un programa es la
@@ -101,7 +101,7 @@ export class Unit {
           // un METODO de '@impl' de nombre llano ('dunder' igual al nombre)
           // no se llama por nombre: se despacha por (tipo, nombre), y aquí
           // pisaría a una 'fn' homónima del módulo. Misma regla que
-          // 'runtime/interpreter/loader.py' (Unit.functions).
+          // 'runtime/interpreter/loader/' (Unit.functions).
           if (fn.dunder === "" || fn.dunder !== fn.name) functions.set(fn.name, fn);
           if (fn.dunder !== "") dunderDecls.set(`${fn.name}#${decl.ln}`, fn);
           break;

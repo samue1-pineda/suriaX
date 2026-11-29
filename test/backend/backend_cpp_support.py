@@ -6,7 +6,7 @@ backend/backend_cpp — prueba DIFERENCIAL: lector de HIR en C++ vs. el de Pytho
 
 Un solo `.phir`, dos lectores escritos en lenguajes distintos:
 
-    python  -> runtime.interpreter.loader + V0/src/HIR/pretty.py
+    python  -> runtime.interpreter.loader + V0/src/HIR/pretty/
     C++     -> build/bin/suriax-hir --pretty / --summary
 
 Si los dos no producen EXACTAMENTE el mismo texto, uno de los dos está

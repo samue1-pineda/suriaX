@@ -7,7 +7,7 @@ Las **bajadas** entre representaciones: de AST a HIR (Python), de HIR a MIR
 
 | De → A | Lenguaje | Estado | Dónde | Responsabilidad |
 |---|---|---|---|---|
-| AST validado → HIR | Python | ✅ | [`V0/src/HIR/emmit_IR.py`](../V0/src/HIR/emmit_IR.py) | Serializa el programa con tipos, símbolos, hooks y destrucciones ya resueltos. Rechaza lo que no sabe serializar con `HIR005`. Ver [hir.md](hir.md). |
+| AST validado → HIR | Python | ✅ | [`V0/src/HIR/emmit_IR/`](../V0/src/HIR/emmit_IR/) | Serializa el programa con tipos, símbolos, hooks y destrucciones ya resueltos. Rechaza lo que no sabe serializar con `HIR005`. Ver [hir.md](hir.md). |
 | HIR → MIR | C++ | ✅ | [`backend/src/mir.cpp`](../backend/src/mir.cpp) | Control de flujo explícito (CFG), registros virtuales, `move`/`free`/`&` marcados para la verificación de propiedad. Ver [mir.md](mir.md). |
 | MIR → código de máquina | C++ | pendiente | — | El JIT. Hoy la VM **interpreta** el MIR directamente. |
 | HIR → WIR | TypeScript | ✅ (subconjunto) | [`web/src/wir/lower.ts`](../web/src/wir/lower.ts) | El target web: máquina de pila con control de flujo estructurado. Ver [web/README.md](../web/README.md). |

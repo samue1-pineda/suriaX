@@ -125,7 +125,7 @@ class Lexer:
 
     def _dispatch(self, ch: str) -> Optional[Token]:
         # f-string: prefijo 'f' pegado a '"' (la interpolacion es OPT-IN;
-        # una cadena plana no interpola, ver scanners/strings.py). El costo
+        # una cadena plana no interpola, ver scanners/strings/). El costo
         # es una comparacion extra SOLO cuando el token empieza por 'f'.
         if (
             ch == "f"

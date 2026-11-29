@@ -249,7 +249,7 @@ Cada `(mensaje, campo)` presente en las sondas (`campos.py` sobre los
 Verificado con un proyecto de sonda (una librería de un archivo, un paquete
 con dos submódulos, una librería que importa a otras y la stdlib) y con el
 código de `V0/src/linker_p/`, `collect.define_import`, `type_service` y
-`driver/pipeline.py`.
+`driver/pipeline/`.
 
 ### 10.1 Una unidad por `.phir`
 

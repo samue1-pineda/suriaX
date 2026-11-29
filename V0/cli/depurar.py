@@ -1,6 +1,6 @@
 """Las banderas de la terminal, para una sesión de depuración.
 
-El depurador (``runtime/interpreter/dap.py``) es del compilador y no conoce a
+El depurador (``runtime/interpreter/dap/``) es del compilador y no conoce a
 la CLI; pero quien depura quiere escribir las banderas como en la terminal
 (``"flags": ["--test"]`` en la configuración del editor). Este módulo es el
 puente, del lado que SÍ puede conocer a los dos: lee las banderas con el

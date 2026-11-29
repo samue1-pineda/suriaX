@@ -8,7 +8,7 @@
 
 El nombre puede ser ``DUNDER`` (``fn __free__(...)``) ademas de
 ``IDENTIFIER``: es la forma en la que se declara un *hook* de tipo (ver
-``semantic/hooks.py``). El parser NO decide si el nombre es un hook
+``semantic/hooks/``). El parser NO decide si el nombre es un hook
 reconocido -- solo transporta el hecho estructural (``FunctionDecl.dunder``)
 para que Semantica lo interprete.
 

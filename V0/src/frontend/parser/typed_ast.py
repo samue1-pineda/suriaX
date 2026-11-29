@@ -92,7 +92,7 @@ def _resolve_var_like(node) -> None:  # Parameter | VarDecl | Field
 def _resolve_type_decl(node: ast.TypeDecl) -> None:
     # el tipo del BINDING de 'const type int8;' es el metatipo: 'int8' es un
     # valor de tipo 'type'. El tipo que DECLARA (nominal 'int8') lo construye
-    # 'semantic/collect.py' a partir del nombre.
+    # 'semantic/collect/' a partir del nombre.
     node.restype = META_TYPE
 
 

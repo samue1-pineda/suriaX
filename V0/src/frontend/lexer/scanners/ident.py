@@ -12,7 +12,7 @@ para CUALQUIER nombre, sin validar contra una lista cerrada (a diferencia de
 ``DIRECTIVES`` en ``c_dir.py``). El significado de cada nombre concreto
 (``free``/``make``/``sizeof`` como *hooks* de tipo, u otros a futuro) lo
 decide la fase Semantica -- anadir un hook nuevo no vuelve a tocar el lexer
-(ver ``semantic/hooks.py`` y ``DESIGN_PRINCIPLES.md`` secc. 2: "anadir
+(ver ``semantic/hooks/`` y ``DESIGN_PRINCIPLES.md`` secc. 2: "anadir
 capacidades rara vez implica anadir tokens"). ``Token.value`` para un
 ``DUNDER`` es el nombre YA SIN los guiones (``"free"`` para ``__free__``).
 

@@ -6,7 +6,7 @@ La capa que corre **antes del análisis léxico** y responde una sola pregunta:
 Su razón de ser, en una frase: **que los hooks dejen de ser funciones
 especiales creadas por el compilador y pasen a ser vocabulario que declara el
 usuario.** Hoy `__print__`, `__len__` o `__cast__` existen porque están
-escritos en `V0/src/frontend/semantic/hooks.py`; con HTIMS, `__gravity__`
+escritos en `V0/src/frontend/semantic/hooks/`; con HTIMS, `__gravity__`
 existe porque *tu proyecto* lo declara.
 
 ```
@@ -272,7 +272,7 @@ En orden de dependencia:
 2. **Traits e intrínsecos declarados** (la *T* y la *I* de HTIMS). Un trait
    declarado en Python evita tener que escribir el contrato en un `.libsrx`;
    un intrínseco declarado aquí es la vía uniforme a lo que hoy se registra a
-   mano en `runtime/interpreter/intrinsics.py`.
+   mano en `runtime/interpreter/intrinsics/`.
 3. **`logic_dir` compilado de verdad**: descubrir sus `.cpp` con
    `suriax_add_native_module()` (el descubrimiento por convención de
    `CMake/SuriaXDiscover.cmake` ya hace exactamente esto para `runtime/`) y

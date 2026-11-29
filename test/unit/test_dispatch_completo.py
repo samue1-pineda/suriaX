@@ -33,11 +33,11 @@ def _subclases(base) -> set:
 
 
 def _resolver():
-    """Un ``_ScopeResolver`` con sus tablas ya construidas."""
+    """Un ``ScopeResolver`` con sus tablas ya construidas."""
     from src.frontend.semantic.context import SemanticContext
-    from src.frontend.semantic.scope_resolver import _ScopeResolver
+    from src.frontend.semantic.resolution import ScopeResolver
     from src.frontend.semantic.symbol_table import SymbolTable
-    return _ScopeResolver(SemanticContext(SymbolTable()))
+    return ScopeResolver(SemanticContext(SymbolTable()))
 
 
 def test_toda_sentencia_tiene_handler_en_la_resolucion_de_scopes():
@@ -81,8 +81,9 @@ def test_toda_declaracion_se_recolecta_o_esta_exenta_por_escrito():
 
     from include import ast_nodes as ast
 
+    # la tabla de la pasada 1 vive en el paquete 'collect/' (archivo 'dispatch.py')
     fuente = open(os.path.join(_REPO_ROOT, "V0", "src", "frontend", "semantic",
-                               "collect.py"), encoding="utf-8").read()
+                               "collect", "dispatch.py"), encoding="utf-8").read()
     en_tabla = set(re.findall(r"ast\.(\w+): _collect", fuente))
     huerfanas = sorted(
         c.__name__ for c in _subclases(ast.Declaration)

@@ -9,7 +9,7 @@ suriaX tiene azúcar en dos fases, y las dos lo deshacen en el árbol:
   cabe en un ``byte`` o en un ``dt.int8`` se convierte (el ``cast``).
 
 Cada nodo fabricado así lleva de qué azúcar salió (``azucar`` en
-``include/ast_nodes.py``). Esa marca NO viaja al HIR —ningún consumidor la
+``include/ast_nodes/``). Esa marca NO viaja al HIR —ningún consumidor la
 necesita—: esta vista la recoge del árbol y la pone sobre el HIR legible
 (``pretty.py``), con la línea del fuente como se escribió encima de cada
 sentencia. Lo demás que inserta el compilador y nadie escribe (los ``drop``,

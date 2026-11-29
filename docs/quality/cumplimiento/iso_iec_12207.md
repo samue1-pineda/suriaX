@@ -29,7 +29,7 @@ Autoevaluación contra ISO/IEC/IEEE 12207:2017: NO la mide una herramienta. Los 
 | 6.4.5 | Técnico | Definición del diseño | aplicado | `docs/hir.md`, `docs/mir.md`, `V0/src/HIR/PROTOBUF_BRIDGE.md` | Diseño del HIR, del MIR y del contrato entre fases. |
 | 6.4.6 | Técnico | Análisis del sistema | parcial | `dev/bench_vm.py` | Mediciones de rendimiento puntuales; sin análisis sistemático. |
 | 6.4.7 | Técnico | Implementación | aplicado | `V0`, `backend` | El compilador. |
-| 6.4.8 | Técnico | Integración | aplicado | `V0/driver/pipeline.py`, `.github/workflows/build.yml` | Pipeline de fases y build integrado en la CI (tres sistemas operativos). |
+| 6.4.8 | Técnico | Integración | aplicado | `V0/driver/pipeline/`, `.github/workflows/build.yml` | Pipeline de fases y build integrado en la CI (tres sistemas operativos). |
 | 6.4.9 | Técnico | Verificación | aplicado | `test/main.py`, `docs/quality/tools/sanitizers.py` | Suite por fases, diferencial entre motores, análisis estático y sanitizadores. |
 | 6.4.10 | Técnico | Transición | parcial | `.github/workflows/release.yml` | Release automatizado; el empaquetado del binario está pendiente (ROADMAP). |
 | 6.4.11 | Técnico | Validación | parcial | `test/e2e/test_programas_de_fuego.py` | Programas completos como uso real; la validación con usuarios (tesis) está pendiente. |

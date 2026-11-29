@@ -71,7 +71,7 @@ class Cursor:
         """Consume un "nombre": ``IDENTIFIER`` o ``DUNDER``.
 
         ``DUNDER`` es gramaticalmente un ``IDENTIFIER`` (la forma ``__x__``
-        solo importa para la fase Semantica, ver ``semantic/hooks.py``): debe
+        solo importa para la fase Semantica, ver ``semantic/hooks/``): debe
         aceptarse en TODA posicion donde el usuario declara o referencia un
         nombre (struct, campo, enum/item, parametro, variable, region,
         member access, alias de import...). Usar ``expect(IDENTIFIER)``

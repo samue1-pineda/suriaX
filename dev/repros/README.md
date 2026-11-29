@@ -41,6 +41,8 @@ superior.
 - `falta_return`, `sem04*`, `global_por_funcion`: diagnósticos que faltan.
 - `par_*`, `generico_repr`, `print_catch`: la segunda caza de fallos.
 - `ub1_*`, `extern_excepcion`: los comportamientos indefinidos (UB).
+- `caza3/`: la tercera caza de fallos (sección 3c y UB-3 a UB-9).
+  `polyrec_*` y `fmt_width` no terminan: se corren con `timeout`.
 - `limites/`: los límites del lenguaje que parecen errores.
 - `dap.py`, `dap2.py`: sesiones mínimas del depurador
   (`python dev/repros/dap.py dev/repros/dap_prog.srcx 4`).

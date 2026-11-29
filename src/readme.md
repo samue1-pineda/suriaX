@@ -36,7 +36,7 @@ arma la prueba, `test/bootstrap/test_bootstrap_v1.py`.)
 |---|---|---|
 | [`frontend/`](frontend/readme.md) | lexer y parser: el árbol, idéntico al de la V0 | `V0/src/frontend/lexer`, `parser` |
 | `semantica/` | el universo de tipos, la tabla de símbolos, el tipo de cada expresión y la propiedad (qué se destruye) | `semantic/`, `typed_ast.py` |
-| `hir/` | el `.phir`: el emisor y el formato de bytes de protobuf | `V0/src/HIR/emmit_IR.py`, `wire.py` |
+| `hir/` | el `.phir`: el emisor y el formato de bytes de protobuf | `V0/src/HIR/emmit_IR/`, `wire.py` |
 | `semantica/enlazador.libsrx` | buscar y leer librerías; lo que comparten las unidades de una compilación | `V0/src/linker_p/` |
 | `main.srcx` | el compilador: fuente -> `.phir` | `V0/main.py` |
 

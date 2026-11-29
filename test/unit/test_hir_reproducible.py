@@ -125,7 +125,7 @@ def test_dos_procesos_emiten_los_mismos_bytes():
 def test_el_codec_propio_coincide_con_google_protobuf():
     """El `.phir` que escribimos es protobuf DE VERDAD, no un formato parecido.
 
-    Desde que el HIR se serializa a mano (``src/HIR/wire.py``, ver
+    Desde que el HIR se serializa a mano (``src/HIR/wire/``, ver
     ``PROTOBUF_BRIDGE.md``), el emisor y el lector del proyecto son del mismo
     autor: podrían compartir un malentendido del formato y las pruebas de ida
     y vuelta pasarían igual. Esta es la que no puede: los bytes los parsea
@@ -207,8 +207,9 @@ def test_el_emisor_es_el_unico_que_serializa():
             # 'emmit_IR' es el emisor; 'wire' es el codec que IMPLEMENTA
             # 'SerializeToString'. La regla es sobre quien lo LLAMA —nadie
             # debe saltarse el emisor— no sobre quien lo define.
-            if path.endswith(os.path.join("HIR", "emmit_IR.py")) \
-                    or path.endswith(os.path.join("HIR", "wire.py")):
+            # (los dos son paquetes: cualquier archivo dentro de ellos)
+            if os.path.join("HIR", "emmit_IR", "") in path \
+                    or os.path.join("HIR", "wire", "") in path:
                 continue
             with open(path, encoding="utf-8") as fh:
                 if "SerializeToString" in fh.read():

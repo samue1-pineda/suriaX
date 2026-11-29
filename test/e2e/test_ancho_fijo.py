@@ -4,7 +4,7 @@ Antes, ``dt_variables.libsrx`` solo declaraba ``__sizeof__`` con constantes:
 ``int8`` decía medir 1 byte pero su valor seguía siendo un entero de Python
 de ancho ilimitado, así que el tamaño era una promesa que nada respaldaba.
 Ahora la librería declara ``__cast__`` como PROTOTIPO y el host aplica el
-ancho de verdad (``runtime/interpreter/intrinsics.py``).
+ancho de verdad (``runtime/interpreter/intrinsics/``).
 
 Lo que se comprueba, y en este orden: que la conversión trunca como C, que
 los flotantes redondean al formato IEEE del ancho, y —lo que ata las dos

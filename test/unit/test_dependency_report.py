@@ -3,7 +3,7 @@
 ``protobuf`` (solo la comprobación cruzada del codec) y ``pybind11`` (solo
 para construir los módulos nativos) son OPCIONALES: antes salían como
 ``[FALTA]`` y ``--check`` terminaba en 1 en una máquina que compilaba y
-ejecutaba bien. Y ``driver/artifacts.py`` culpaba a protobuf de cualquier
+ejecutaba bien. Y ``driver/artifacts/`` culpaba a protobuf de cualquier
 fallo al cargar el emisor del HIR, aunque el emisor ya no lo usa.
 """
 

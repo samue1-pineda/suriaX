@@ -29,17 +29,17 @@ python runtime/interpreter/main.py dumps/x.phir --exec --trace-memory  # + traza
 
 | Módulo | Estado |
 |---|---|
-| [`loader.py`](loader.py) | carga + validación fail-fast + **module linker** (liga main + N `.phir` de librerías, transitivo) |
-| [`evaluator.py`](evaluator.py) | tree-walk: expresiones, control de flujo, llamadas, f-strings, `cast` (nativo + tabla `__cast__`) |
+| [`loader/`](loader/) | carga + validación fail-fast + **module linker** (liga main + N `.phir` de librerías, transitivo) |
+| [`evaluator/`](evaluator/) | tree-walk: expresiones, control de flujo, llamadas, f-strings, `cast` (nativo + tabla `__cast__`) |
 | [`memory/pointer.py`](memory/pointer.py) | **instrucciones de memoria**: celdas con estado (LIVE/MOVED/FREED), `&`, deref implícito, `move` (RT001/RT002), `free` (RT003) y el drop automático al cerrar el ámbito (`__free__`) |
 | [`enviroment/environment.py`](enviroment/environment.py) | cadena de frames nombre→Cell |
 | [`hook/dispatch.py`](hook/dispatch.py) | índices O(1): hooks (owner,kind) y conversiones (origen,destino) |
-| [`intrinsics.py`](intrinsics.py) | interfaz del host: `__write__`/`suriax_write` → stdout (IO imprime sin `#extern`) y las llamadas al host de `lib/sistema` y `text` (lista en [`lib/LLAMADAS_AL_HOST.md`](../../lib/LLAMADAS_AL_HOST.md)) |
-| [`values.py`](values.py) | modelo de valores en runtime: primitivos como nativos de Python y clases propias para lo demás |
-| [`interpreter.py`](interpreter.py) | orquestador: globales por unidad, nivel de módulo, entrada, exit code |
-| [`errors.py`](errors.py) | errores de runtime `RTxxx` con posición |
-| [`depurador.py`](depurador.py) | el núcleo del depurador: puntos de parada, paso a paso, la pila y el estado de propiedad de cada variable |
-| [`dap.py`](dap.py) | el depurador hablado en DAP (`python V0/main.py --dap`), para un editor |
+| [`intrinsics/`](intrinsics/) | interfaz del host: `__write__`/`suriax_write` → stdout (IO imprime sin `#extern`) y las llamadas al host de `lib/sistema` y `text` (lista en [`lib/LLAMADAS_AL_HOST.md`](../../lib/LLAMADAS_AL_HOST.md)) |
+| [`values/`](values/) | modelo de valores en runtime: primitivos como nativos de Python y clases propias para lo demás |
+| [`interpreter/`](interpreter/) | orquestador: globales por unidad, nivel de módulo, entrada, exit code |
+| [`errors/`](errors/) | errores de runtime `RTxxx` con posición |
+| [`depurador/`](depurador/) | el núcleo del depurador: puntos de parada, paso a paso, la pila y el estado de propiedad de cada variable |
+| [`dap/`](dap/) | el depurador hablado en DAP (`python V0/main.py --dap`), para un editor |
 
 Pendiente del plan: arenas como librería y `match` con patrones más ricos.
 Lo que falla hoy está en [c_errorstfix.md](../../c_errorstfix.md), incluido
@@ -52,7 +52,7 @@ Puntos clave:
   entran por **intrínsecos**: un prototipo en la librería (`fn __write__(str
   s) -> void;`) que viaja en el HIR y que el intérprete liga a una función
   Python. Un bloque `#extern cpp` también puede aportar prototipos: se compila
-  con el compilador de C++ del sistema al ejecutar (`runtime/extern_cpp.py`).
+  con el compilador de C++ del sistema al ejecutar (`runtime/extern_cpp/`).
   La interfaz del host es la **costura
   de desacople** que ambos consumidores del HIR implementan a su manera.
 - **No re-decide semántica.** Ejecuta lo que el HIR ya trae resuelto (despacho

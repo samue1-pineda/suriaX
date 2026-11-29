@@ -45,7 +45,7 @@ from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
 # rutas por defecto si no hay configuracion cargada (espejo del default de
-# 'libraries.libsrx_paths' en config/yaml_config.py — el linker no importa
+# 'libraries.libsrx_paths' en config/yaml_config/ — el linker no importa
 # el paquete config/ para mantenerse independiente; main.py pasa la config).
 _DEFAULT_PATHS: Tuple[str, ...] = ("./lib",)
 

@@ -1,6 +1,6 @@
 """e2e/depurador — parar, mirar y seguir un programa en el intérprete.
 
-El núcleo (``runtime/interpreter/depurador.py``) no sabe de editores: se le
+El núcleo (``runtime/interpreter/depurador/``) no sabe de editores: se le
 da una función y él la llama cada vez que el programa se detiene. Aquí esa
 función es un guion —"en esta parada mira esto y luego haz aquello"—, que es
 como se prueba sin editor lo que después verá un editor.

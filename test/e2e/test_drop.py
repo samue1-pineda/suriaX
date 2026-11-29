@@ -35,7 +35,7 @@ def _run(body: str, expected: str, extra: str = "") -> None:
 
 
 #: un contenedor que POSEE otro con destructor. La regla (ver
-#: ``scope_resolver._aplanar_drops``) es que quien declara ``__free__`` se
+#: ``resolution/drops.py: _flatten_drops``) es que quien declara ``__free__`` se
 #: hace cargo también de sus campos — y por eso hace falta un aviso cuando se
 #: olvida de uno.
 _CONTENEDOR = (

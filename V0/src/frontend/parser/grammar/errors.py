@@ -10,7 +10,7 @@
 ``catch`` y ejecuta su bloque. El binding del ``catch`` vive solo en su
 bloque (scope propio, ver ``semantic/scope_resolver``).
 
-El tipo ``error`` (``error T`` / ``error``) se parsea en ``grammar/types.py``
+El tipo ``error`` (``error T`` / ``error``) se parsea en ``grammar/types/``
 (es una anotacion de tipo, no una sentencia).
 """
 

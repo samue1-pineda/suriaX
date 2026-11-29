@@ -17,9 +17,10 @@ y decidir por su cuenta qué imprime y qué devuelve. La CLI actual
 
     driver/options.py    qué se pide (CompileOptions) y qué sale (CompileResult)
     driver/reporting.py  la costura hacia el llamador (Reporter)
-    driver/pipeline.py   compilar: config -> HTIMS -> lexer -> ... -> HIR
+    driver/pipeline/     compilar: config -> HTIMS -> lexer -> ... -> HIR
+                         (una etapa por archivo en pipeline/stages/)
     driver/execute.py    ejecutar el .phir e cerrar el reporte de --debug
-    driver/inspect.py    canales de consulta del editor (fases, diagnósticos)
+    driver/inspect/      canales de consulta del editor (fases, diagnósticos)
 """
 
 from __future__ import annotations

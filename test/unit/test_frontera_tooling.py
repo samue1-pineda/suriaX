@@ -47,7 +47,9 @@ _TOOLING = ("config", "cli", "suri", "playground", "tooling")
 #: falta para cerrarlos. Es una lista que solo puede ENCOGER: es a la vez la
 #: deuda reconocida y el plan de la mudanza.
 _CONOCIDOS = {
-    os.path.join("V0", "driver", "pipeline.py"): (
+    # el paquete 'driver/pipeline/' concentra el cruce en UN archivo: los
+    # demás importan 'compilerconfig' desde él (import relativo)
+    os.path.join("V0", "driver", "pipeline", "tooling_bridge.py"): (
         "el driver lee el yaml y escribe los volcados por su cuenta; "
         "cerrarlo es que reciba la configuración ya cargada y un destino "
         "para sus volcados"

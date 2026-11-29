@@ -8,7 +8,7 @@ semántico persistente. Ver [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 > Estado: **emisor Python implementado** (Fase 5 del lado frontend
 > completa) y **tres lectores vivos**: el intérprete tree-walk
-> (`runtime/interpreter/loader.py`), el target web (`web/src/hir/decode.ts`)
+> (`runtime/interpreter/loader/`), el target web (`web/src/hir/decode.ts`)
 > y el backend C++ ([`backend/`](../backend/README.md)). Falta el lowering a
 > MIR, que es lo que consume el lector C++.
 
@@ -93,7 +93,7 @@ commitean**: `V0/src/HIR/stubs.py` los genera con `protoc` en build (carpeta
 | Archivo | Responsabilidad |
 |---|---|
 | [`proto/hir.proto`](../V0/src/HIR/proto/hir.proto) | esquema (`schema_version` 2; `protoc` lo compila, pero el lado Python no lo necesita: codec propio en `schema.py`/`wire.py`) |
-| [`emmit_IR.py`](../V0/src/HIR/emmit_IR.py) | emisor explícito por clase: `(Program, SymbolTable)` → bytes; acumula `HIRError`, solo emite con cero errores |
+| [`emmit_IR.py`](../V0/src/HIR/emmit_IR/) | emisor explícito por clase: `(Program, SymbolTable)` → bytes; acumula `HIRError`, solo emite con cero errores |
 | [`stubs.py`](../V0/src/HIR/stubs.py) | generación en build + carga perezosa de `hir_pb2` |
 | [`PROTOBUF_BRIDGE.md`](../V0/src/HIR/PROTOBUF_BRIDGE.md) | diseño completo del puente (mapeos, decisiones, versionado) |
 | [`backend/`](../backend/README.md) | lector C++: fail-fast de esquema, module linker y `switch` exhaustivo por `oneof` |

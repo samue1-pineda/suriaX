@@ -1,7 +1,7 @@
 # `htims/utils/` — herramientas para escribir hooks
 
 Para el **usuario** que declara hooks, no para el compilador: el compilador
-usa `htims/declarations.py` directamente y no importa nada de esta carpeta.
+usa `htims/declarations/` directamente y no importa nada de esta carpeta.
 
 | archivo | qué trae |
 |---|---|

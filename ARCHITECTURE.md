@@ -87,7 +87,8 @@ se queda del lado del compilador porque es su API —*el compilador como
 librería*—, no una herramienta sobre él.
 
 Hoy la frontera se cruza en **un solo sitio**, y está anotado como tal:
-`V0/driver/pipeline.py` importa `config/`. Cerrarlo significa que el driver
+`V0/driver/pipeline/tooling_bridge.py` importa `config/` (el resto del
+paquete toma `compilerconfig` de ese archivo). Cerrarlo significa que el driver
 reciba la configuración ya cargada y un destino para sus volcados en vez de ir
 a buscarlos, que es el trabajo pendiente de la separación.
 
@@ -292,7 +293,7 @@ El viaje ya está completo hasta el lado nativo: `suriax-hir --emit-cpp`
 recoge los bloques de todas las unidades y los escribe como una unidad de
 traducción de C++, con `#line` al `.srcx` para que los errores del compilador
 apunten al archivo del usuario. Se ejecuta en los dos motores: en el
-intérprete, [`runtime/extern_cpp.py`](runtime/extern_cpp.py) compila el
+intérprete, [`runtime/extern_cpp/`](runtime/extern_cpp/) compila el
 bloque con el compilador de C++ del sistema y liga sus prototipos al
 ejecutar; en la VM, [`backend/src/externo.cpp`](backend/src/externo.cpp) lo
 construye junto al `.phir`, lo carga y llama a cada prototipo con su firma

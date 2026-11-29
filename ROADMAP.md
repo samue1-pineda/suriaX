@@ -137,7 +137,7 @@ fases y lo que ya se hizo.
 
 - Esquema `.proto` del HIR (`V0/src/HIR/proto/hir.proto`, v1 con tags
   reservados + diseño en `V0/src/HIR/PROTOBUF_BRIDGE.md`)[x] 
-- Generador AST validado → HIR (Python)  (`V0/src/HIR/emmit_IR.py`,
+- Generador AST validado → HIR (Python)  (`V0/src/HIR/emmit_IR/`,
   emisor explícito por clase; `restype` de TODA expresión anotado en sitio
   por la Semántica y serializado)[x]
 - Serialización y versionado del esquema  (`schema_version` fail-fast;
@@ -168,7 +168,7 @@ fases y lo que ya se hizo.
 > [`runtime/interpreter/ARQUITECTURA.md`](runtime/interpreter/ARQUITECTURA.md).
 > **Depende de Fase 5** (no puede empezar sin el generador AST→HIR).
 
-- Loader del HIR (`runtime/interpreter/loader.py`): deserializa el `.phir`,
+- Loader del HIR (`runtime/interpreter/loader/`): deserializa el `.phir`,
   valida `schema_version` fail-fast, indexa hooks O(1); CLI
   `python runtime/interpreter/main.py <archivo>.phir` con resumen del
   módulo [x]
@@ -235,7 +235,7 @@ fases y lo que ya se hizo.
 - Targets por `compilerconfig`: `IS_WEB`→wASM, `IS_WIN32`→.exe, `IS_LINUX`→.o [ ]
 - **Linker** por plataforma (Linux web y Windows) [ ]
 - Integración del C++ de `#extern cpp{}` [x]
-  (en el intérprete con ctypes, `runtime/extern_cpp.py`; en la VM sin
+  (en el intérprete con ctypes, `runtime/extern_cpp/`; en la VM sin
   bindings ni libffi, `backend/src/externo.cpp`: la construye junto al
   `.phir`, la carga y llama con una firma tipada. Falta el enlazado
   ESTÁTICO, que es del binario nativo)
