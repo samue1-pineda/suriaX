@@ -142,7 +142,7 @@ Así `lib/io/stdp.libsrx` no usa `#extern`: toda su impresión pasa por
 
 - el **intérprete** la liga a un builtin Python (`intrinsics/`);
 - la **VM** del backend nativo la liga a su propia implementación en C++
-  (`llamada_al_sistema`, en `backend/src/vm.cpp`);
+  (`Machine::system_call`, en `backend/src/vm/host_system.cpp`);
 
 sin que la librería ni el HIR cambien. Es la *"host interface pequeña que ambos
 backends implementan"* de la propuesta (costos #1). La superficie nativa se

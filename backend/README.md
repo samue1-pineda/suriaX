@@ -46,6 +46,36 @@ entrada ya está probada.
 | `#extern cpp` en la VM | [`include/suriax/mir/externo.hpp`](include/suriax/mir/externo.hpp) | Construye el C++ del programa, lo carga (`LoadLibrary`/`dlopen`) y llama a sus funciones con una firma tipada, sin libffi. |
 | CLI | [`tools/suriax_hir.cpp`](tools/suriax_hir.cpp) | `suriax-hir`. |
 
+### Dónde está cada cosa: `src/mir/` y `src/vm/`
+
+El lowering y la VM están partidos por responsabilidad, como LLVM: el
+nombre del archivo dice qué falló y dónde se cambia. Cada carpeta tiene un
+header **interno** (no se instala ni lo ve otro componente), y la clase
+grande declara sus métodos allí; cada `.cpp` define una familia.
+
+| `src/mir/` (HIR → MIR) | Qué baja |
+|---|---|
+| `lowering.hpp` | La clase `Lowering` (una función del HIR por instancia) |
+| `function.cpp`, `blocks.cpp` | La función entera, el desenrollado, la inicialización del módulo; un bloque |
+| `statements.cpp`, `match.cpp`, `exceptions.cpp` | Sentencias; `match`; `try`/`catch`/`finally` y `throw` |
+| `expressions.cpp`, `assignment.cpp`, `names.cpp`, `calls.cpp` | Expresiones y operadores; asignación; identificadores; llamadas |
+| `aggregates.cpp`, `enums.cpp`, `indexing.cpp`, `strings.cpp`, `builtins.cpp` | Structs, enums, índices, texto y formatos, intrínsecos |
+| `conversions.cpp`, `function_values.cpp`, `hooks.cpp`, `type_queries.cpp` | `cast`, funciones como valores (VM001), hooks, el tipo de una expresión |
+| `drops.cpp`, `cells.cpp`, `temporaries.cpp`, `value_semantics.cpp` | Destrucciones, celdas, temporales y semántica de valor |
+| `program_tables.cpp` | Cadenas internadas, funciones del host, globales y unidades |
+| `types.hpp`, `shapes.hpp`, `instances.hpp`, `abi.hpp`, `diagnostics.hpp` | Consultas de tipos, formas de los objetos, monomorfización, ABI de `#extern cpp`, mensajes de rechazo |
+| `lower.cpp`, `printer.cpp` | La entrada pública `lower()` y la vista legible `write_mir()` |
+
+| `src/vm/` (ejecuta el MIR) | Qué hace |
+|---|---|
+| `machine.hpp` | La clase `Machine`. Los métodos chicos que usa el bucle de despacho se quedan inline aquí. Los `.cpp` de la VM se compilan como UNA unidad de traducción (grupo unity de CMake): separados, el despacho perdía entre un 4 y un 6 % (ver `CMake/SuriaXBackend.cmake`) |
+| `execution.cpp`, `dispatch.cpp` | Llamadas y el recorrido de bloques; el despacho de una instrucción |
+| `exceptions.cpp`, `heap.cpp`, `memory_blocks.cpp`, `string_pool.cpp` | Excepciones del runtime; el montón; los bloques de `mem`; el barrido de cadenas |
+| `formatting.cpp` | El texto de un valor (`print`, formatos, `hash`) |
+| `host.cpp`, `host_text.cpp`, `host_system.cpp` | Llamadas al host y a C++; las de `text`; las de `sistema` |
+| `frame.hpp`, `numeric.hpp`, `text.hpp`, `heap.hpp` | El marco, la aritmética (inline), los code points y el objeto del montón |
+| `run.cpp` | La entrada pública `run()` |
+
 Espejo deliberado de [`runtime/interpreter/loader/`](../runtime/interpreter/loader/):
 mismas piezas, mismos índices y la misma regla de resolución de rutas. Dos
 lectores del mismo contrato que no se parecen son dos contratos.
@@ -127,7 +157,7 @@ programa por programa:
 
 Cuánto más rápida es, y por qué existe, está medido en
 [`documentation/source/vm_decision.rst`](../documentation/source/vm_decision.rst).
-Esa medición se repite con `python dev/bench_vm.py`.
+Esa medición se repite con `python utils/bench/bench_vm.py`.
 
 Las dos vistas son **byte-idénticas** a las de Python:
 

@@ -100,10 +100,13 @@ def test_el_interprete_cumple_todas_las_llamadas():
 
 
 def test_la_columna_de_la_vm_dice_lo_que_hay_en_la_vm():
-    """La VM despacha cada llamada por su NOMBRE (``backend/src/vm.cpp``):
-    está si su nombre aparece entre comillas. Una llamada que la VM no tiene
-    es ``RT008`` al ejecutarla; la tabla tiene que decirlo antes."""
-    vm = _leer("backend", "src", "vm.cpp")
+    """La VM despacha cada llamada por su NOMBRE (``backend/src/vm/``, sobre
+    todo ``host*.cpp``): está si su nombre aparece entre comillas en alguno de
+    sus archivos. Una llamada que la VM no tiene es ``RT008`` al ejecutarla;
+    la tabla tiene que decirlo antes."""
+    vm = "".join(_leer(ruta) for ruta in sorted(
+        glob.glob(os.path.join(_REPO, "backend", "src", "vm", "*.[ch]pp"))))
+    assert vm, "no se encontró el código de la VM en backend/src/vm/"
     distintas = {n: fila[2] for n, fila in _de_la_tabla().items()
                  if fila[2] != (f'"{n}"' in vm)}
     assert not distintas, f"la columna VM no coincide con la VM (tabla dice): {distintas}"

@@ -29,7 +29,7 @@ terminador. Es la vista educativa de esta etapa: el mismo programa que en
 ## Qué es
 
 Definido en [`mir.hpp`](../backend/include/suriax/mir/mir.hpp), bajado por
-[`mir.cpp`](../backend/src/mir.cpp).
+[`backend/src/mir/`](../backend/src/mir/).
 
 | Pieza | Decisión |
 |---|---|

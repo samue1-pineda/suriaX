@@ -15,7 +15,7 @@ a MIR, con su posición, y nunca ejecuta otra cosa:
 intérprete (con un aviso), que es el oráculo de estas pruebas.
 
 NOTA: estas pruebas se escribieron SIN compilar la VM (carril S3: "no
-compiles la VM"); el código C++ del rechazo (``backend/src/mir.cpp``) no se
+compiles la VM"); el código C++ del rechazo (``backend/src/mir/``) no se
 ejecutó nunca. Lo compartido está en ``backend_cpp_support.py``.
 """
 

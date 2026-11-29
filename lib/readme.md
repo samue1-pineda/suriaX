@@ -216,7 +216,7 @@ con el intérprete, que usa `os.path` tal cual.
 
 Implementaciones:
 - el intérprete: `runtime/interpreter/intrinsics/`;
-- la VM: `llamada_al_sistema` en `backend/src/vm.cpp` (y `backend/src/rutas.cpp`).
+- la VM: `Machine::system_call` en `backend/src/vm/host_system.cpp` (y `backend/src/rutas.cpp`).
 
 La lista completa —cada llamada, su firma y qué motor la cumple— está en
 [`LLAMADAS_AL_HOST.md`](LLAMADAS_AL_HOST.md), que una prueba compara con la

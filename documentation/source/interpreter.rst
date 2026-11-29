@@ -138,7 +138,7 @@ Leer una celda movida es ``RT001``; volver a moverla, ``RT002``; acceder a una
 liberada, ``RT003``. Los tres traen la línea y la columna de la operación que
 los provocó, porque el HIR las transporta.
 
-El mismo core lo enlazará el backend nativo (hoy la VM de registros usa su propio modelo de memoria, en ``backend/src/vm.cpp``): la lógica de
+El mismo core lo enlazará el backend nativo (hoy la VM de registros usa su propio modelo de memoria, en ``backend/src/vm/``): la lógica de
 memoria vive en un solo sitio y es agnóstica del target.
 
 .. table::

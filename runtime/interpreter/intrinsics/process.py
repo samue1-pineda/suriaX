@@ -13,7 +13,7 @@ from ..errors import IndexOutOfRangeError
 # --------------------------------------------------------------------------- #
 #
 # No son syscalls: son servicios del host con el MISMO contrato en el
-# intérprete y en la VM ('backend/src/vm.cpp', 'llamada_host'). Un programa
+# intérprete y en la VM ('backend/src/vm/host.cpp', 'Machine::host_call'). Un programa
 # no puede notar en qué motor corre, así que:
 #   - los mensajes de error son canónicos (ver FileAccessError);
 #   - los archivos se leen y escriben como UTF-8 SIN traducir los fines de

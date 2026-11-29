@@ -51,12 +51,69 @@ function(suriax_add_backend)
         "${ARG_ROOT}/src/schema_v1.cpp"
         "${ARG_ROOT}/src/view.cpp"
         "${ARG_ROOT}/src/resolve.cpp"
-        "${ARG_ROOT}/src/mir.cpp"
-        "${ARG_ROOT}/src/vm.cpp"
+        # el lowering HIR -> MIR: un archivo por familia de construcciones
+        # (backend/src/mir/; su header interno es lowering.hpp)
+        "${ARG_ROOT}/src/mir/abi.cpp"
+        "${ARG_ROOT}/src/mir/aggregates.cpp"
+        "${ARG_ROOT}/src/mir/assignment.cpp"
+        "${ARG_ROOT}/src/mir/blocks.cpp"
+        "${ARG_ROOT}/src/mir/builtins.cpp"
+        "${ARG_ROOT}/src/mir/calls.cpp"
+        "${ARG_ROOT}/src/mir/cells.cpp"
+        "${ARG_ROOT}/src/mir/conversions.cpp"
+        "${ARG_ROOT}/src/mir/diagnostics.cpp"
+        "${ARG_ROOT}/src/mir/drops.cpp"
+        "${ARG_ROOT}/src/mir/enums.cpp"
+        "${ARG_ROOT}/src/mir/exceptions.cpp"
+        "${ARG_ROOT}/src/mir/expressions.cpp"
+        "${ARG_ROOT}/src/mir/function.cpp"
+        "${ARG_ROOT}/src/mir/function_values.cpp"
+        "${ARG_ROOT}/src/mir/hooks.cpp"
+        "${ARG_ROOT}/src/mir/indexing.cpp"
+        "${ARG_ROOT}/src/mir/instances.cpp"
+        "${ARG_ROOT}/src/mir/lower.cpp"
+        "${ARG_ROOT}/src/mir/match.cpp"
+        "${ARG_ROOT}/src/mir/names.cpp"
+        "${ARG_ROOT}/src/mir/printer.cpp"
+        "${ARG_ROOT}/src/mir/program_tables.cpp"
+        "${ARG_ROOT}/src/mir/shapes.cpp"
+        "${ARG_ROOT}/src/mir/statements.cpp"
+        "${ARG_ROOT}/src/mir/strings.cpp"
+        "${ARG_ROOT}/src/mir/temporaries.cpp"
+        "${ARG_ROOT}/src/mir/type_queries.cpp"
+        "${ARG_ROOT}/src/mir/types.cpp"
+        "${ARG_ROOT}/src/mir/value_semantics.cpp"
+        # la VM: un archivo por responsabilidad (backend/src/vm/; su header
+        # interno es machine.hpp)
+        "${ARG_ROOT}/src/vm/dispatch.cpp"
+        "${ARG_ROOT}/src/vm/exceptions.cpp"
+        "${ARG_ROOT}/src/vm/execution.cpp"
+        "${ARG_ROOT}/src/vm/formatting.cpp"
+        "${ARG_ROOT}/src/vm/heap.cpp"
+        "${ARG_ROOT}/src/vm/host.cpp"
+        "${ARG_ROOT}/src/vm/host_system.cpp"
+        "${ARG_ROOT}/src/vm/host_text.cpp"
+        "${ARG_ROOT}/src/vm/memory_blocks.cpp"
+        "${ARG_ROOT}/src/vm/run.cpp"
+        "${ARG_ROOT}/src/vm/string_pool.cpp"
         "${ARG_ROOT}/src/verify.cpp"
         "${ARG_ROOT}/src/externo.cpp"
         "${ARG_ROOT}/src/rutas.cpp"
     )
+    # La VM se COMPILA como una sola unidad de traduccion (un grupo unity),
+    # aunque su codigo viva en un archivo por responsabilidad. Medido: con
+    # cada .cpp por separado, el bucle de despacho no ve a las funciones que
+    # llama desde sus ramas (excepciones, monton, formatos) y la VM ejecuta
+    # entre un 4 y un 6 % mas lento (un 'while' aritmetico y fib recursivo,
+    # 30 corridas alternadas; el ruido de la maquina es de +-1 %). En grupo,
+    # fib vuelve a la velocidad de antes y el 'while' queda a +3 %, sin causa
+    # atribuida (ver audit/pendientes.md). Un error de compilacion sigue
+    # nombrando al archivo real. El lowering no es la ruta caliente: compila
+    # archivo por archivo.
+    file(GLOB _suriax_vm_sources "${ARG_ROOT}/src/vm/*.cpp")
+    set_source_files_properties(${_suriax_vm_sources} PROPERTIES UNITY_GROUP "vm")
+    set_target_properties(suriax_hir PROPERTIES UNITY_BUILD ON UNITY_BUILD_MODE GROUP)
+
     target_include_directories(suriax_hir PUBLIC "${ARG_ROOT}/include")
     target_compile_features(suriax_hir PUBLIC cxx_std_${SURIAX_CXX_STANDARD})
     # '#extern cpp' compila el C++ del programa con el MISMO estandar que el
@@ -78,7 +135,7 @@ function(suriax_add_backend)
     add_executable(suriax-hir "${ARG_ROOT}/tools/suriax_hir.cpp")
     target_link_libraries(suriax-hir PRIVATE suriax_hir)
     # La VM ejecuta cada llamada de suriaX como una llamada de C++, y su tope
-    # es de 4096 marcos (kMaxDepth en vm.cpp). La pila por defecto de Windows
+    # es de 4096 marcos (kMaxDepth en backend/src/vm/frame.hpp). La pila por defecto de Windows
     # es de 1 MB y se agotaba a unos 790: el proceso moria con 0xC00000FD en
     # vez de dar el error controlado. Con 16 MB el tope de la VM llega antes
     # que el del sistema (en Linux la pila principal ya es de 8 MB).
