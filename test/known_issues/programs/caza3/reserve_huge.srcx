@@ -1,0 +1,8 @@
+#from io #import stdp
+#import mem
+fn main() -> int {
+    var int n = 4611686018427387904;
+    var int ptr mutable b = mem.reserve<int>(n);
+    stdp.println("reserved");
+    return 0;
+}

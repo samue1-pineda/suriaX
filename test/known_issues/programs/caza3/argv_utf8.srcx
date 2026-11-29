@@ -1,0 +1,7 @@
+#from io #import stdp
+#import sistema.proceso as proc
+fn main() -> int {
+    var str a = proc.argumento(1);
+    stdp.println(f"{len(a)} [{a}] {a == "ñ"}");
+    return 0;
+}

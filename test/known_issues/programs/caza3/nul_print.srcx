@@ -1,0 +1,6 @@
+#from io #import stdp
+fn main() -> int {
+    var str s = "ab\0cd";
+    stdp.println(f"{len(s)} [{s}]");
+    return 0;
+}

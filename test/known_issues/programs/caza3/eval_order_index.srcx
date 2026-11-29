@@ -1,0 +1,12 @@
+#from io #import stdp
+#import array.vector as vec
+fn inc(int ptr mutable p) -> int { p[0] = p[0] + 1; return 7; }
+fn main() -> int {
+    var vec.Vector<int> v = vec.dynamic<int>(2);
+    v.push(0);
+    v.push(0);
+    var int i = 0;
+    v[i] = inc(&i);
+    stdp.println(f"{v[0]} {v[1]}");
+    return 0;
+}

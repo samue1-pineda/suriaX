@@ -1,0 +1,12 @@
+#from io #import stdp
+#import sistema.archivos as arch
+fn main() -> int {
+    try {
+        arch.escribir("allowed.txt\0.cfg", "x");
+        stdp.println("written");
+    } catch (e) {
+        stdp.println("rejected");
+    };
+    stdp.println(f"{arch.existe("allowed.txt")}");
+    return 0;
+}

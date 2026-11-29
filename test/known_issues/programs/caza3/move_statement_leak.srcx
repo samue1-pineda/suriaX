@@ -1,0 +1,9 @@
+#from io #import stdp
+struct { int v; } R;
+hook fn __free__(R ptr r) -> void { stdp.println(f"free {r.v}"); }
+fn main() -> int {
+    var R a = R{ v: 1 };
+    move a;
+    stdp.println("after");
+    return 0;
+}

@@ -1,0 +1,6 @@
+const type Opaque;
+const type Other;
+hook fn __cast__(int n) -> Opaque;
+fn pick(int n) -> type { if (n > 0) { return Opaque; } return Other; }
+const type Chosen = pick(1);
+fn main() -> int { var Chosen x = cast<Chosen>(3); return 0; }

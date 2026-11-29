@@ -1,0 +1,5 @@
+#import sistema.proceso as proc
+fn main() -> int {
+    proc.salir(4294967296000);
+    return 0;
+}

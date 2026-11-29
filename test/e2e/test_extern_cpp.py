@@ -158,7 +158,7 @@ def test_una_libreria_declara_las_banderas_que_su_cpp_necesita():
     ninguno y aun así compila.
     """
     if not _hay_cxx():
-        return
+        omitir("no hay compilador de C++ (g++/clang++)")
     code, _out, err = run_project(
         {"lib/fac.libsrx": _LIB_CON_REQUIRES, "main.srcx": _MAIN_FAC},
         args=["--run"])
@@ -169,12 +169,14 @@ def test_sin_declararlas_el_cpp_de_la_libreria_no_compila():
     """El control: si el ``requires`` no hiciera nada, la prueba de arriba
     pasaría igual y no probaría nada."""
     if not _hay_cxx():
-        return
+        omitir("no hay compilador de C++ (g++/clang++)")
     sin = _LIB_CON_REQUIRES.replace(' requires("-DFACTOR=7")', "")
     code, _out, err = run_project(
         {"lib/fac.libsrx": sin, "main.srcx": _MAIN_FAC}, args=["--run"])
     assert code != 42, (code, err)
-    assert "no llego al compilador" in err or "no compila" in err, err
+    # no compila, y POR la bandera que falta (el #error de la librería); antes
+    # bastaba cualquiera de los dos textos, y un C++ roto por otra causa pasaba
+    assert "no compila" in err and "no llego al compilador" in err, err
 
 
 def test_las_banderas_cambian_la_construccion_y_no_se_cachea_de_mas():

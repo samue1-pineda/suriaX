@@ -1,0 +1,6 @@
+struct { A a; B b; } Pair<A, B>;
+fn f<T>(T x, int n) -> int {
+    if (n == 0) { return 0; }
+    return f<Pair<T, T>>(Pair<T, T>{ a: x, b: x }, n - 1);
+}
+fn main() -> int { return f<int>(1, 3); }

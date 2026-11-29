@@ -123,6 +123,13 @@ def _corpus() -> list:
                             pass
     finally:
         helpers.error_codes = original
+    # Los fallos de las pruebas de origen se ignoran a propósito (se corren
+    # en su categoría); lo que NO se puede ignorar es una cosecha vacía: si
+    # las pruebas dejaran de llamar a 'helpers.error_codes' (un
+    # 'from helpers import error_codes' se salta el parche), la comparación
+    # quedaría sin programas y pasaría sin comparar nada.
+    assert capturados, ("no se capturó ningún programa de negative_tests ni de "
+                        "grammar: ¿ya no llaman a helpers.error_codes?")
     corpus = [(f"prueba {i}", f) for i, f in enumerate(dict.fromkeys(capturados))]
     for ruta in sorted(glob.glob(os.path.join(_SONDAS, "*.srcx"))):
         with open(ruta, encoding="utf-8") as fh:

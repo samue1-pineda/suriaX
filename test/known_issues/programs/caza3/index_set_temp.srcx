@@ -1,0 +1,9 @@
+#import array.vector as vec
+struct { int x; } P;
+hook fn __free__(P ptr p) -> void { }
+fn main() -> int {
+    var vec.Vector<P> v = vec.dynamic<P>(1);
+    v.push(P{ x: 1 });
+    v[0] = P{ x: 9 };
+    return 0;
+}

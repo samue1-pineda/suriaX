@@ -1,0 +1,2 @@
+enum E { A, B };
+fn main() -> int { var E e = E.A(3); return 0; }

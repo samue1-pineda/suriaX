@@ -145,7 +145,9 @@ def test_private_struct_oculto_cross_package():
     err = _err(_cross_pkg("#import mylib",
                           "    var mylib.Priv p = mylib.Priv{ b: 1 };\n"
                           "    return p.b;"))
-    assert ("SEM011" in err or "AST005" in err), err
+    # el contrato de visibilidad es SEM011, como en el resto del archivo;
+    # antes se aceptaba "SEM011 o AST005", y bastaba un error de AST cualquiera
+    assert "SEM011" in err, err
 
 
 # --------------------------------------------------------------------------- #

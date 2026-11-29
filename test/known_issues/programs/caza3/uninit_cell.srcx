@@ -1,0 +1,9 @@
+#from io #import stdp
+#import mem
+fn main() -> int {
+    var int ptr mutable b = mem.reserve<int>(2);
+    var int x = b[1];
+    stdp.println(f"{x} {x + 1}");
+    mem.release<int>(b);
+    return 0;
+}

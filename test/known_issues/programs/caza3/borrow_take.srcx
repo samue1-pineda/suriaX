@@ -1,0 +1,12 @@
+#from io #import stdp
+#import array.vector as vec
+struct { int v; } R;
+hook fn __free__(R ptr r) -> void { stdp.println(f"free {r.v}"); }
+fn main() -> int {
+    var vec.Vector<R> xs = vec.dynamic<R>(2);
+    xs.push(R{ v: 1 });
+    var R ptr p = xs.at(0);
+    var R t = xs.take(0);
+    stdp.println(f"{p.v}");
+    return 0;
+}

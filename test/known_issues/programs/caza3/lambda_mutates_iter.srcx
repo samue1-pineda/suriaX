@@ -1,0 +1,10 @@
+#from io #import stdp
+#import array.vector as vec
+var vec.Vector<int> g = vec.dynamic<int>(4);
+fn drop_last() -> void { if (g.len() > 0) { g.pop(); } }
+fn main() -> int {
+    g.push(1); g.push(2); g.push(3); g.push(4);
+    var int n = g.count_if(lambda (int ptr x) -> bool { drop_last(); return true; });
+    stdp.println(f"{n} {g.len()}");
+    return 0;
+}

@@ -1,0 +1,7 @@
+#from io #import stdp
+fn main() -> int {
+    var float f = 1e308 * 10.0;
+    var int i = cast<int>(f);
+    stdp.println(f"{i}");
+    return 0;
+}

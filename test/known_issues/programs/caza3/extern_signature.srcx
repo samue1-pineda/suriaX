@@ -1,0 +1,10 @@
+#from io #import stdp
+#extern cpp {
+#include <cstdint>
+extern "C" int64_t f(int64_t a, int64_t b) { return a - b; }
+}
+fn f(int a) -> int;
+fn main() -> int {
+    stdp.println(f"{f(10)}");
+    return 0;
+}

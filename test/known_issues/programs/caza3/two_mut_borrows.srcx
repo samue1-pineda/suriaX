@@ -1,0 +1,8 @@
+#from io #import stdp
+struct { int v; } R;
+fn both(R ptr mutable a, R ptr mutable b) -> void { a.v = 1; b.v = 2; stdp.println(f"{a.v}"); }
+fn main() -> int {
+    var R x = R{ v: 0 };
+    both(&x, &x);
+    return 0;
+}

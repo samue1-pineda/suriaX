@@ -2,7 +2,7 @@
 # Reproduce un error de c_errorstfix.md.
 #
 # uso (desde la raiz del repositorio):
-#   bash dev/repros/run.sh <programa> [i] [c] [w] [v1]
+#   bash test/known_issues/run.sh <programa> [i] [c] [w] [v1]
 #
 #   <programa>  nombre sin '.srcx' (p. ej. vm_mem_take, limites/l05_for)
 #   i   V0 + interprete     (python V0/main.py prog --run interpreter)
@@ -21,7 +21,7 @@ export PYTHONUTF8=1
 
 nombre="$1"; shift
 motores="${*:-i c}"
-fuente="$REPO/dev/repros/$nombre.srcx"
+fuente="$REPO/test/known_issues/programs/$nombre.srcx"
 [ -f "$fuente" ] || { echo "no existe $fuente"; exit 2; }
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT

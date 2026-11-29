@@ -1,0 +1,5 @@
+const type int8;
+hook fn __cast__(int n) -> int8;
+hook fn __min__(int8 ptr _) -> int { return 127; }
+hook fn __max__(int8 ptr _) -> int { return -128; }
+fn main() -> int { const int8 a = 5; return 0; }

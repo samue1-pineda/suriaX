@@ -1,0 +1,6 @@
+struct { T x; } Box<T>;
+fn f<T>(T x, int n) -> int {
+    if (n == 0) { return 0; }
+    return 1 + f<Box<T>>(Box<T>{ x: x }, n - 1);
+}
+fn main() -> int { return f(1, 3); }

@@ -1,0 +1,10 @@
+#from io #import stdp
+#import mem
+internal fn __copy__(int ptr mutable dst, byte ptr src, int n) -> void;
+fn main() -> int {
+    var int ptr mutable d = mem.reserve<int>(1000);
+    var byte ptr mutable s = mem.reserve<byte>(1000);
+    __copy__(d, s, 1000);
+    stdp.println("copied");
+    return 0;
+}

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Runner de pruebas de suriaX (propio, sin framework externo).
 
-Descubre y ejecuta los tests de las categorías del proyecto. Seis corren
+Descubre y ejecuta los tests de las categorías del proyecto. Siete corren
 siempre y dos, a pedido:
 
-    unit · grammar · negative_tests · snapshot · e2e · fuzz
+    unit · grammar · negative_tests · snapshot · e2e · fuzz · known_issues
     backend · bootstrap          (a pedido: ver 'Uso')
 
 ``grammar`` cubre la gramática regla a regla en tres niveles (forma del AST,
@@ -23,17 +23,21 @@ son y por eso no se descubren solas:
 Cada categoría es una carpeta junto a este archivo. Un test es un módulo con
 funciones ``test_*`` (sin argumentos) que lanzan ``AssertionError`` al fallar.
 
-Tres resultados posibles por prueba, y ninguno se disfraza de otro:
+Cuatro resultados posibles por prueba, y ninguno se disfraza de otro:
 
     ✓ pasada   se ejecutó y no lanzó nada
     ✗ fallida  lanzó (una aserción o cualquier otra excepción)
     ○ omitida  llamó a ``helpers.omitir(motivo)``: no se ejecutó, y se dice
                por qué. NO cuenta como pasada — antes una prueba se saltaba
                con ``return`` y el resumen la sumaba al verde.
+    ◇ conocida lleva ``@helpers.known_issue(id, motivo)`` y su aserción
+               falla: es un error abierto de ``c_errorstfix.md``. NO cuenta
+               como pasada. Si PASA con la marca puesta, es un fallo: el
+               error se arregló y hay que cerrar la entrada.
 
-Una omisión no hace fallar la corrida (el código de salida solo depende de
-los fallos), pero se lista con su motivo en consola, en ``--json`` y en el
-resumen de la CI.
+Una omisión o un fallo conocido no hacen fallar la corrida (el código de
+salida solo depende de los fallos), pero se listan con su motivo en consola,
+en ``--json`` y en el resumen de la CI.
 
 Uso:
     python test/main.py                  # las categorías de siempre
@@ -69,7 +73,7 @@ _TEST_DIR = os.path.dirname(os.path.abspath(__file__))
 _REPO_ROOT = os.path.dirname(_TEST_DIR)
 _V0 = os.path.join(_REPO_ROOT, "V0")
 
-CATEGORIES = ["unit", "grammar", "negative_tests", "snapshot", "e2e", "fuzz"]
+CATEGORIES = ["unit", "grammar", "negative_tests", "snapshot", "e2e", "fuzz", "known_issues"]
 
 #: Categorias que NO corren por defecto: comparan dos implementaciones entre
 #: si (la VM contra el interprete; el frontend en suriaX contra la V0) y son
@@ -124,6 +128,24 @@ def _preparar_ruta() -> type:
             sys.path.insert(0, p)
     from helpers import Omitida
     return Omitida
+
+
+_ERRORES_CONOCIDOS = os.path.join(_REPO_ROOT, "c_errorstfix.md")
+
+
+def _ids_conocidos() -> set:
+    """Los ids de las entradas de ``c_errorstfix.md`` (``[VM-3]``, ``UB-2``...)."""
+    import re
+    try:
+        with open(_ERRORES_CONOCIDOS, encoding="utf-8") as fh:
+            texto = fh.read()
+    except OSError as exc:
+        # sin el documento ninguna marca se puede comprobar: que lo diga
+        # cada prueba marcada, como fallo, en vez de aceptarlas todas
+        print(f"no se pudo leer {_ERRORES_CONOCIDOS}: {exc}", file=sys.stderr)
+        return set()
+    return set(re.findall(r"\[([A-Z0-9]+-\d+)\]", texto)) | set(
+        re.findall(r"^\| (UB-\d+) \|", texto, re.M))
 
 
 def _discover(category: str) -> list[str]:
@@ -263,10 +285,11 @@ def _describir_fallo(exc: BaseException, category: str, modulo_path: str,
 
 
 def _run_module(path: str, category: str, omitida_cls: type,
-                failures: list, skips: list) -> tuple[int, int, int]:
+                failures: list, skips: list, known: list,
+                ids: set) -> tuple[int, int, int, int]:
     """Importa un módulo de test y ejecuta sus funciones ``test_*``.
 
-    Devuelve (pasadas, fallidas, omitidas). Un módulo que no se puede
+    Devuelve (pasadas, fallidas, omitidas, conocidas). Un módulo que no se puede
     importar cuenta como UN fallo con su traceback: antes tumbaba el runner
     entero y ocultaba el resultado de todos los demás.
     """
@@ -279,32 +302,59 @@ def _run_module(path: str, category: str, omitida_cls: type,
         print(f"    ✗ <importación de {name}>")
         failures.append(_describir_fallo(exc, category, path,
                                          "<importación del módulo>"))
-        return 0, 1, 0
+        return 0, 1, 0, 0
 
-    passed = failed = skipped = 0
+    passed = failed = skipped = conocidas = 0
     for attr in dir(module):
         if not attr.startswith("test_"):
             continue
         fn = getattr(module, attr)
         if not callable(fn):
             continue
+        marca = getattr(fn, "__known_issue__", None)
         resultado, detalle = "pasada", None
         try:
+            if marca is not None and marca[0] not in ids:
+                raise AssertionError(
+                    f"la marca de fallo conocido apunta a '{marca[0]}', que no "
+                    "existe en c_errorstfix.md")
             fn()
         except omitida_cls as exc:
             resultado, detalle = "omitida", str(exc)
+        except AssertionError as exc:
+            detalle = _describir_fallo(exc, category, path, attr)
+            # solo una ASERCIÓN de una marca válida es el fallo conocido
+            if marca is not None and marca[0] in ids:
+                resultado = "conocida"
+                detalle["issue"], detalle["reason"] = marca
+            else:
+                resultado = "fallida"
         # SystemExit también: una prueba que llama a algo que termina el
         # proceso (un 'main' de una herramienta) no puede matar la corrida
         # entera y dejarla sin resumen. KeyboardInterrupt sí la corta.
         except (Exception, SystemExit) as exc:  # noqa: BLE001 - un fallo no detiene los demás
             resultado, detalle = "fallida", _describir_fallo(
                 exc, category, path, attr)
+        if resultado == "pasada" and marca is not None:
+            # pasó con la marca puesta: el error se arregló sin que nadie
+            # cerrara la entrada. Es un fallo, para que no pase en silencio.
+            resultado = "fallida"
+            detalle = _describir_fallo(AssertionError(
+                f"PASA con la marca de fallo conocido {marca[0]}: el error se "
+                "arregló; quita la marca y cierra la entrada en c_errorstfix.md"),
+                category, path, attr)
 
         # la marca se imprime FUERA del try: un fallo al informar no puede
         # convertirse en el fallo de la prueba.
         if resultado == "pasada":
             passed += 1
             print(f"    ✓ {attr}")
+        elif resultado == "conocida":
+            conocidas += 1
+            print(f"    ◇ {attr}  (fallo conocido {detalle['issue']}: {detalle['reason']})")
+            known.append({"category": category, "module": name, "test": attr,
+                          "issue": detalle["issue"], "reason": detalle["reason"],
+                          "error": detalle["error"]})
         elif resultado == "omitida":
             skipped += 1
             print(f"    ○ {attr}  (omitida: {detalle})")
@@ -315,7 +365,7 @@ def _run_module(path: str, category: str, omitida_cls: type,
             print(f"    ✗ {attr}  [{detalle['file']}:{detalle['line']}] "
                   f"{detalle['error']}")
             failures.append(detalle)
-    return passed, failed, skipped
+    return passed, failed, skipped, conocidas
 
 
 # --------------------------------------------------------------------------- #
@@ -357,13 +407,26 @@ def _informe_de_omisiones(skips: list) -> None:
             print(f"      {p}")
 
 
+def _informe_de_conocidas(known: list) -> None:
+    """Los fallos conocidos, con el id de su entrada en c_errorstfix.md."""
+    if not known:
+        return
+    print("\n" + "=" * 72)
+    print(f"FALLOS CONOCIDOS ({len(known)}) — errores abiertos; no cuentan como pasadas")
+    print("=" * 72)
+    for k in sorted(known, key=lambda k: k["issue"]):
+        print(f"  {k['issue']:8s} {k['category']}/{k['module']}::{k['test']}")
+
+
 def run_tests(categories: list[str] | None = None,
               json_path: str | None = None) -> int:
     omitida_cls = _preparar_ruta()
     selected = categories or CATEGORIES
-    total_pass = total_fail = total_skip = total_mods = 0
+    total_pass = total_fail = total_skip = total_known = total_mods = 0
     failures: list = []
     skips: list = []
+    known: list = []
+    ids = _ids_conocidos()
 
     for selector in selected:
         # 'categoria' o 'categoria/prefijo': el prefijo elige módulos por
@@ -383,10 +446,12 @@ def run_tests(categories: list[str] | None = None,
         print(f"== {selector} ({len(modules)} módulos) ==")
         for path in modules:
             total_mods += 1
-            p, f, s = _run_module(path, category, omitida_cls, failures, skips)
+            p, f, s, k = _run_module(path, category, omitida_cls, failures,
+                                     skips, known, ids)
             total_pass += p
             total_fail += f
             total_skip += s
+            total_known += k
 
     if total_mods == 0:
         print("\nno se encontró ningún módulo test_*.py en las categorías "
@@ -394,20 +459,22 @@ def run_tests(categories: list[str] | None = None,
         return 0
 
     _informe_de_fallos(failures)
+    _informe_de_conocidas(known)
     _informe_de_omisiones(skips)
-    total = total_pass + total_fail + total_skip
+    total = total_pass + total_fail + total_skip + total_known
     print(f"\nresultado: {total_pass} pasadas, {total_fail} fallidas, "
-          f"{total_skip} omitidas ({total} pruebas en {total_mods} módulos).")
+          f"{total_known} fallos conocidos, {total_skip} omitidas "
+          f"({total} pruebas en {total_mods} módulos).")
 
     if json_path:
         _write_summary(json_path, total_pass, total_fail, total_skip,
-                       total_mods, selected, failures, skips)
+                       total_mods, selected, failures, skips, known)
     return 1 if total_fail else 0
 
 
 def _write_summary(path: str, passed: int, failed: int, skipped: int,
                    modules: int, categories: list, failures: list,
-                   skips: list) -> None:
+                   skips: list, known: list) -> None:
     """Resumen de la corrida en JSON (para la CI).
 
     ``total`` incluye las omitidas: una medalla ``pasadas/total`` que las
@@ -421,12 +488,14 @@ def _write_summary(path: str, passed: int, failed: int, skipped: int,
             "passed": passed,
             "failed": failed,
             "skipped": skipped,
-            "total": passed + failed + skipped,
+            "known": len(known),
+            "total": passed + failed + skipped + len(known),
             "modules": modules,
             "categories": categories,
             "failures": [{k: v for k, v in f.items() if k != "locals"}
                          for f in failures],
             "skips": skips,
+            "known_issues": known,
         }, fh, ensure_ascii=False, indent=2)
 
 

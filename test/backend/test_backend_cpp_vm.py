@@ -116,24 +116,22 @@ fn main() -> int {
 """, comprobar)
 
 
-def test_lo_que_ningun_motor_ejecuta_falla_igual_en_la_VM():
-    """El MIR baja todo lo que el intérprete ejecuta. Lo que el intérprete
-    rechaza AL EJECUTAR (RT011: ``&`` sobre un elemento, ``&xs[0]``, que
-    necesitaría un puntero interior) la VM lo rechaza igual, con el mismo
-    código y en el mismo momento, en vez de negarse a compilar el programa.
+def test_un_puntero_interior_no_llega_a_ningun_motor():
+    """``&xs[0]`` sobre un elemento escalar necesitaría un puntero al
+    interior de un bloque, que ningún motor tiene. Antes el intérprete lo
+    rechazaba AL EJECUTAR (RT011) y la VM igual; hoy lo rechaza el compilador
+    (SEM013), como promete el lenguaje: lo que siempre fallaría al ejecutar,
+    falla al compilar.
 
-    Si algún día el MIR vuelve a tener una construcción que no sabe bajar,
-    esta prueba tiene que apuntarle (la VM la nombra con su posición y dice
-    "el MIR no cubre"): mientras quede algo sin cubrir, tiene que doler."""
-    def comprobar(binario, phir, _corrida):
-        resultado = _cpp(binario, phir, "--run")
-        assert resultado.returncode == 70, resultado.stderr
-        assert "no cubre" not in resultado.stderr, resultado.stderr
-        assert "RT011" in resultado.stderr, resultado.stderr
-    _con_programa("""#import mem
+    Que el MIR cubra todo lo que el intérprete ejecuta lo vigila cada prueba
+    diferencial: ``vm_diferencial_support._comparar`` falla si la VM dice
+    "el MIR no cubre"."""
+    from helpers import error_codes
+    codigos = error_codes("""#import mem
 fn usa(int ptr p) -> void { };
 fn main() -> int { var int ptr mutable xs = mem.reserve<int>(2); usa(&xs[0]); return 0; };
-""", comprobar)
+""")
+    assert "SEM013" in codigos, codigos
 
 
 # --------------------------------------------------------------------------- #

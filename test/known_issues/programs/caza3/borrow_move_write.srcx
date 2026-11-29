@@ -1,0 +1,11 @@
+#from io #import stdp
+struct { int x; } P;
+hook fn __free__(P ptr p) -> void { stdp.println(f"free {p.x}"); }
+fn main() -> int {
+    var P p = P{ x: 1 };
+    var P ptr mutable r = &p;
+    var P q = move p;
+    r.x = 99;
+    stdp.println(f"q.x={q.x}");
+    return 0;
+}

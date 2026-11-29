@@ -1,0 +1,5 @@
+#from io #import stdp
+fn main(int a, str s) -> int {
+    stdp.println(f"a={a} s=[{s}]");
+    return 0;
+}

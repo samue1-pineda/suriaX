@@ -31,6 +31,7 @@ def test_quien_lee_un_phir_mientras_otro_lo_escribe_lo_ve_entero():
         _escribe_entero(destino, datos)
         parar = threading.Event()
         errores = []
+        leidas = []     # lecturas que SÍ se compararon
 
         def escribe():
             while not parar.is_set():
@@ -47,6 +48,7 @@ def test_quien_lee_un_phir_mientras_otro_lo_escribe_lo_ve_entero():
                         leido = fh.read()
                 except PermissionError:
                     continue            # Windows: el cambio de nombre en curso
+                leidas.append(1)
                 if leido != datos:
                     errores.append(f"leído a medias: {len(leido)} de {len(datos)} bytes")
                     return
@@ -61,5 +63,8 @@ def test_quien_lee_un_phir_mientras_otro_lo_escribe_lo_ve_entero():
         parar.set()
         escritor.join(timeout=120)
         assert not errores, errores[:3]
+        # si TODAS las lecturas chocaron con el cambio de nombre, no se
+        # comprobó nada: eso no es un verde
+        assert leidas, "ninguna lectura llegó a compararse (todas PermissionError)"
         # y no deja temporales detrás
         assert os.listdir(tmp) == ["IO.stdp.phir"], os.listdir(tmp)

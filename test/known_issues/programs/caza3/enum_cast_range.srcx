@@ -1,0 +1,12 @@
+#from io #import stdp
+enum E { A, B };
+fn main() -> int {
+    var int k = 7;
+    var E e = cast<E>(k);
+    match (e) {
+        case E.A: { stdp.println("A"); }
+        case E.B: { stdp.println("B"); }
+    }
+    stdp.println(f"{cast<int>(e)}");
+    return 0;
+}

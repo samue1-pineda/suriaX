@@ -81,6 +81,7 @@ jobs:
           print(f"pasados={d['passed']}")
           print(f"fallidos={d['failed']}")
           print(f"omitidas={d['skipped']}")
+          print(f"conocidos={d.get('known', 0)}")
           print(f"total={d['total']}")
           print(f"modulos={d['modules']}")
           PY
@@ -100,16 +101,18 @@ jobs:
               print("## Suite de pruebas\n\nLa suite no llegó a terminar: "
                     "no hay resumen que informar. Ver el log del paso anterior.")
               raise SystemExit(0)
+          conocidos = d.get("known_issues", [])
           if d["failed"]:
               estado = f"{d['failed']} fallo(s)"
-          elif d["skipped"]:
-              estado = f"sin fallos, {d['skipped']} omitida(s)"
+          elif d["skipped"] or conocidos:
+              estado = (f"sin fallos nuevos, {len(conocidos)} fallo(s) conocido(s) "
+                        f"y {d['skipped']} omitida(s)")
           else:
               estado = "todo verde"
           print(f"## Suite de pruebas — {estado}\n")
           print(f"**{d['passed']} de {d['total']}** pruebas pasadas, "
-                f"{d['failed']} fallidas y {d['skipped']} omitidas "
-                f"en {d['modules']} módulos.\n")
+                f"{d['failed']} fallidas, {len(conocidos)} fallos conocidos y "
+                f"{d['skipped']} omitidas en {d['modules']} módulos.\n")
           if d["failures"]:
               print("### Qué no pasó\n")
               print("| Categoría | Prueba | Dónde | Error |")
@@ -119,6 +122,14 @@ jobs:
                   print(f"| `{f['category']}` | `{f['module']}::{f['test']}` "
                         f"| `{f['file']}:{f['line']}` | {err} |")
               print("\nLa traza completa de cada uno está en el log del job.")
+          # Un fallo conocido es un error ABIERTO de c_errorstfix.md: no pasó.
+          if conocidos:
+              print("\n### Errores abiertos (fallos conocidos)\n")
+              print("| Entrada | Prueba | Qué falla |")
+              print("|---|---|---|")
+              for k in sorted(conocidos, key=lambda k: k["issue"]):
+                  print(f"| `{k['issue']}` | `{k['module']}::{k['test']}` "
+                        f"| {k['reason'].replace('|', chr(92) + '|')} |")
           # Una omitida NO se ejecutó: se lista con su motivo para que nadie
           # la lea como probada.
           if d["skips"]:

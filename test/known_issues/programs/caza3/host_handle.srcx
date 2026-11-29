@@ -1,0 +1,7 @@
+#from io #import stdp
+fn __reserve__(int n) -> int;
+fn main() -> int {
+    var int k = __reserve__(3) + 1;
+    stdp.println(f"{k}");
+    return 0;
+}

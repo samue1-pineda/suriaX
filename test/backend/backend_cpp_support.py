@@ -68,6 +68,13 @@ hook fn __print__(Punto ptr p) -> void {
     stdp.println("punto");
 }
 
+// 'sizeof' de un tipo propio lo da su hook: sin él, 'sizeof(p)' es SEM001
+// al compilar (decisión del lenguaje). Está para que el programa lleve un
+// nodo SizeofExpr.
+hook fn __sizeof__(Punto ptr p) -> int {
+    return 16;
+}
+
 struct { int id; } Recurso;
 
 hook fn __free__(Recurso ptr r) -> void {

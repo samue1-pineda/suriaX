@@ -10,6 +10,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from helpers import known_issue  # noqa: E402
 from vm_diferencial_support import (  # noqa: E402
     _comparar,
     _en_linea,
@@ -62,6 +63,7 @@ fn main() -> int {
 """))
 
 
+@known_issue("VM-8", "la VM no corre el __free__ de la global 'global' al terminar")
 def test_destruir_por_tipo_en_los_dos_motores():
     """Lo que el frontend no puede aplanar se destruye POR SU TIPO en los dos
     motores igual: un 'T', un 'catch (e)' sin tipo, el valor viejo de una

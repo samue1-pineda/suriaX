@@ -49,6 +49,32 @@ def omitir(motivo: str) -> None:
 
 
 # --------------------------------------------------------------------------- #
+# fallo conocido: la prueba afirma lo CORRECTO y el compilador todavía falla
+# --------------------------------------------------------------------------- #
+
+def known_issue(issue_id: str, motivo: str):
+    """Marca una prueba como FALLO CONOCIDO de la entrada ``issue_id`` de
+    ``c_errorstfix.md`` (como el ``XFAIL`` de LLVM).
+
+    La prueba afirma el comportamiento correcto, nunca el de hoy por ser el
+    de hoy. El runner (``test/main.py``) la trata así:
+
+    - falla con ``AssertionError`` → "fallo conocido": no cuenta como pasada
+      ni hace fallar la corrida, y se lista con su id;
+    - PASA → la corrida FALLA: el error se arregló y hay que quitar la marca
+      y cerrar la entrada, o el arreglo pasaría sin que nadie lo sepa;
+    - falla con otra excepción → FALLO normal: un crash distinto no se
+      esconde detrás de la marca;
+    - ``issue_id`` no existe en ``c_errorstfix.md`` → FALLO: la marca no
+      puede apuntar a nada.
+    """
+    def marcar(fn):
+        fn.__known_issue__ = (issue_id, motivo)
+        return fn
+    return marcar
+
+
+# --------------------------------------------------------------------------- #
 # fases del frontend, en proceso (rápido: sin lanzar subprocesos)
 # --------------------------------------------------------------------------- #
 

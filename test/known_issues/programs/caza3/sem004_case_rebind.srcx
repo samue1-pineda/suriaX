@@ -1,0 +1,15 @@
+#from io #import stdp
+struct { int x; } P;
+hook fn __free__(P ptr p) -> void { stdp.println(f"free {p.x}"); }
+fn consume(P p) -> void { stdp.println(f"consume {p.x}"); }
+enum Box { Full(P), Empty };
+fn main() -> int {
+    var Box c = Box.Full(P{ x: 3 });
+    var P pp = P{ x: 9 };
+    consume(move pp);
+    match (c) {
+        case Box.Full(pp): { stdp.println(f"{pp.x}"); }
+        case Box.Empty: { }
+    }
+    return 0;
+}

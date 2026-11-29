@@ -18,20 +18,30 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from helpers import analyze  # noqa: E402
+from helpers import analyze, omitir  # noqa: E402
 
 _GOLDEN_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "golden")
 _UPDATE = os.environ.get("SURIAX_UPDATE_GOLDEN") == "1"
 
 
 def _compare(name: str, actual: str) -> None:
-    """Compara contra el golden ``name`` (o lo (re)genera si se pidió)."""
+    """Compara contra el golden ``name``, o lo regenera si se pidió.
+
+    Regenerar NO es pasar: la prueba queda OMITIDA ("se regeneró; no se
+    comparó"), y el cambio se revisa en el diff antes del commit. Un golden
+    que falta es un FALLO: antes se escribía con la salida de hoy y la prueba
+    pasaba, o sea que el esperado salía de lo mismo que se estaba probando.
+    """
     os.makedirs(_GOLDEN_DIR, exist_ok=True)
     path = os.path.join(_GOLDEN_DIR, name)
-    if _UPDATE or not os.path.isfile(path):
+    if _UPDATE:
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(actual)
-        return
+        omitir(f"golden '{name}' regenerado (SURIAX_UPDATE_GOLDEN=1): no se comparó")
+    if not os.path.isfile(path):
+        raise AssertionError(
+            f"no existe el golden '{name}': créalo con SURIAX_UPDATE_GOLDEN=1 "
+            "python test/main.py snapshot y revisa lo que escribió")
     with open(path, encoding="utf-8") as fh:
         expected = fh.read()
     if actual != expected:

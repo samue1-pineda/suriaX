@@ -1,0 +1,7 @@
+#from io #import stdp
+fn main() -> int {
+    var float big = 1e30;
+    var int x = cast<int>(big);
+    stdp.println(f"{x} {x > 9223372036854775807} {x * x}");
+    return 0;
+}

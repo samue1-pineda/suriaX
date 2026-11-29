@@ -1,0 +1,7 @@
+#from io #import stdp
+fn main() -> int {
+    var int k = 1114112;
+    var char c = cast<char>(k);
+    stdp.println(f"[{c}] {cast<int>(c)}");
+    return 0;
+}

@@ -51,9 +51,11 @@ def test_two_package_enums_cannot_share_a_value_name():
 
 
 def test_enums_in_different_messages_may_share_a_value_name():
-    schema.parse("syntax = \"proto3\";\n"
-                 "message M {\n  enum A {\n    A_NONE = 0;\n    SAME = 1;\n  }\n}\n"
-                 "message N {\n  enum B {\n    B_NONE = 0;\n    SAME = 1;\n  }\n}\n")
+    parsed = schema.parse("syntax = \"proto3\";\n"
+                          "message M {\n  enum A {\n    A_NONE = 0;\n    SAME = 1;\n  }\n}\n"
+                          "message N {\n  enum B {\n    B_NONE = 0;\n    SAME = 1;\n  }\n}\n")
+    # no basta con que no lance: los dos 'SAME' se leyeron, cada uno en su enum
+    assert parsed.enums["A"]["SAME"] == 1 and parsed.enums["B"]["SAME"] == 1, parsed.enums
 
 
 def test_two_enums_in_the_same_message_cannot_share_a_value_name():

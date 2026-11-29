@@ -10,7 +10,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from helpers import omitir  # noqa: E402
+from helpers import error_codes, known_issue, omitir  # noqa: E402
 from vm_diferencial_support import (  # noqa: E402
     _comparar,
     _en_linea,
@@ -42,10 +42,12 @@ fn main() -> int {
 """))
 
 
-def test_sizeof_sin_hook_es_rt011_en_los_dos_motores():
-    """Sin '__sizeof__' no hay tamaño que dar: el interprete falla con RT011
-    al ejecutarlo, y la VM ahora igual (antes no compilaba)."""
-    _comparar(_en_linea("""\
+def test_sizeof_sin_hook_no_llega_a_ningun_motor():
+    """Sin '__sizeof__' no hay tamaño que dar. Antes el intérprete fallaba
+    con RT011 al ejecutarlo y la VM igual; hoy lo rechaza el compilador
+    (SEM001), que es lo que el lenguaje promete: lo que siempre fallaría al
+    ejecutar, falla al compilar. Ningún motor llega a verlo."""
+    codigos = error_codes("""\
 #from io #import stdp
 struct { int x; } P;
 fn main() -> int {
@@ -53,13 +55,15 @@ fn main() -> int {
     stdp.println(f"{sizeof(P)}");
     return 0;
 }
-"""))
+""")
+    assert "SEM001" in codigos, codigos
 
 
+@known_issue("VM-8", "la VM no corre el __free__ de una global al terminar")
 def test_una_global_propia_y_un_null_copiado():
-    """Una global que es dueña de un objeto se libera cuando 'main' vuelve
-    (sin su '__free__': el interprete tampoco lo corre), y copiar un 'P?'
-    que vale null da null (antes la VM abortaba)."""
+    """Una global que es dueña de un objeto se destruye cuando 'main' vuelve
+    (el intérprete corre su '__free__'; la VM todavía no: VM-8), y copiar un
+    'P?' que vale null da null (antes la VM abortaba)."""
     _comparar(_en_linea("""\
 #from io #import stdp
 struct { int x; } P;
