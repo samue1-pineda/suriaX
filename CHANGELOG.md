@@ -20,6 +20,46 @@ diferencial del póster.
 
 ### Cambiado
 
+- **El backend C++ y el target web, por responsabilidad.**
+  - **El lowering a MIR** (`backend/src/mir.cpp`, 6020 líneas) pasa a
+    `backend/src/mir/`, con un header interno con la clase `Lowering` y un
+    `.cpp` por familia de construcciones.
+  - **La VM** (`vm.cpp`) pasa a `backend/src/vm/`: despacho, montón, formatos
+    y llamadas al host. Se compila como una sola unidad de traducción (grupo
+    unity de CMake) porque, separada, ejecutaba entre un 4 y un 6 % más lento.
+  - **Nombres:** los identificadores movidos pasaron al inglés.
+  - **Verificación:** las mismas pruebas contra la VM original y la partida
+    en Release, ASan y UBSan, con el mismo resultado.
+  - **El generador del modelo C++ del HIR** pasa a `backend/tools/hir_cpp_gen/`
+    y genera el mismo archivo byte a byte.
+  - **El target web:** el lector del HIR y el DCE pasan a `web/src/hir/decode/`
+    y `web/src/opt/dce/`, con fachadas que no cambian ningún import.
+- **Fallos conocidos en la suite.**
+  - **Ids:** cada entrada de `c_errorstfix.md` tiene un id estable (`[VM-3]`).
+  - **La marca:** una prueba que afirma lo correcto mientras el error sigue
+    lleva `@known_issue(id, motivo)`. El runner la cuenta como "fallo
+    conocido": no es pasada ni hace fallar la corrida. Si pasa con la marca
+    puesta, falla, para que el arreglo no pase en silencio.
+  - **La categoría `known_issues`:** reproduce las entradas de la VM y del
+    target web contra el intérprete.
+- **Pruebas que no probaban lo que decían.**
+  - Dos pruebas de `#extern cpp` contaban como pasadas sin ejecutarse cuando
+    no había compilador de C++; ahora se omiten diciéndolo.
+  - Un golden que faltaba se escribía con la salida de hoy y la prueba pasaba;
+    ahora es un fallo, y regenerar cuenta como omitida.
+  - Dos aserciones aceptaban dos resultados distintos.
+  - Dos pruebas podían no comprobar nada sin fallar.
+  - Una exclusión de carpetas usaba "contiene 'test'" en vez de comparar la
+    carpeta.
+  - Trece pruebas del backend usaban un `sizeof` sin hook, que el lenguaje ya
+    rechaza al compilar.
+- **Limpieza del repositorio** (comparada con rustc, Go, Zig, LLVM y Swift):
+  - **Fuera del repositorio:** `docs/quality/` y `dev/`.
+  - **A `utils/`:** el diferencial y los bancos de medida.
+  - **Borrados:** los planes de un backend LLVM que no existe.
+  - **Fusiones:** `FUTURO.md` entra en el ROADMAP.
+  - **Nuevos:** `SECURITY.md` y una plantilla de issue.
+
 - **La Semántica de la V0 ya no es un archivo monolítico.** `scope_resolver.py`
   tenía 6302 líneas y una clase de 194 métodos que resolvía nombres, tipos,
   llamadas, genéricos, lambdas, `match` y propiedad a la vez. Ahora es una
