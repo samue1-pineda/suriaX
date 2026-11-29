@@ -25,12 +25,12 @@ es la única frontera compartida.
 | Lector de wire-format | [`src/hir/wire.ts`](src/hir/wire.ts) | Decodifica protobuf sin dependencias: varint, 64 bits, UTF-8, campos desconocidos, tope de anidamiento. |
 | Escritor de wire-format | [`src/hir/write.ts`](src/hir/write.ts) | La contraparte: omite defectos de proto3, conserva los `oneof`. |
 | Modelo del HIR | [`src/hir/schema.ts`](src/hir/schema.ts) | Espejo 1:1 de `hir.proto`; cada `oneof` es una unión discriminada. |
-| Deserializador | [`src/hir/decode.ts`](src/hir/decode.ts) | `.phir` → `Module`, con fail-fast de `schema_version`. Acepta los esquemas 1 (tipos inline, `--hir-schema 1`) y 2 (pool de tipos) y los decodifica al MISMO `Module` (`test/web/schema_v1.test.ts`). |
+| Deserializador | [`src/hir/decode.ts`](src/hir/decode.ts) (fachada) y [`src/hir/decode/`](src/hir/decode/) | `.phir` → `Module`, con fail-fast de `schema_version`. Una parte por familia: `symbols`, `literals`, `pools` (el pool del módulo en curso), `expressions`, `statements`, `declarations` y `module` (las entradas). Acepta los esquemas 1 (tipos inline, `--hir-schema 1`) y 2 (pool de tipos) y los decodifica al MISMO `Module` (`test/web/schema_v1.test.ts`). |
 | Re-serializador | [`src/hir/encode.ts`](src/hir/encode.ts) | `Module` → `.phir`. Cierra el ciclo: permite cachear el HIR optimizado y validar el lector contra el protobuf real. Escribe siempre el esquema 2. |
 | Linker de unidades | [`src/hir/link.ts`](src/hir/link.ts) | `Unit`/`Image` e índices de hooks, casts y dunders (espejo del intérprete). |
 | Política del target | [`src/target/policy.ts`](src/target/policy.ts) | **Qué** no puede correr el web, como datos. |
 | Contención | [`src/target/restrictions.ts`](src/target/restrictions.ts) | La hace cumplir sobre el HIR, con diagnósticos `WEB0xx` posicionados. |
-| DCE | [`src/opt/dce.ts`](src/opt/dce.ts) | Elimina código muerto (declaraciones, sentencias, variables). |
+| DCE | [`src/opt/dce.ts`](src/opt/dce.ts) (fachada) y [`src/opt/dce/`](src/opt/dce/) | Elimina código muerto (declaraciones, sentencias, variables). Una parte por paso: `purity`, `uses`, `cleaning`, `reachability`, `pass` (un módulo) e `image` (la imagen entera). |
 | **WIR** | [`src/wir/`](src/wir/) | El IR de WebAssembly: nombres→índices, tipos→i32/i64/f64, librerías→intrínsecos. |
 | Backends | [`src/codegen/`](src/codegen/) | `wasm.ts` (binario), `js.ts` (JS puro + host), `wat.ts` (texto legible). |
 | Pipeline | [`src/index.ts`](src/index.ts) | `prepare()` y `compile()`: de bytes a artefactos. |
