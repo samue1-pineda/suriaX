@@ -81,7 +81,7 @@ def serialize(module) -> bytes:
     ``SymbolTable`` se escriben en orden no especificado: sin esto, compilar
     dos veces el mismo archivo daba artefactos con los mismos datos y bytes
     distintos. Eso invalidaba los golden ``.phir``, cualquier caché por hash y
-    el diferencial que ``docs/plan_hir_v2.md`` necesita para demostrar que un
+    el diferencial que ``docs/hir_schema_v2.md`` necesita para demostrar que un
     cambio del emisor no alteró la salida. Lo sostiene
     ``test/unit/test_hir_reproducible.py``, incluido un test que compila en
     tres procesos y compara hashes.

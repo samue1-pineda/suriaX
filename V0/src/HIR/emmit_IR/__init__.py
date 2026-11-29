@@ -13,7 +13,7 @@ hubo NINGÚN error: un HIR parcial no cruza la frontera (fail-fast).
 
 **POOL DE TIPOS** (``SCHEMA_VERSION == 2``). Un programa mediano emitía
 decenas de miles de mensajes ``Type`` sobre unas pocas decenas de formas
-distintas (medido en ``dev/bench_hir.py``: 21 065 mensajes de 43 formas, el
+distintas (medido en ``utils/bench/bench_hir.py``: 21 065 mensajes de 43 formas, el
 20 % del artefacto). Ahora cada tipo viaja UNA vez en ``Module.types`` y los
 nodos lo referencian por índice (``Expr.type_id`` y hermanos). La
 ``SymbolTable`` NO participa: es el 4 % de los bytes y la parte que una

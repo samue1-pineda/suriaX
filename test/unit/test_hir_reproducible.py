@@ -10,7 +10,7 @@ Python).
 Eso rompe todo lo que compare artefactos: los golden ``.phir`` del backend
 web, una caché de build por hash, y cualquier diferencial que quiera
 demostrar que un cambio del emisor NO alteró la salida — que es justo la
-herramienta que necesita el plan de ``docs/plan_hir_v2.md``.
+herramienta que necesita el plan de ``docs/hir_schema_v2.md``.
 
 ``emmit_IR.serialize`` es ahora el único sitio que serializa y usa la
 serialización determinista de protobuf. Este archivo lo mantiene así.
@@ -196,9 +196,15 @@ def test_el_emisor_es_el_unico_que_serializa():
     paquete HIR (lo dice el docstring de ``module_to_text``, y durante un
     tiempo ``V0/main.py`` lo incumplía llamando a ``SerializeToString``)."""
     fuera = []
+    # Fuera de la regla: las pruebas, la documentación y las herramientas que
+    # MIDEN la serialización (utils/bench/bench_hir.py la llama a propósito).
+    # Se compara la carpeta de PRIMER nivel: antes bastaba con que la ruta
+    # CONTUVIERA 'dev' o 'test', y una carpeta como 'latest/' se saltaba sin
+    # decirlo.
+    excluidas = {".git", "node_modules", "documentation", "dev", "test", "utils"}
     for carpeta, _dirs, files in os.walk(_REPO_ROOT):
-        if any(p in carpeta for p in ("__pycache__", ".git", "node_modules",
-                                      "documentation", "dev", "test")):
+        partes = os.path.relpath(carpeta, _REPO_ROOT).split(os.sep)
+        if partes[0] in excluidas or "__pycache__" in partes:
             continue
         for name in files:
             if not name.endswith(".py"):

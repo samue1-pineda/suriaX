@@ -29,7 +29,7 @@ set(SURIAX_SANITIZE "" CACHE STRING
 # una instruccion ilegal en vez de llamar al runtime de UBSan. No dice QUE
 # regla se rompio (eso lo da el runtime), pero no lo necesita: sirve donde el
 # runtime no existe (clang para Windows x64 sin compiler-rt de UBSan). Solo
-# GCC/Clang. Lo usa 'docs/quality/tools/sanitizers.py'.
+# GCC/Clang. Ver CMake/README.md ("Un build de diagnostico").
 option(SURIAX_SANITIZE_TRAP
     "UBSan sin runtime (-fsanitize-trap=undefined): detiene en vez de informar" OFF)
 

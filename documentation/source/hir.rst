@@ -154,7 +154,7 @@ Cómo se hizo sin romper nada:
   inline con un número **nuevo**: ``LambdaExpr.return_type = 5`` y
   ``EnumItem.payload_types = 4``. Por eso lo que se emite es el esquema 1
   *adaptado a hoy*: expresa todo el lenguaje actual sin pool. El esquema 1
-  tal como era se conserva en ``dev/diff/schema/hir_v1_original.proto``.
+  tal como era se conserva en ``utils/diff/schema/hir_v1_original.proto``.
 
 Qué se comprobó (``test/unit/test_hir_schema_v1.py``,
 ``test/e2e/test_hir_schema_v1.py``, ``test/web/schema_v1.test.ts``,

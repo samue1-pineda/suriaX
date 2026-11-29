@@ -70,7 +70,7 @@ def test_los_campos_del_hook_de_usuario_son_aditivos():
     la clave del vocabulario fijo.
 
     (El esquema sí subió a 2 después, pero por otra razón — el pool de tipos,
-    ver ``docs/plan_hir_v2.md``. Estos campos no participaron de esa ruptura.)
+    ver ``docs/hir_schema_v2.md``. Estos campos no participaron de esa ruptura.)
     """
     pb = _pb()
     modulo = pb.Module(schema_version=2)

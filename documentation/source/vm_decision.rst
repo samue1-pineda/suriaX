@@ -119,9 +119,9 @@ Sin dependencias
 Metodología
 ------------
 
-El banco es ``dev/bench_vm.py`` y se repite con un comando::
+El banco es ``utils/bench/bench_vm.py`` y se repite con un comando::
 
-   python dev/bench_vm.py --repeticiones 5 --json medida.json
+   python utils/bench/bench_vm.py --repeticiones 5 --json medida.json
 
 - **El mismo archivo en los dos motores.** El frontend compila cada programa
   una vez a ``.phir``, y los dos ejecutan ese archivo. Se compara la

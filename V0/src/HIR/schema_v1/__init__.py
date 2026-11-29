@@ -4,7 +4,7 @@ Entre el esquema 1 y el 2 cambió UNA sola cosa: el pool de tipos. En el 1
 cada nodo llevaba su ``Type`` inline (``Expr.restype``, ``VarDecl.type``...);
 en el 2 el ``Module`` lleva el pool (``Module.types``) y los nodos un índice
 (``Expr.type_id``...). Ver la cabecera de ``proto/hir.proto`` y
-``docs/plan_hir_v2.md``.
+``docs/hir_schema_v2.md``.
 
 Como el esquema está VERSIONADO, el 1 puede seguir funcionando. Este módulo
 es todo lo que hace falta en Python para eso, en dos direcciones:

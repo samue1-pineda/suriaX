@@ -8,7 +8,6 @@
 #   pyyaml). La CI instala con '-c requirements.txt'.
 # - documentation/requirements.txt: Sphinx (docs.yml, con Python 3.12; una
 #   versión que exija 3.13 obliga a subir también el workflow).
-# - docs/quality/requirements.txt: herramientas de calidad.
 #
 # Un PR de Dependabot NO se fusiona sin mirar que la CI pase: subir una
 # versión puede cambiar advertencias de Sphinx ('-W') o los números de calidad.
@@ -22,12 +21,6 @@ updates:
 
   - package-ecosystem: "pip"
     directory: "/documentation"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
-
-  - package-ecosystem: "pip"
-    directory: "/docs/quality"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5

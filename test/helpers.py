@@ -233,7 +233,7 @@ def hir_binary() -> Optional[str]:
 
 def _carpeta_sanitizada(nombre: str) -> bool:
     """¿La carpeta de build es de un sanitizador? Es la convención de
-    ``docs/quality/tools/sanitizers.py``: ``build-asan``, ``build-ubsan``."""
+    ``CMake/README.md``: ``build-asan``, ``build-ubsan``."""
     return "san" in nombre
 
 

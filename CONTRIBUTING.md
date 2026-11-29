@@ -1,7 +1,7 @@
 
 # Contributing
 
-currently developed by a single maintainer and is **not accepting
+suriaX is currently developed by a single maintainer and is **not accepting
 external contributions** (PRs, issues asking for feature work, etc.) at this
 stage of the project.
 

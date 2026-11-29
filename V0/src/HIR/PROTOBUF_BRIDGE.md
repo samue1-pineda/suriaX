@@ -63,7 +63,7 @@ clave del par es DERIVABLE de la firma (`origen = param_types[0]`,
   `type_id`, un índice en el POOL `Module.types`, en vez del mensaje `Type`
   completo: había 21 065 copias de 43 formas distintas (490x), un 20 % del
   artefacto y un 16 % del tiempo de emisión. La `SymbolTable` conserva sus
-  tipos inline a propósito. Ver [../../../docs/plan_hir_v2.md](../../../docs/plan_hir_v2.md).
+  tipos inline a propósito. Ver [../../../docs/hir_schema_v2.md](../../../docs/hir_schema_v2.md).
 
 ---
 

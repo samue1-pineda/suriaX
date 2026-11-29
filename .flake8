@@ -1,6 +1,6 @@
 # flake8: PEP 8 (pycodestyle, E/W), errores lógicos (pyflakes, F) y
-# complejidad (mccabe, C901). Lo corre 'docs/quality/tools/quality.py python';
-# NO es parte de 'test/main.py'. Ver docs/quality/normas/python.md.
+# complejidad (mccabe, C901). Se corre a mano ('flake8 V0 runtime');
+# NO es parte de 'test/main.py'.
 [flake8]
 # PEP 8 admite hasta 99 caracteres "si el equipo lo acuerda"; el mismo valor
 # que black y pylint (pyproject.toml). Desviación documentada: PEP 8 pide 72

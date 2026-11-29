@@ -97,9 +97,14 @@ Procfile
 DockerFile
 .dockerignore
 
-# --- calidad (docs/quality) ---
-# las salidas crudas de cada herramienta se regeneran con quality.py; los
-# documentos de docs/quality/cumplimiento/ SI se versionan.
-docs/quality/reports/
+# --- herramientas y documentos LOCALES del mantenedor ---
+# 'dev/' (reproducciones a mano, la revision del lenguaje y sus PDF) y
+# 'docs/quality/' (la autoevaluacion de calidad) son de quien desarrolla: no
+# forman parte del proyecto publicado. Las herramientas que respaldan medidas
+# publicadas (diferencial, bancos de medida) viven en 'utils/'.
+/dev/
+/docs/quality/
+# material de consulta local
+/ref/
 docs/tesis
 tooling/

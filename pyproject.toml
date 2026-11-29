@@ -46,8 +46,8 @@ packages = ["suri"]
 version = { attr = "version.VERSION" }
 
 # ---------------------------------------------------------------------------
-# Calidad (docs/quality): la configuración de las herramientas vive aquí y en
-# '.flake8' / '.clang-tidy'; los scripts que las corren, en docs/quality/tools.
+# Calidad: la configuración de las herramientas (black, flake8, clang-tidy)
+# vive aquí y en '.flake8' / '.clang-tidy'.
 # NADA de esto corre con 'test/main.py'. Mismo largo de línea en las tres
 # (99, el máximo que PEP 8 acepta por acuerdo del equipo).
 # ---------------------------------------------------------------------------

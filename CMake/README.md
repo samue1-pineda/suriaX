@@ -130,9 +130,8 @@ cmake -S . -B build-ubsan -G Ninja -DCMAKE_CXX_COMPILER=clang++ ^
 cmake --build build-ubsan --target suriax-hir
 ```
 
-Lo mismo, automatizado y con su informe:
-`python docs/quality/tools/quality.py sanitizers` (ver
-[docs/quality/normas/cpp.md](../docs/quality/normas/cpp.md)).
+Para correr las pruebas contra cualquiera de los dos builds basta con
+apuntar `SURIAX_HIR_BIN` al binario instrumentado, como en los ejemplos.
 
 - **UBSan aborta** ante el primer hallazgo (`-fno-sanitize-recover=all`). Un
   aviso en stderr con la prueba en verde no probó nada.

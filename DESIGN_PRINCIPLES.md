@@ -2,7 +2,7 @@
 
 Los principios que guían el diseño del lenguaje y del compilador. Para el
 pipeline interno ver [ARCHITECTURE.md](ARCHITECTURE.md); para lo que viene,
-[ROADMAP.md](ROADMAP.md) y [FUTURO.md](FUTURO.md).
+[ROADMAP.md](ROADMAP.md).
 
 > **Base para completar.** Cada sección recoge lo que ya está decidido. Las
 > marcas **«Por escribir»** señalan dónde falta la explicación del
@@ -58,7 +58,7 @@ por ejemplo, un parámetro de tipo función es **prestado** (solo se llama o se
 pasa a otro); para guardar una función se escribe `(fn(...) -> R)?`. A
 futuro habrá un **modo no seguro**, como el `unsafe` de Rust, para lo que
 convenga hacer fuera de las reglas, con una regla explícita de qué conviene
-hacer así (ver [FUTURO.md](FUTURO.md)).
+hacer así (ver [el ROADMAP](ROADMAP.md#después-de-la-041-ideas-y-lo-decidido)).
 
 > **Por escribir:** dónde está el límite entre "seguro" y "demasiado
 > restrictivo" para un lenguaje educativo.
@@ -104,7 +104,7 @@ viene de otro lenguaje (`&&`, `||`, `!`, el ternario) dan una pista de cómo se
 escribe en suriaX.
 
 > **Por escribir:** la revisión de la notación prefija/postfija pensando en
-> quien viene de C++ (anotada en [FUTURO.md](FUTURO.md)).
+> quien viene de C++ (anotada en [el ROADMAP](ROADMAP.md#después-de-la-041-ideas-y-lo-decidido)).
 
 ## 7. Modelo de memoria: ownership + drop
 
@@ -159,7 +159,7 @@ reglas léxicas de suriaX. Una función se liga con un prototipo tipado
 llama con `ctypes` y la VM, con su propia frontera, sin bindings.
 
 > **Por escribir:** qué papel tiene la interoperabilidad en el nicho (el
-> enlazado dentro de otro programa está aparcado en [FUTURO.md](FUTURO.md)).
+> enlazado dentro de otro programa está aparcado en [el ROADMAP](ROADMAP.md#después-de-la-041-ideas-y-lo-decidido)).
 
 ## 9. El sistema de tipos no es una fase
 
@@ -196,7 +196,7 @@ el intérprete, la VM y el target web consumen el mismo `.phir`. Por eso:
   `WEBxxx`), nunca hace otra cosa en silencio.
 
 > **Por escribir:** qué demuestra el diferencial de esquemas
-> ([dev/diff/](dev/diff/)) sobre el valor de versionar.
+> ([utils/diff/](utils/diff/)) sobre el valor de versionar.
 
 ## 11. Lo nuevo se construye primero en la V0
 
@@ -257,4 +257,4 @@ Los identificadores del código nuevo (librerías, funciones, excepciones, la
 V1) se escriben en **inglés**, para quien llegue desde otros lenguajes. La
 documentación y los comentarios siguen en **español**. Los nombres que ya
 existen en español se renombran en un solo lote más adelante (ver
-[FUTURO.md](FUTURO.md)).
+[el ROADMAP](ROADMAP.md#después-de-la-041-ideas-y-lo-decidido)).

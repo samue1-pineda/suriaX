@@ -138,7 +138,7 @@ un aviso):
   después cambiaron, y los tres lectores lo verían como un `try` sin ramas,
   sin avisar (deducido del código; no hay un `.phir` real para comprobarlo,
   porque aquel compilador necesita `google.protobuf`). Decisión del
-  mantenedor: dejarlo documentado. Ver `dev/diff/schema/README.md`.
+  mantenedor: dejarlo documentado. Ver `utils/diff/schema/README.md`.
 
 **Construirla:** el binario de `build/bin/` está al día; `build-msvc/` es un
 build viejo (anterior a la 0.4.1) que se puede borrar. En esta máquina el
@@ -184,7 +184,7 @@ en varios archivos (`view.cpp`, `rutas.cpp`, `suriax_hir.cpp`).
 ## 2. Target web
 
 **Lo que el diferencial de tres targets
-([`dev/diff/RESULTS.md`](dev/diff/RESULTS.md)) encontró distinto:**
+([`utils/diff/RESULTS.md`](utils/diff/RESULTS.md)) encontró distinto:**
 
 - **La división entera por cero no se traduce**: el WebAssembly hace un
   *trap* (`RuntimeError: divide by zero`, con la pila de node, exit 1); el
@@ -280,7 +280,7 @@ daba una salida incorrecta o un fallo interno (ver el CHANGELOG). Queda:
 - **Mensajes del host, en los dos motores**: `parse_float("3\n")` y
   `parse_int` escriben el salto crudo en el mensaje; "no se pudo escribir"
   no dice que falta la carpeta; ejecutar una carpeta dice "no existe el
-  programa" (`runtime/interpreter/intrinsics/`, `backend/src/vm.cpp`).
+  programa" (`runtime/interpreter/intrinsics/`, `backend/src/vm/host*.cpp`).
   Reproducir: `host_parse_float`, `host_escribir`, `host_ejecutar_carpeta`.
 - **Un `?` suelto sin `:`** (`a ? 0`) da `PAR003` con el nombre interno
   `NULLABLE`; la pista del ternario solo sale con la forma `c ? a : b`.
@@ -310,10 +310,10 @@ final (UB-3 a UB-9).
   VM revienta.** Un prototipo `fn __nombre__(...);` sin cuerpo se liga por
   su NOMBRE al intrínseco, también en el programa del usuario y no solo en
   `lib/`. Nadie compara su firma con la de verdad: el intérprete usa
-  `intrinsics.lookup(decl.name)` en `evaluator.py:336-343` y la VM guarda
-  la firma del usuario en `host()`, `mir.cpp:5337-5343`. Las primitivas de
+  `intrinsics.lookup(decl.name)` en `call_function` (`runtime/interpreter/evaluator/calls.py`) y la VM guarda
+  la firma del usuario en `Lowering::host` (`backend/src/mir/program_tables.cpp`). Las primitivas de
   la VM suponen los tipos de la librería: `copia_de_bloques`
-  (`vm.cpp:1292-1306`) y `__unir__` (`vm.cpp:1934-1952`) indexan
+  (`Machine::copy_blocks`, `backend/src/vm/memory_blocks.cpp`) y `__unir__` (`Machine::text_call`, `backend/src/vm/host_text.cpp`) indexan
   `campos[i]` sobre un bloque de bytes, que no tiene campos, y eso es una
   lectura o escritura fuera de límites en el montón de C++. La VM también
   entrega el handle interno de un objeto como un `int`
@@ -353,7 +353,7 @@ final (UB-3 a UB-9).
   intérprete da `RT006`. La Semántica no exige que `main` no lleve
   parámetros. Reproducir: `caza3/main_params`.
 - **`mem.reserve` con un tamaño enorme mata la VM sin mensaje** (exit 127).
-  La excepción de `obj.campos.assign(n, …)` (`vm.cpp:1402`) no la atrapa
+  La excepción de `obj.campos.assign(n, …)` (`Machine::new_object`, `backend/src/vm/heap.cpp`) no la atrapa
   nadie, y el límite de memoria se mira después de reservar. El intérprete
   da `RT023`. Reproducir: `caza3/reserve_huge`.
 
@@ -366,13 +366,13 @@ final (UB-3 a UB-9).
 - **`cast<int>` de un float que no cabe en 64 bits**: el intérprete da un
   entero de Python sin límite (`1e30` → `1000000000000000019884624838656`;
   `x > INT_MAX` es `true` y `x * x` es `0`). La VM satura
-  (`9223372036854775807`; `vm.cpp:399-414`). Con `inf` o `nan` el
+  (`9223372036854775807`; `Machine::execute_inst`, `backend/src/vm/dispatch.cpp`). Con `inf` o `nan` el
   intérprete da ICE000 (UB-3). Reproducir: `caza3/cast_int_big`.
 - **`cast<char>` de un código inválido**: el intérprete lanza `EXC004`; la
   VM fabrica UTF-8 inválido (`[����]`) y sale con 0. Reproducir:
   `caza3/char_cast_vm`.
 - **La VM corta en el primer `\0`** lo que imprime: `__write__` y
-  `__escribir_error__` usan `fputs(c_str())` (`vm.cpp:1699`, `2261`). El
+  `__escribir_error__` usan `fputs(c_str())` (`Machine::host_call` en `backend/src/vm/host.cpp` y `Machine::system_call` en `backend/src/vm/host_system.cpp`). El
   intérprete escribe `5 [ab\0cd]` y la VM `5 [ab`. Reproducir:
   `caza3/nul_print`.
 - **La VM recibe mal los argumentos que no son ASCII**: `"ñ"` llega como
@@ -423,7 +423,7 @@ final (UB-3 a UB-9).
 - **Falso `SEM004`**: si un `case Box.Full(pp)` liga un nombre que coincide
   con un local ya movido, se rechaza el programa, que es válido. El patrón
   se revisa como una expresión y los nombres que liga no se reviven
-  (`memory_check.py:197-206`). Reproducir: `caza3/sem004_case_rebind`.
+  (la rama de `MatchStmt` en `V0/src/frontend/semantic/memory_check/statements.py`). Reproducir: `caza3/sem004_case_rebind`.
 - **`v[0] = P{ ... }` con `P` con destructor es `SEM038`**, aunque el lado
   derecho es un temporal nuevo (`v.set(0, P{ ... })` sí compila).
   Reproducir: `caza3/index_set_temp`.
@@ -436,17 +436,17 @@ final (UB-3 a UB-9).
 
 - **La recursión polimórfica cuelga el compilador.** Con `Pair<T, T>`, el
   frontend no termina (más de 30 s con 6 líneas): `_propagar` da hasta 32
-  rondas (`scope_resolver.py:3846`) con un tipo que se duplica en cada una.
+  rondas (`_propagate`, en `V0/src/frontend/semantic/resolution/generics/propagation.py`) con un tipo que se duplica en cada una.
   En el playground eso retiene el candado del compilador y nadie más
   compila. Reproducir: `timeout 30 bash dev/repros/run.sh
   caza3/polyrec_frontend i`.
 - **Con `Box<T>`, el frontend sí termina, pero `--run compiler` no**: la
-  bajada a MIR instancia sin tope (`mir.cpp:593-602`, `687`), y el driver
+  bajada a MIR instancia sin tope (`Instances::instance_for`, en `backend/src/mir/instances.cpp`), y el driver
   llama a la VM sin tiempo límite. El intérprete da 3 al momento.
   Reproducir: `caza3/polyrec_vm i`, y `c` con `timeout`.
 - **El ancho y la precisión de un f-string no tienen tope**: la VM los
   acumula en un `int32` con desbordamiento con signo
-  (`mir.cpp:4945-4954`). `f"{x:99999999999d}"` en la VM escribe sin fin
+  (`Lowering::format_index`, en `backend/src/mir/strings.cpp`). `f"{x:99999999999d}"` en la VM escribe sin fin
   (1,2 GB en 15 s); en el intérprete es ICE000 (UB-4). `{x:.99999999f}` da
   100 MB en los dos. Reproducir: `python V0/main.py
   dev/repros/caza3/fmt_width.srcx --run interpreter`. No se corre con
@@ -454,7 +454,7 @@ final (UB-3 a UB-9).
 - **`text.repeat("ab", 2^62)`**: el intérprete da MemoryError (UB-9) tras
   ~47 s, y la VM pasa de 60 s.
 - **Internar las cadenas del MIR es cuadrático**: `interna`
-  (`mir.cpp:5327-5335`) busca cada literal de forma lineal. 80 000
+  (`Lowering::intern`, en `backend/src/mir/program_tables.cpp`) busca cada literal de forma lineal. 80 000
   literales tardan 16 s en `--check-mir`.
 
 **Diagnósticos:**
@@ -672,14 +672,12 @@ El detalle está en [playground/ARQUITECTURA.md](playground/ARQUITECTURA.md).
   (Sphinx 9.1.0, en un entorno aislado con Python 3.14: el build con `-W`
   sale con 0). Falta verlo en verde en el próximo push.
 - `ci.yml` y `docs-examples.yml` pasan en la CI.
-- **Aviso del compilador en `backend/src/vm.cpp:213`**: el orden de
+- **Aviso del compilador en el constructor de `Machine` (`backend/src/vm/machine.hpp`)**: el orden de
   inicialización de `limite_bytes_` y `traza_` (`-Wreorder-ctor` en Clang,
   `-Wreorder` en GCC). Inofensivo, pero ensucia el build.
 - **Falta un archivo que se cita**: `docs/propuesta_vm_bytecode.md` (lo citan
   `runtime/interpreter/ARQUITECTURA.md`, que lo llama "regla no negociable",
   `runtime/interpreter/readme.md` y el ROADMAP).
-- **Una carpeta que no describe el código**: `V0/src/backend/` (planes de un
-  backend LLVM que no existe).
 - **`test/docs_examples.py` cita `test/e2e/test_docs_examples.py`, que no
   existe**: los ejemplos de la documentación solo los comprueba el workflow
   `docs-examples.yml`, no `python test/main.py`.
@@ -705,7 +703,7 @@ quien las encuentra suele pensar que algo se rompió. Cada uno se ve con
   un prototipo o un método de un tipo genérico no pueden ser valores
   (`SEM044`). Un "modo no seguro" para escapar de estas reglas, como el
   `unsafe` de Rust, está anotado como idea para después
-  ([FUTURO.md](FUTURO.md)). (`l01_lambda_escapa`, `l02_generica_valor`)
+  ([ROADMAP](ROADMAP.md#después-de-la-041-ideas-y-lo-decidido)). (`l01_lambda_escapa`, `l02_generica_valor`)
 - **Una lambda que lee lo que la función que la recibe está modificando**
   (`v.sort_by` con una lambda que lee `v`) es `RT001` al ejecutar: no se
   detecta al compilar. (`l03_lambda_lee_v`)
@@ -760,7 +758,7 @@ meta es que se vacíe.
 |---|---|---|---|
 | UB-1 | En Windows, con la salida redirigida y sin `PYTHONUTF8`: `python V0/main.py dev/repros/ub1_unicode.srcx --run interpreter > out.txt` (`stdp.println("listo ✓");`, cualquier carácter fuera de cp1252) | ICE000: `UnicodeEncodeError` en el intrínseco `__write__` (`runtime/interpreter/intrinsics/`). La VM no lo tiene | Escribir el texto (UTF-8), sin error |
 | UB-2 | En Windows, una función de `#extern cpp` que lanza una excepción de C++, llamada desde el intérprete (`dev/repros/extern_excepcion.srcx`) | ICE000: `OSError: Windows Error 0xe06d7363` en `runtime/extern_cpp/`. En la VM, exit 127 sin mensaje | Terminar con un error de ejecución que nombre la función de C++ (el contrato es `extern "C"`: no se atrapa) |
-| UB-3 | `cast<int>(f)` con `f` infinito o NaN (`caza3/cast_int_inf`) | ICE000: `OverflowError` / `ValueError` en `int(value)` (`evaluator.py:2404`, y también la línea 494). La VM satura a `9223372036854775807` o da `0` | El mismo resultado en los dos motores: saturar o un `EXC` explícito |
+| UB-3 | `cast<int>(f)` con `f` infinito o NaN (`caza3/cast_int_inf`) | ICE000: `OverflowError` / `ValueError` en `int(value)` (`_expr_cast`, en `runtime/interpreter/evaluator/types.py`, y también `calls.py`). La VM satura a `9223372036854775807` o da `0` | El mismo resultado en los dos motores: saturar o un `EXC` explícito |
 | UB-4 | Un ancho o una precisión enormes en un f-string: `f"{x:99999999999d}"` (`caza3/fmt_width`) | ICE000: `MemoryError` (u `OverflowError`/`ValueError`, según el número). La VM escribe sin fin (ver 3c) | Un tope al compilar, con su error |
 | UB-5 | Una ruta con `\0` en `sistema.archivos` (`caza3/nul_path`) | ICE000: `ValueError: embedded null character`, porque solo se atrapa `OSError`. Un `catch (e)` no lo ve | `ErrorDeArchivo` (EXC003), y la VM igual (hoy corta la ruta) |
 | UB-6 | Leer una celda de `mem.reserve<int>` que nunca se escribió y operar con ella (`caza3/uninit_cell`) | ICE000: `TypeError: … 'NoneType' and 'int'`; si solo se imprime, sale `null` para un `int`. La VM lee `0` | Un `RT` que diga que la celda no está inicializada |
