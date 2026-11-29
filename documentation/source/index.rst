@@ -37,7 +37,13 @@ El pipeline, de principio a fin:
 
 .. toctree::
    :maxdepth: 2
-   :caption: El lenguaje
+   :caption: Referencia
+
+   reference/index
+   library/index
+
+.. toctree::
+   :hidden:
 
    grammar
    type_system

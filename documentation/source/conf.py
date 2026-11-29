@@ -311,7 +311,7 @@ def _sync_repo_docs(app, config) -> None:  # noqa: ANN001 - firma de Sphinx
 def _srcx_lexer():
     """Lexer de Pygments para ``.srcx``, construido con las keywords REALES.
 
-    El vocabulario se importa de ``V0/include/t_types.py`` en vez de copiarse:
+    El vocabulario se importa de ``V0/include/t_types/`` en vez de copiarse:
     es el mismo sitio del que sale ``--emit-lang-info`` para el editor. Si
     mañana entra una palabra clave, la documentación la resalta sin que nadie
     se acuerde de actualizar esta lista.

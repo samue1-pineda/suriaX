@@ -61,7 +61,7 @@ El valor que devuelve ``main`` es el código de salida del proceso.
 
 Cuando ``main`` vuelve (o se acaba un programa sin ``main``), mueren las
 variables **globales**: en orden inverso al de declaración, primero las del
-programa y después las de las librerías (ver :ref:`modelo-memoria`). También
+programa y después las de las librerías (ver :ref:`ref-propiedad`). También
 mueren si el programa termina con un ``throw`` o una excepción ``EXCxxx`` que
 nadie atrapó (una terminación controlada: ya destruyó los locales al subir).
 Un ``RT`` (el programa está roto) o ``sistema.proceso.salir`` terminan sin

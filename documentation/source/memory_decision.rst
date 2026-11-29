@@ -11,7 +11,7 @@ move-semantics. Este documento explica por qué ese modelo se retira, qué lo
 reemplaza y qué se gana y se pierde en el cambio.
 
 No es un documento de referencia: es el registro de una decisión. Para saber
-cómo se gestiona la memoria hoy, ver :ref:`modelo-memoria`.
+cómo se gestiona la memoria hoy, ver :ref:`ref-propiedad`.
 
 .. _decision-que-prometia:
 
@@ -164,7 +164,7 @@ Qué lo reemplaza
 -----------------
 
 **Ownership + drop + arenas explícitas**, con *reference counting* como
-extensión futura. La referencia completa está en :ref:`modelo-memoria`; en
+extensión futura. La referencia completa está en :ref:`ref-propiedad`; en
 resumen:
 
 Ownership

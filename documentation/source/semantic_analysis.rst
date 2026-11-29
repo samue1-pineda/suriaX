@@ -97,7 +97,7 @@ Mutabilidad
    limite = 20;               // SEM003: asignación a un binding inmutable
 
 Sin cualificador, un binding es ``var``. ``mutable`` no califica variables:
-solo punteros, como parte del tipo (ver :doc:`type_system`).
+solo punteros, como parte del tipo (ver :doc:`reference/datamodel`).
 
 .. _visibilidad:
 
@@ -222,7 +222,7 @@ salvo en ``__cast__``, cuyo dueño es el lado nominal de la firma.
 
 ``__min__``/``__max__`` son los únicos que el compilador **lee** en vez de
 disparar: mira el literal de su ``return`` para decidir si un literal cabe en
-el tipo (ver :ref:`rango-literal`). Por eso su cuerpo tiene que ser
+el tipo (ver :ref:`literales con rango comprobado <ref-rango-literal>`). Por eso su cuerpo tiene que ser
 exactamente ``{ return <entero>; }`` — cualquier otra cosa sería evaluar
 código, y esta fase no evalúa nada.
 
@@ -322,7 +322,7 @@ prototipo pueden llevar nombre, que no cuenta para el contrato
 
 La conformidad sigue siendo **explícita**: un tipo cumple un trait solo si
 declara ``@impl(Forma)``, aunque tenga los métodos. Es lo que mira una
-:ref:`cota <cotas>` ``<T: Forma>``: dentro del genérico, ``x.area()`` sobre
+:ref:`cota <ref-cotas>` ``<T: Forma>``: dentro del genérico, ``x.area()`` sobre
 un ``T`` se comprueba con la firma del trait, y cada instancia tiene que
 declarar el trait (``SEM021`` en la llamada si no).
 

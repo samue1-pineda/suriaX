@@ -37,7 +37,7 @@ La organización del código sigue esa división:
    ``parser/context.py``           Estado de la pasada y errores acumulados.
    ``parser/pratt.py``             Bucle de expresiones por precedencia.
    ``parser/precedence.py``        Potencias de enlace de cada operador.
-   ``parser/expressions/nud.py``   Qué hace un token al **empezar** una expresión.
+   ``parser/expressions/nud/``   Qué hace un token al **empezar** una expresión.
    ``parser/expressions/led.py``   Qué hace un token **dentro** de una expresión.
    ``parser/grammar/``             Una regla por módulo: funciones, structs,
                                    enums, control de flujo, directivas, tipos.
@@ -78,7 +78,7 @@ salvo la asignación y ``??``, que asocian por la **derecha**: ``a = b = c`` es
    ======  ======================================  ==========================================
 
 ``??`` (desenvolver un ``T?`` con un valor por defecto, ver :ref:`el sistema
-de tipos <desenvolver-opcional>`) va donde lo ponen C# y Swift: por debajo de
+de tipos <ref-coalesce>`) va donde lo ponen C# y Swift: por debajo de
 ``or``, así que ``x ?? a or b`` es ``x ?? (a or b)``. No es un token del
 lexer: como ``>>``, son dos ``?`` **pegados** que el parser junta en posición
 de operador, y por eso ``int??`` sigue siendo un tipo.
@@ -96,7 +96,7 @@ puntero resultante se hereda del binding— son suyas, no del operador genérico
 El árbol resultante
 --------------------
 
-Los nodos viven en ``V0/include/ast_nodes.py`` y se agrupan en tres familias:
+Los nodos viven en ``V0/include/ast_nodes/`` y se agrupan en tres familias:
 
 Declaraciones
    ``FunctionDecl``, ``StructDecl``, ``EnumDecl``, ``TestDecl``,
@@ -186,7 +186,7 @@ Las directivas empiezan por ``#`` y las resuelve el parser antes que nada:
 
 ``#import`` y ``#from`` disparan el **linker de librerías**, que resuelve el
 nombre contra archivos ``.libsrx`` y paquetes, y cachea el resultado por
-ruta. Ver :doc:`libsrx`.
+ruta. Ver :doc:`reference/modules`.
 
 ``#extern cpp { ... }`` es distinto: el lexer captura el cuerpo **crudo**, sin
 tokenizarlo con las reglas de suriaX, y viaja intacto hasta el backend.

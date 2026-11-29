@@ -98,7 +98,7 @@ las palabras reservadas son lexemas con un significado fijo dentro de suriaX y n
 de las entradas de esta tabla; en caso contrario el lexema se clasifica como
 :ref:`IDENTIFIER <identifier-def>`.
 
-El conjunto ejecutable es ``KEYWORDS`` en ``V0/include/t_types.py``; esta
+El conjunto ejecutable es ``KEYWORDS`` en ``V0/include/t_types/``; esta
 tabla lo cubre entero. En la v0.2.0 dejaron de ser palabras reservadas
 ``region``, ``shrd``, ``na``, ``in``, ``at``, ``new``, ``delete`` y ``make``:
 pertenecían al modelo por regiones, retirado con él (ver
@@ -115,7 +115,7 @@ pertenecían al modelo por regiones, retirado con él (ver
     ``fn``          Declara una función (:ref:`FUNCTION <function-def>`).
     ``lambda``      Una función sin nombre, como argumento de una llamada
                     (``lambda (int x) -> bool: x > 3``; ver
-                    :ref:`lambdas <lambdas>`).
+                    :ref:`lambdas <ref-lambdas>`).
     ``return``      Devuelve el control y, opcionalmente, un valor.
     ``if``          Ejecuta condicionalmente un bloque.
     ``else``        Rama alternativa de un ``if``.
@@ -176,7 +176,7 @@ pertenecían al modelo por regiones, retirado con él (ver
    ``as`` **no** es palabra reservada: solo tiene significado dentro de una
    directiva (``#import io as es``), y fuera de ahí es un identificador
    corriente. Tampoco es un operador de conversión — la única conversión es
-   :ref:`cast\<T\>(x) <conversiones>`.
+   :ref:`cast\<T\>(x) <ref-conversiones>`.
 
 Las secciones siguientes desarrollan las de control y declaración.
 
@@ -1064,7 +1064,7 @@ en etapas posteriores del compilador, no en el lexer.
    y el parser solo interpreta los decoradores que conoce), y ``<-`` tampoco
    —se lexa como :ref:`LESS <less-def>` seguido de :ref:`MINUS <minus-def>`.
    La transferencia se escribe con ``move`` y la destrucción anticipada con
-   ``free`` (ver :doc:`memory_model`).
+   ``free`` (ver :doc:`reference/ownership`).
 
 .. _pointer-def:
 
@@ -1388,7 +1388,7 @@ FREE (``free``)
 
 ``free`` destruye un valor a través de su puntero antes de que el ámbito lo
 haga, y dispara el hook ``__free__`` del tipo apuntado si existe (ver
-:doc:`memory_model`).
+:doc:`reference/ownership`).
 
 ``delete``, ``make``, ``copy`` y ``alloc`` **no** existen: ``delete`` y
 ``make`` pertenecían al modelo por regiones y se retiraron con él, ``alloc``
@@ -1443,7 +1443,7 @@ dos veces en el mismo archivo es ``SEM002``):
 
 * :ref:`export <export-def>`: permite que una libreria o modulo sea exportado y usando globalmente en otros archivos
 
-*export siempre debe tener un alias y esta directiva es obligatoria en archivos:* :ref:`.libsrx <libsrx>`.
+*export siempre debe tener un alias y esta directiva es obligatoria en archivos:* :ref:`.libsrx <ref-modulos>`.
 
 .. code-block:: srcx
    :linenos:

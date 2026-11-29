@@ -77,7 +77,7 @@ Ordenar, filtrar y transformar un vector
 ----------------------------------------
 
 El comportamiento se pasa como una **función con nombre** (ver
-:ref:`funciones como valores <funciones-como-valores>`): una del programa, una de una
+:ref:`funciones como valores <ref-tipos-funcion>`): una del programa, una de una
 librería o un método escrito ``Tipo.metodo``. Cada elemento llega como
 puntero (``T ptr``): un ``int`` se lee con ``x[0]`` y un struct por sus
 campos.
@@ -151,7 +151,7 @@ Preguntar a un vector
 
 ``any``, ``all``, ``count_if`` y ``find`` preguntan por los elementos con un
 predicado ``fn(T ptr) -> bool``: una función con nombre o una
-:ref:`lambda <lambdas>`, que puede leer los locales de quien la escribe.
+:ref:`lambda <ref-lambdas>`, que puede leer los locales de quien la escribe.
 
 .. code-block:: srcx
 
@@ -187,7 +187,7 @@ predicado ``fn(T ptr) -> bool``: una función con nombre o una
 - ``v.count_if(p)``: cuántos cumplen.
 - ``v.find(p)``: el **índice** del primero que cumple, como un ``int?``:
   ``null`` si ninguno. Se desenvuelve con ``??`` o con ``match`` (ver
-  :ref:`desenvolver un T? <desenvolver-opcional>`).
+  :ref:`desenvolver un T? <ref-opcionales>`).
 
 Ninguna cambia el vector. El predicado recibe un puntero a una **copia** del
 elemento, como en ``filter``: con un ``T`` con destructor las cuatro son
