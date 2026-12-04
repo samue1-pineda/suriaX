@@ -1,0 +1,3 @@
+// Regla: int + float sin cast.
+#from io #import stdp
+fn main() -> int { var float f = 1 + 1.5; return 0; }   // ERROR: AST006

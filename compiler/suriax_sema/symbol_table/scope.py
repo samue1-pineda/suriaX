@@ -10,27 +10,23 @@ from .symbol import Symbol
 
 @dataclass(slots=True)
 class Scope:
+    """Un ámbito: namespaces de tipos y de valores, y su padre."""
+
     kind: ScopeKind
     parent: Optional["Scope"] = None
     types: Dict[str, Symbol] = field(default_factory=dict)
     values: Dict[str, Symbol] = field(default_factory=dict)
-    # IDENTIDAD del scope (0 = global) y de quién es ('main', el 'while' de
-    # la línea 8...). No los usa ninguna decisión de la Semántica: existen
-    # para poder ENSEÑAR la tabla de símbolos como lo que es —un árbol— en
-    # vez de como la lista aplanada de su nivel global. El resolver ya crea
-    # y destruye estos scopes; lo único nuevo es que quedan numerados.
+    # identidad (0 = global) y dueño ('main', un 'while'): solo para mostrar
+    # el árbol de scopes, ninguna decisión semántica los usa
     sid: int = 0
     label: str = ""
 
     def define_type(self, symbol: Symbol, *, alias: Optional[str] = None) -> bool:
-        """Registra en el namespace de TIPOS de este scope. ``False`` si el
-        nombre ya existe EN ESTE scope (un scope padre con el mismo nombre
-        sí se puede *shadowear*, no es colisión).
+        """Registra en el namespace de tipos. ``False`` si el nombre ya
+        existe en este scope (sombrear uno del padre no es colisión).
 
-        ``alias`` registra el MISMO símbolo bajo otra clave. Lo usa
-        ``collect`` para que un tipo de librería responda tanto al nombre con
-        el que se escribe dentro de ella (``Vector``) como al canónico que
-        lleva su identidad (``vector.Vector``).
+        ``alias`` registra el mismo símbolo bajo otra clave: un tipo de
+        librería responde a ``Vector`` y a su canónico ``vector.Vector``.
         """
         clave = alias or symbol.name
         if clave in self.types:
@@ -40,7 +36,7 @@ class Scope:
         return True
 
     def define_value(self, symbol: Symbol) -> bool:
-        """Igual que :meth:`define_type` para el namespace de VALORES."""
+        """Igual que :meth:`define_type` para el namespace de valores."""
         if symbol.name in self.values:
             return False
         symbol.scope_id = self.sid

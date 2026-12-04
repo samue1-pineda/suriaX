@@ -18,10 +18,8 @@ EMITTABLE_SCHEMAS: Tuple[int, ...] = (SCHEMA_V1, SCHEMA_V2)
 
 
 #: mensaje -> sus campos de tipo, como ``(campo índice, campo inline,
-#: repetido)``. Los inline del esquema 1 conservan su tag original; los de
-#: ``LambdaExpr`` y ``EnumItem`` nacieron después y llevan un tag nuevo (ver
-#: ``hir.proto``). ``SizeofExpr.type``, ``CastExpr.type``,
-#: ``CatchClause.type`` y la ``SymbolTable`` siempre fueron inline.
+#: repetido)``. Es la única lista. ``SizeofExpr.type``, ``CastExpr.type``,
+#: ``CatchClause.type`` y la ``SymbolTable`` son inline en los dos esquemas.
 TYPE_FIELDS: Dict[str, Tuple[Tuple[str, str, bool], ...]] = {
     "Expr": (("type_id", "restype", False),),
     "VarDecl": (("type_id", "type", False),),

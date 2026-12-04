@@ -9,18 +9,12 @@ from .token_type import TokenType
 
 @dataclass(slots=True, frozen=True)
 class Interp:
-    """Referencia interpolada dentro de una f-string: el ``a`` de ``f"hola{a}"``.
+    """Interpolación de una f-string: el ``a`` de ``f"hola{a}"``, como texto crudo.
 
-    Solo una f-string (prefijo ``f``) produce segmentos ``Interp``; una
-    cadena plana ``"..."`` nunca interpola (``{``/``}`` son literales).
-
-    Por ahora solo guarda el texto crudo de la expresion (``expr``). El parser
-    es quien la analizara como una expresion real; el lexer solo la delimita.
-    ``col`` y ``ln`` son la columna (1-based) y la linea donde empieza la
-    expresion en el fuente: el parser ubica cada nodo de la interpolacion a
-    partir de ahi. La linea es la de ESTA interpolacion, no la del token: dos
-    literales adyacentes en lineas distintas se funden en un solo token, que
-    conserva la posicion del primero.
+    El parser la analiza; el lexer solo la delimita. ``col``/``ln`` son donde
+    empieza la expresión en el fuente: la línea es la de esta interpolación,
+    no la del token, porque dos literales adyacentes en líneas distintas se
+    funden en un solo token.
     """
 
     expr: str
@@ -33,15 +27,10 @@ class Interp:
 
 @dataclass(slots=True, frozen=True)
 class StringValue:
-    """Valor de un literal de cadena, posiblemente interpolado.
+    """Valor de un literal de cadena: ``parts`` en orden, cada uno ``str`` (escapes ya resueltos) o ``Interp``.
 
-    ``parts`` es una lista de segmentos en orden: cada elemento es ``str``
-    (texto literal ya con escapes resueltos) o :class:`Interp` (una
-    interpolacion ``{expr}``). Un string sin interpolacion tiene un unico
-    segmento ``str`` (o ninguno si esta vacio).
-
-    Se construye en una sola pasada por el scanner. ``is_interpolated``
-    permite a fases posteriores tomar el camino rapido cuando no hay ``{}``.
+    Una cadena sin interpolación tiene un solo segmento ``str`` (o ninguno si
+    está vacía).
     """
 
     parts: tuple
@@ -60,6 +49,8 @@ class StringValue:
 
 @dataclass(slots=True)
 class Token:
+    """Un token: tipo, lexema escrito, valor ya convertido y posición (línea, columna 1-based)."""
+
     type: TokenType
     lexeme: str
     value: Any
@@ -67,8 +58,7 @@ class Token:
     col: int
 
     def __repr__(self) -> str:
-        # repr compacto en una sola linea para volcar listas de tokens
-        # sin ruido visual (usado por la directiva '#test lexer').
+        # una línea por token: es el formato de '#test lexer'
         return (
             f"Token({self.type.name}, {self.lexeme!r}, "
             f"{self.value!r}, {self.ln}:{self.col})"

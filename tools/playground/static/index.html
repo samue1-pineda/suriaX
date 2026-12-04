@@ -19,10 +19,8 @@
   </div>
   <nav class="enlaces">
     <a href="https://samue1-pineda.github.io/suriaX/" target="_blank" rel="noopener">Documentación</a>
-    <!-- La documentación de teoría (decisiones al crear un compilador,
-         estructuras de datos y sus justificaciones) todavía no existe: el
-         enlace apunta a su ruta final y se marca, para que se vea planeado y
-         no roto. El día que se publique, funciona sin tocar nada. -->
+    <!-- La documentación de teoría todavía no existe: el enlace apunta a su
+         ruta final y se marca como pendiente. -->
     <a href="https://samue1-pineda.github.io/suriaX/teoria/" target="_blank"
        rel="noopener" class="pendiente">
       Teoría <span class="marca-pendiente">próximamente</span>
@@ -41,15 +39,9 @@
         <button id="compilar" type="button">Compilar</button>
       </div>
     </div>
-    <!-- El gutter y el código comparten UN scroller: así no hay dos scrolls
-         que sincronizar a mano (era el origen de que los números se
-         desalinearan). El gutter va 'sticky' a la izquierda para quedarse
-         quieto cuando una línea larga desplaza el código en horizontal.
-
-         La capa de resaltado va EN FLUJO y es la que fija el tamaño del
-         contenido; el textarea la cubre en absoluto y es transparente, así
-         el cursor, la selección y el teclado siguen siendo los del
-         navegador. -->
+    <!-- El gutter y el código comparten UN scroller; el gutter va 'sticky'.
+         La capa de resaltado va en flujo y fija el tamaño; el textarea la
+         cubre, transparente. -->
     <div class="editor" id="editor">
       <div class="rejilla">
         <div class="numeros" id="numeros" aria-hidden="true"></div>
@@ -61,8 +53,7 @@
       </div>
     </div>
     <div class="estado" id="estado" role="status" aria-live="polite">
-      <!-- El compilador no es instantáneo con un programa largo: mientras
-           trabaja, esto lo dice. Un botón que no responde parece roto. -->
+      <!-- mientras el compilador trabaja, esto lo dice -->
       <span class="girando" id="girando" hidden aria-hidden="true"></span>
       <span id="estado-texto">Listo.</span>
     </div>

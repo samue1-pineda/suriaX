@@ -1,4 +1,4 @@
-// La clase Lowering: baja el cuerpo de UNA funcion del HIR a bloques del MIR. Cada familia de construcciones esta en su .cpp (ver backend/README.md).
+// La clase Lowering: baja el cuerpo de una funcion del HIR a bloques del MIR.
 #pragma once
 
 #include "suriax/hir/view.hpp"
@@ -22,14 +22,13 @@ struct Finalizer {
     const pb::Block* lower_block = nullptr;
     std::size_t ambitos = 0;   // el ambito del try/catch es este indice
     int fuera = -1;            // el manejador de AFUERA del 'try'
-    // donde se cita un RT022: la primera sentencia del 'finally' (un bloque
-    // no tiene posicion propia) o, si esta vacio, el 'try'
+    // Donde se cita un RT022: la primera sentencia del 'finally' o, si esta
+    // vacio, el 'try'.
     std::uint32_t line = 0;
     std::uint32_t col = 0;
 };
-// Baja el cuerpo de UNA funcion. Vive en una clase porque el lowering lleva
-// estado —el bloque en curso, el siguiente registro, los bucles abiertos— y
-// pasarlo por parametro a cada metodo seria escribirlo quince veces.
+// Baja el cuerpo de una funcion; la clase guarda el estado del recorrido
+// (bloque en curso, siguiente registro, bucles y ambitos abiertos).
 class Lowering {
 public:
     Lowering(const pb::Module& module, const hir::Program& resolved,
@@ -45,23 +44,16 @@ public:
         }
     }
 
-    // Devuelve false si algo no se pudo bajar: la funcion queda sin bloques
-    // en vez de a medias, que es lo unico honesto — un cuerpo incompleto se
-    // ejecutaria y daria otro programa.
+    // Devuelve false si algo no se pudo bajar: la funcion queda sin bloques,
+    // nunca a medias.
     bool run(const pb::FunctionDecl& decl,
              const std::vector<hir::Slot>& slots,
              std::uint32_t ln, std::uint32_t col,
              const std::vector<std::string>& direcciones = {});
 
-    // El DESENROLLADO: una excepcion que sale de la funcion sin que nadie la
-    // atrape tiene que destruir lo que la funcion deja vivo, igual que el
-    // interprete (cuyos bloques destruyen en un 'finally'). Sin esto la VM
-    // saltaba al 'catch' del llamador con los locales de aqui sin destruir:
-    // el orden de salida difería y, si nadie atrapaba, no se destruian nunca.
-    //
-    // Es UN bloque por funcion: destruye (con sus banderas, en orden inverso
-    // de declaracion) todo slot destruible que siga vivo y relanza. Todo
-    // bloque que no este dentro de un 'try' manda sus excepciones aqui.
+    // El bloque de desenrollado de la funcion: destruye, con sus banderas y
+    // en orden inverso de declaracion, todo slot destruible que siga vivo y
+    // relanza. Todo bloque fuera de un 'try' manda aqui sus excepciones.
     bool function_cleanup();
 
     // Termina el bloque en curso relanzando lo que esta en <lanzado> con la
@@ -69,21 +61,20 @@ public:
     void rethrow_in_flight();
 
     // Destruye el slot 'indice' (si su bandera dice que sigue vivo) con las
-    // destrucciones que el frontend anoto para su NOMBRE. El nombre se liga
-    // a ESE slot mientras tanto: dos locales homonimas tienen slots distintos.
+    // destrucciones anotadas para su nombre, ligado a ESE slot: dos locales
+    // homonimas tienen slots distintos.
     bool destroy_slot(std::uint32_t indice);
 
     // Las destrucciones de cada nombre en todos los bloques de la funcion.
     void collect_drops(const pb::Block& b);
 
-    // Las sentencias de nivel de MODULO de una unidad, acumuladas en la
-    // funcion de inicializacion. Se llama una vez por unidad, asi que el
-    // bloque en curso se conserva entre llamadas.
+    // Acumula las sentencias de nivel de modulo de una unidad en la funcion
+    // de inicializacion. Se llama una vez por unidad: el bloque en curso se
+    // conserva entre llamadas.
     bool module_level(const pb::Module& modulo);
 
-    // Cierra la funcion de inicializacion, una vez recorridas TODAS las
-    // unidades. Cerrarla por unidad dejaba las globales de la segunda detras
-    // de un 'return', o sea sin ejecutar.
+    // Cierra la funcion de inicializacion despues de TODAS las unidades (por
+    // unidad, las globales de la siguiente quedarian detras de un 'return').
     void close_init();
 
 private:
@@ -93,27 +84,18 @@ private:
 
     Block& current_block() { return fn_.blocks[actual_]; }
 
-    // ¿Este bloque ya termino? Entonces lo que sigue es inalcanzable y no se
-    // emite: un 'return' a mitad de un bloque lo cierra.
+    // El bloque ya termino: lo que sigue es inalcanzable y no se emite.
     bool closed() const { return fn_.blocks[actual_].term != Term::Unreachable; }
 
     void emit(Inst inst);
 
-    // ¿Puede esta instruccion lanzar una excepcion que el programa atrapa?
-    // (Un RT no: termina el programa y no hay nada que liberar.)
+    // Puede lanzar una excepcion que el programa atrapa (un RT no: termina).
     static bool can_throw(Op op);
 
-    // Un temporal recien hecho vive en un REGISTRO, y el desenrollado solo
-    // sabe liberar SLOTS. Si algo puede lanzar mientras un temporal espera a
-    // su dueño ('usa(C{...}, falla())', 'File{ contenido: leer(r) }'), el
-    // temporal pasa a un slot con bandera: asi lo libera el 'catch' de su
-    // 'try' o la limpieza de la funcion. En el caso comun —nadie lanza en
-    // medio— no cuesta nada.
-    //
-    // El guardado se escribe DONDE NACIO el temporal, no donde se descubre
-    // que hacia falta: entre los dos puede haber ramas (las de un 'match'
-    // sobre el temporal, el lado derecho de un 'and'), y guardarlo en una
-    // sola dejaba la bandera apagada en las demas —y el temporal sin liberar—.
+    // Pasa a un slot con bandera los temporales que esperan dueño cuando algo
+    // puede lanzar, para que el desenrollado los libere. El guardado se
+    // escribe donde nacio el temporal, que domina todos sus usos (tambien
+    // las ramas de un 'match' o de un 'and').
     void save_fresh();
 
     void fail(const std::string& que, std::uint32_t ln, std::uint32_t col) {
@@ -125,22 +107,18 @@ private:
 
     void branch(Reg cond, BlockId si, BlockId no);
 
-    // ------------------------------------------------------------------ //
-    // sentencias
-    // ------------------------------------------------------------------ //
+    // --- sentencias ---------------------------------------------------- //
     bool lower_block(const pb::Block& b);
 
-    // Los locales que ALGUN bloque de la funcion destruye, por su nombre
-    // base. Hace falta antes de bajar nada: son los que necesitan bandera.
+    // Los locales que algun bloque de la funcion destruye, por su nombre
+    // base: son los que necesitan bandera.
     void collect_destructibles(const pb::Block& b,
                              std::vector<std::string>& salida) const;
 
-    // ------------------------------------------------------------------ //
-    // excepciones
-    // ------------------------------------------------------------------ //
-    // La identidad de un tipo, deduplicada. Es la MISMA clave estructural que
-    // usa el despacho de hooks ('type_key'), no su notacion: dos escrituras
-    // del mismo tipo tienen que atrapar lo mismo.
+    // --- excepciones --------------------------------------------------- //
+    // Etiqueta de un tipo, deduplicada por la misma clave estructural del
+    // despacho de hooks ('type_key'): dos escrituras del mismo tipo atrapan
+    // lo mismo.
     int tag_of(const pb::Type& tipo);
 
     int tag_of_id(std::uint32_t id) {
@@ -148,90 +126,59 @@ private:
         return tag_of(concrete(module_.types(static_cast<int>(id))));
     }
 
-    // ------------------------------------------------------------------ //
-    // FINALLY. En un grafo sin subrutinas, el bloque 'finally' se EMITE en
-    // cada salida del 'try': al final del try y de cada catch, en cada
-    // 'return'/'break'/'continue' que lo atraviesa y en el camino de la
-    // excepcion que sigue de largo. Cada copia lleva el manejador que le toca:
-    // en una salida normal, el de afuera (lo que lance el 'finally' sube);
-    // con una excepcion EN VUELO, uno que termina el programa (RT022).
-    //
-    // Las copias no pueden compartir los slots de las variables del 'finally'
-    // (cada declaracion del HIR tiene UNO): cada copia recibe slots nuevos, y
-    // los originales se consumen al terminar el 'try' sin emitir nada.
-    // ------------------------------------------------------------------ //
-    // Las declaraciones de un bloque en el ORDEN en que 'resolve' les dio
+    // --- finally ------------------------------------------------------- //
+    // El 'finally' se emite copiado en cada salida del 'try', cada copia con
+    // slots propios (ver docs/source/internals/vm.md).
+    // Las declaraciones de un bloque en el orden en que 'resolve' les dio
     // slot (collect_slots_block).
     static void declarations_in(const pb::Block& b, std::vector<const pb::VarDecl*>& out);
 
-    // Slots NUEVOS para las declaraciones de 'b', puestos al frente de sus
-    // colas: la proxima bajada de 'b' los usa a ellos.
+    // Slots nuevos para las declaraciones de 'b', al frente de sus colas: la
+    // proxima bajada de 'b' los usa.
     void inject_slots(const pb::Block& b);
 
-    // Consume los slots ORIGINALES de las declaraciones de 'b' (nunca se
-    // usan: cada copia del 'finally' tiene los suyos).
+    // Consume los slots originales de las declaraciones de 'b'.
     void consume_slots(const pb::Block& b);
 
     // Una copia del 'finally' de 'r'. 'en_vuelo': hay una excepcion saliendo
-    // (esta en <lanzado>/<etiqueta>); se guarda aparte —un 'try' dentro del
-    // 'finally' los pisaria— y lo que lance el 'finally' es RT022.
+    // (en <lanzado>/<etiqueta>); se guarda aparte porque un 'try' dentro del
+    // 'finally' los pisaria, y lo que lance el 'finally' es RT022.
     bool emit_finally(const Finalizer& r, bool en_vuelo);
 
     void copy_slot(std::uint32_t desde, std::uint32_t hacia);
 
     bool lower_throw(const pb::Stmt& s);
 
-    // Un slot del marco creado por el MIR y no por el frontend (el aterrizaje
-    // de una excepcion, el binding de un 'catch'). Se anade al final: los
-    // indices ya emitidos no se mueven.
+    // Un slot creado por el MIR (el aterrizaje de una excepcion, el binding
+    // de un 'catch'). Va al final: los indices ya emitidos no se mueven.
     std::uint32_t new_slot(Type tipo, const std::string& nombre);
 
     bool lower_try(const pb::Stmt& s);
 
-    // ------------------------------------------------------------------ //
-    // destrucciones
-    // ------------------------------------------------------------------ //
-    // Las destrucciones de UN ambito, cada una guardada por su bandera de
-    // vivo.
-    //
-    // La lista es estatica pero el drop NO es incondicional: un valor movido
-    // o liberado ya no se destruye. El interprete lo sabe porque su celda
-    // lleva el estado; aqui ese estado es una BANDERA por local —un slot de
-    // 0/1 que se pone al inicializar y se quita al mover o liberar—, que es
-    // como lo resuelve cualquier IR de registros: la alternativa seria
-    // etiquetar cada valor en ejecucion para responder algo que el flujo ya
-    // decide.
+    // --- destrucciones ------------------------------------------------- //
+    // Las destrucciones de un ambito, cada una guardada por su bandera de
+    // vivo (un valor movido o liberado ya no se destruye).
     bool destroy(const pb::Block& b);
 
     bool destruction(const pb::Drop& d);
 
-    // ¿Un drop POR TIPO tiene algo que destruir? Un 'catch (e)' sin tipo, si
-    // (lo decide su etiqueta al ejecutar); un campo puntero, si (lo decide si
-    // es un bloque); un local, si su tipo concreto es un objeto propio —un
-    // 'T' instanciado con 'int' no tiene nada—.
+    // Si un drop por tipo tiene algo que destruir: un 'catch (e)' sin tipo o
+    // un campo puntero (se decide al ejecutar), o un local cuyo tipo concreto
+    // es un objeto propio (un 'T' instanciado con 'int' no tiene nada).
     bool destructible_by_type(const pb::Drop& d, std::uint32_t slot) const;
 
     void emit_destroy(Reg r, Reg tag_of = kNoReg, bool solo_bloque = false);
 
-    // ------------------------------------------------------------------ //
-    // LIBERAR MEMORIA. Cada objeto tiene un dueño y muere con el:
-    //   - un slot propio (local, parametro, binding de 'catch') al cerrar su
-    //     ambito o al salir de la funcion, si su bandera dice que sigue vivo;
-    //   - un objeto RECIEN HECHO que nadie toma ('f().x', 'crear();') al
-    //     cerrar su expresion completa;
-    //   - el valor viejo de un lugar al asignarle otro.
-    // 'Free' es profundo (se lleva los objetos propios de sus campos), asi
-    // que liberar la raiz basta.
-    // ------------------------------------------------------------------ //
+    // --- liberar memoria ----------------------------------------------- //
+    // Cada objeto muere con su dueño; 'Free' es profundo, asi que liberar la
+    // raiz basta.
     bool is_owned_slot(std::uint32_t slot) const {
         return slot_propio_.count(slot) != 0;
     }
 
     void emit_free(Reg r);
 
-    // if (vivo) { Free(slot); vivo = 0; } — 'Destruir' si se destruye POR SU
-    // TIPO (el valor viejo de una asignacion que lo pide, un temporal que el
-    // camino de una excepcion suelta).
+    // if (vivo) { Free(slot); vivo = 0; }; con 'por_tipo', 'Destruir'.
     void release_if_alive(std::uint32_t slot, bool por_tipo = false);
 
     // Los slots propios que declaro el ambito 'nivel', del ultimo al primero.
@@ -251,10 +198,9 @@ private:
         return concrete_type_of(e, t) && formas_.is_owned(t);
     }
 
-    // --- CELDAS ---------------------------------------------------------- //
-    // Un escalar que tiene que vivir en el MONTON es un objeto de UN campo:
-    // el de un local al que se le toma la direccion ('&n', y 'p[0]' lo lee)
-    // y el valor de un 'T?' de un escalar (-1 sigue siendo null).
+    // --- celdas -------------------------------------------------------- //
+    // Un escalar que tiene que vivir en el monton es un objeto de un campo:
+    // un local con '&n' o el valor de un 'T?' escalar (-1 sigue siendo null).
     Reg const_int(std::int64_t v, std::uint32_t ln, std::uint32_t col);
 
     Reg load_slot(std::uint32_t slot, std::uint32_t ln, std::uint32_t col);
@@ -273,24 +219,22 @@ private:
     // ¿El campo 'indice' del objeto de 'acceso' guarda una celda?
     bool is_cell_field(const pb::Expr& acceso, int indice) const;
 
-    // Un escalar que entra donde se espera un 'T?' de un escalar se ENCAJA
-    // en una celda nueva, que queda fresca: quien la toma la consume. El
-    // literal 'null' ya es -1 y un 'T?' ya es una celda.
+    // Encaja en una celda nueva (fresca) un escalar que entra donde se espera
+    // un 'T?' escalar. El literal 'null' ya es -1 y un 'T?' ya es una celda.
     void box_scalar(const pb::Type& destino, const pb::Expr& origen, Reg& r);
 
     // El tipo concreto de un id del pool de esta unidad.
     bool type_by_id(std::uint32_t id, pb::Type& out) const;
 
     // Un objeto recien hecho: si nadie lo toma antes de que termine su
-    // expresion completa, muere ahi (como un temporal de C++).
+    // expresion completa, muere ahi.
     void fresh(Reg r);
 
-    // Alguien se quedo con 'r' (un binding, una asignacion, un parametro por
-    // valor, un 'return', un campo): ya no es un temporal.
+    // Alguien se quedo con 'r': ya no es un temporal.
     void consume(Reg r);
 
     // Libera un temporal: por su registro, o por su slot si tuvo que
-    // guardarse (con su bandera, que un camino de excepcion ya pudo apagar).
+    // guardarse (con su bandera).
     void drop_fresh(Reg r);
 
     void drop_fresh_values(std::size_t marca);
@@ -299,21 +243,14 @@ private:
     // camino que no salta todavia los tiene.
     void drop_fresh_on_exit(std::size_t desde);
 
-    // ------------------------------------------------------------------ //
-    // TEMPORALES: un valor que posee recursos y que nadie recibe
-    // ('recibe(R{...})' no le da dueño a nadie) muere al terminar la
-    // SENTENCIA que lo produjo, tambien si sale por una excepcion. Es la
-    // regla del interprete ('exec_stmt' con su 'finally').
-    //
-    // Cada temporal es un slot sintetico con su BANDERA, igual que una
-    // local: asi el desenrollado (la limpieza de la funcion y los pads de
-    // 'try') lo destruye con la misma maquinaria, sin un camino aparte.
-    // ------------------------------------------------------------------ //
+    // --- temporales ---------------------------------------------------- //
+    // Un temporal que posee recursos y que nadie recibe muere al terminar su
+    // sentencia, tambien si sale por una excepcion: es un slot sintetico con
+    // bandera, como una local.
     void register_temporary(Reg valor, const pb::HookRef& hook);
 
-    // Un temporal que se destruye POR SU TIPO ('temp_by_type'): posee sin
-    // declarar '__free__', o es un 'T'. Mismo slot con bandera que uno con
-    // hook; al morir, 'Destruir'.
+    // Un temporal que se destruye por su tipo ('temp_by_type'): posee sin
+    // declarar '__free__', o es un 'T'.
     void register_temporary_by_type(Reg valor);
 
     // Destruye los temporales apilados desde 'marca', del ultimo al primero.
@@ -323,41 +260,33 @@ private:
     bool destroy_temporary(std::uint32_t slot);
 
     // Las destrucciones de los ambitos abiertos, de dentro hacia fuera, hasta
-    // 'hasta' sin incluirlo. Es lo que corre una salida ANTICIPADA.
+    // 'hasta' sin incluirlo: lo que corre una salida anticipada.
     bool destroy_until(std::size_t hasta);
 
     void clear_flag(std::uint32_t slot);
 
     void set_flag(std::uint32_t slot);
 
-    // La funcion que implementa un hook, por indice en el programa.
-    //
-    // El simbolo del hook da el NOMBRE; la unidad la decide el tipo dueno,
-    // porque dos tipos pueden declarar cada uno su '__free__' y el nombre
-    // suelto no distingue.
+    // La funcion que implementa un hook. El simbolo da el nombre y el tipo
+    // dueño la unidad: dos tipos pueden declarar cada uno su '__free__'.
     bool hook_function(const pb::HookRef& ref, int& indice) const;
 
     // Los temporales que produzca la sentencia mueren al terminarla.
     bool lower_statement(const pb::Stmt& s);
 
-    // Una salida ANTICIPADA ('return', 'break') suelta los temporales que
-    // siguen vivos desde 'desde' sin desapilarlos: el camino que NO salta
-    // todavia los tiene y los suelta al cerrar su sentencia (la bandera
-    // impide que mueran dos veces).
+    // Una salida anticipada suelta los temporales vivos desde 'desde' sin
+    // desapilarlos; la bandera impide que el otro camino los suelte otra vez.
     bool drop_temporaries_on_exit(std::size_t desde);
 
     bool lower_single_statement(const pb::Stmt& s);
 
     bool lower_var_decl(const pb::Stmt& s);
 
-    // 'move x': el valor cambia de dueno, asi que este ambito deja de
-    // destruirlo. En ejecucion no mueve NADA —el valor ya esta donde esta—;
-    // lo unico que ocurre es que la bandera se apaga. Que la lectura ilegal
-    // posterior sea un error lo decide el frontend, no la VM.
+    // 'move x': solo apaga la bandera; la lectura posterior la rechaza el
+    // frontend.
     bool lower_move(const pb::Expr& objetivo, bool libera = false);
 
-    // 'free p': llama al destructor AHORA y apaga la bandera, para que el
-    // cierre del ambito no lo destruya otra vez.
+    // 'free p': llama al destructor ahora y apaga la bandera.
     bool lower_free(const pb::Stmt& s);
 
     bool lower_return(const pb::Stmt& s);
@@ -368,52 +297,38 @@ private:
 
     bool lower_loop(const pb::Stmt& s);
 
-    // 'match' -> el sujeto en un slot y una cadena de comparaciones.
-    //
-    // No una tabla de saltos: 'br_table' es DENSA (una entrada por cada valor
-    // entre el minimo y el maximo) y un enum con valores explicitos
-    // ('OK = 200, ROTO = 500') generaria trescientas entradas para dos casos.
-    // La cadena no tiene ese problema y sale del 'Branch' que ya existe.
-    //
-    // El sujeto se evalua UNA vez: 'match (next_pending())' no puede llamar a
-    // 'siguiente' una vez por caso.
+    // 'match': el sujeto en un slot (se evalua una vez) y una cadena de
+    // comparaciones, no una tabla de saltos.
     bool lower_match(const pb::Stmt& s);
 
     bool lower_loop_jump(const pb::Stmt& s);
 
-    // ------------------------------------------------------------------ //
-    // expresiones
-    // ------------------------------------------------------------------ //
+    // --- expresiones --------------------------------------------------- //
     bool lower_expression(const pb::Expr& e, Reg& dst, bool descartar);
 
     bool lower_literal(const pb::Expr& e, Reg& dst);
 
-    // ¿Es de coma flotante? Se decide por el tipo ESTATICO que el HIR anota,
-    // no por la forma del nodo: '1 + x' con x float es una suma de floats.
+    // Por el tipo estatico que anota el HIR, no por la forma del nodo.
     bool is_float(const pb::Expr& e) const;
 
     bool lower_binary(const pb::Expr& e, Reg& dst);
 
-    // 'a and b' -> "si a, vale b; si no, 0". El lado derecho SOLO se evalua
-    // si hace falta, que es lo que significa cortocircuitar.
+    // 'a and b' -> "si a, vale b; si no, 0", con cortocircuito.
     bool lower_logical(const pb::Expr& e, Reg& dst);
 
     void emit_store(std::uint32_t slot, Reg valor, const pb::Expr& e);
 
-    // valor & 0xFF: un 'byte' son los 8 bits de abajo
+    // valor & 0xFF: un 'byte' son los 8 bits de abajo.
     Reg mask_byte(Reg valor, const pb::Expr& e);
 
     bool lower_unary(const pb::Expr& e, Reg& dst);
 
     bool lower_assignment(const pb::Expr& e, Reg& dst);
 
-    // ------------------------------------------------------------------ //
-    // nombres, conversiones y agregados
-    // ------------------------------------------------------------------ //
+    // --- nombres, conversiones y agregados ----------------------------- //
     bool lower_identifier(const pb::Expr& e, Reg& dst);
 
-    // 'cast<T>(x)' entre numericos: en una maquina no es la misma operacion
-    // en los dos sentidos, asi que el par viaja en la instruccion.
+    // 'cast<T>(x)' entre numericos.
     bool lower_conversion(const pb::Expr& e, Reg& dst);
 
     // 'hecho' = true si el '==' / '!=' lo resolvio un '__eq__'.
@@ -421,73 +336,56 @@ private:
                            bool& hecho);
 
     // 'cast<T>(x)' con un nominal en el par. En orden:
-    //   1) un ENUM sin payload como destino: el valor ya ES el entero;
-    //   2) el '__cast__' que la imagen registra para (origen, destino): si
-    //      tiene cuerpo, una llamada; si es PROTOTIPO, lo pone la maquina
-    //      (ancho fijo) o no hace nada (vuelta a un primitivo, que ya cabe);
-    //   3) si no hay ninguno, falla con su nombre: el frontend no deberia
-    //      dejarlo pasar, y un valor sin convertir seria otro programa.
+    //   1) un enum sin payload como destino: el valor ya es el entero;
+    //   2) el '__cast__' registrado para (origen, destino): una llamada, o si
+    //      es prototipo, la maquina (ancho fijo) o nada (vuelta a primitivo);
+    //   3) si no hay ninguno, falla con su nombre.
     bool table_conversion(const pb::Expr& e, Reg& dst);
 
-    // ¿'nombre' es un enum SIN payload de esta unidad? Lo dice la tabla de
-    // simbolos que viaja en el HIR, igual que en el interprete.
+    // 'nombre' es un enum sin payload de esta unidad (segun la tabla de
+    // simbolos del HIR).
     bool is_simple_enum(const std::string& nombre) const;
 
-    // La funcion de la imagen que implementa ese '__cast__'. Los overloads
-    // comparten nombre, asi que se distinguen por la FIRMA (origen, destino),
-    // leida en el pool de la unidad que declara cada uno. No sirve buscar la
-    // unidad duena del simbolo: un paquete que re-exporta ('d_types') lleva
-    // COPIAS de los simbolos de su submodulo, y la tabla de la imagen puede
-    // apuntar a la copia.
+    // La funcion de la imagen que implementa ese '__cast__', distinguida por
+    // su firma (origen, destino): los overloads comparten nombre, y un paquete
+    // que re-exporta lleva copias de los simbolos de su submodulo.
     int cast_function(const pb::Symbol& simbolo) const;
 
-    // El tipo escrito como se lee, para un diagnostico. Un mensaje que solo
-    // diga "un tipo que no represento" no le sirve a quien tiene que decidir
-    // si eso importa.
-    // VM001: ¿el tipo 'type_id' del pool de esta unidad es, o contiene, un
-    // tipo funcion ('fn(A) -> R', tambien dentro de un '?' o de los
-    // argumentos de un generico)? Entonces se rechaza con su posicion: las
-    // funciones como valores solo las ejecuta el interprete. Se mira AQUI, al
-    // bajar cada funcion, y no al cargar la imagen: una libreria puede
-    // declarar 'sort_by(fn(T ptr, T ptr) -> int cmp)' y un programa que no la
-    // usa tiene que seguir corriendo en la VM.
+    // VM001: el tipo 'type_id' es, o contiene, un tipo funcion. Se mira al
+    // bajar cada funcion y no al cargar la imagen, para que un programa que
+    // no usa 'sort_by' siga corriendo en la VM.
     bool reject_function_value(std::uint32_t type_id, std::uint32_t ln,
                                std::uint32_t col);
 
     // El primer tipo funcion dentro del tipo 'type_id' del pool, o nullptr.
     const pb::Type* function_type_of(std::uint32_t type_id) const;
 
-    // El cuerpo de una funcion de LIBRERIA que recibe o devuelve un valor
-    // funcion: los mismos parametros (para que la llamada cuadre) y una
-    // sola instruccion que falla con VM001 en su posicion. Explicito al
-    // EJECUTARLA, nunca otro comportamiento; y si nadie la llama, no cuesta
-    // nada.
+    // Cuerpo de una funcion de libreria que recibe o devuelve un valor
+    // funcion: los mismos parametros y una instruccion que falla con VM001.
     void trap_function_value(const pb::FunctionDecl& decl,
                              const std::vector<hir::Slot>& slots,
                              const pb::Type& found, std::uint32_t ln, std::uint32_t col);
 
+    // El tipo escrito como se lee, para un diagnostico.
     std::string notation(std::uint32_t id) const;
 
     // Por que ese tipo no baja, cuando hay algo que explicar.
     std::string why_not(std::uint32_t id) const;
 
-    // El tipo de una expresion.
-    //
-    // Un IDENTIFICADOR no lleva 'type_id' en el HIR (el emisor solo anota las
-    // expresiones DERIVADAS), asi que su tipo es el que se declaro al abrir
-    // el slot o la global. Sin esto 'p.x' no sabia sobre que struct estaba.
-    // El 'type_id' de un tipo ESCRITO (el de una rama 'catch'), buscandolo
-    // por su clave en el pool de la unidad; 0 si el pool no lo tiene.
+    // El 'type_id' de un tipo escrito (el de una rama 'catch'), por su clave
+    // en el pool de la unidad; 0 si no lo tiene.
     std::uint32_t written_type_id(const pb::Type& tipo) const;
 
+    // El tipo de una expresion. Un identificador no lleva 'type_id' en el
+    // HIR: su tipo es el declarado al abrir el slot o la global.
     std::uint32_t type_id_of(const pb::Expr& e) const;
 
-    // El tipo declarado de una global: se busca en las sentencias de nivel de
-    // modulo de la imagen entera, porque una global puede venir de otra unidad.
+    // El tipo declarado de una global, en las sentencias de nivel de modulo
+    // de toda la imagen.
     std::uint32_t global_type_id(const std::string& nombre) const;
 
-    // El tipo con NOMBRE al que se llega desde 'id', atravesando los punteros
-    // que haya por medio. 'nullptr' si no se llega a ninguno.
+    // El tipo con nombre al que se llega desde 'id' atravesando punteros, o
+    // nullptr.
     const pb::Type* nominal_of(std::uint32_t id) const {
         return nominal_of(module_, id);
     }
@@ -518,13 +416,9 @@ private:
     // de la unidad no lo tiene, por el tipo ESCRITO del binding.
     int as_text_of(const pb::Expr& e) const;
 
-    // --- SEMANTICA DE VALOR -------------------------------------------- //
-    // Un struct es un VALOR: guardarlo en otro dueno (ligar, asignar, pasar
-    // por valor, meterlo en un campo) lo COPIA, y la copia es profunda en sus
-    // objetos propios. Es la regla del interprete ('copy_on_bind'). Solo se
-    // copia lo que sale de un LUGAR —una variable, un campo, una celda—: un
-    // valor recien hecho ('C{...}', 'f()', 'move x') ya no es de nadie y se
-    // entrega tal cual.
+    // --- semantica de valor -------------------------------------------- //
+    // Guardar un struct en otro dueño lo copia (profundo) si sale de un
+    // lugar; un valor recien hecho se entrega tal cual ('copy_on_bind').
 
     // El tipo concreto de un tipo del pool de esta unidad (con la
     // sustitucion de la instancia, si la hay).
@@ -532,12 +426,8 @@ private:
         return sustitucion_ == nullptr ? t : substitute(t, *sustitucion_);
     }
 
-    // El tipo concreto de una expresion, o false si no se sabe.
-    //
-    // El HIR no anota el tipo del DESTINO de una asignacion ('e.dentro = c'):
-    // entonces se deduce de lo que lo contiene —el campo de su struct, la
-    // celda de su puntero—, que es lo que hace falta para liberar lo que
-    // habia ahi.
+    // El tipo concreto de una expresion, o false si no se sabe. El destino de
+    // una asignacion no lleva tipo en el HIR: se deduce de lo que lo contiene.
     bool concrete_type_of(const pb::Expr& e, pb::Type& out) const;
 
     // El tipo concreto del campo 'orden' del struct que construye 'e'.
@@ -562,10 +452,7 @@ private:
     std::int32_t shape_of(const pb::Expr& e);
 
     // 'move c.dentro' (y el 'throw c.dentro' que el frontend convierte en
-    // eso): el CAMPO cede su valor, no la variable entera. Se marca el campo
-    // con -1 ("sin valor": ningun handle vale -1) y su destruccion lo salta.
-    // Sin esto, al destruir 'c' se destruia tambien lo que ya se habia
-    // cedido, antes de que el nuevo dueño lo usara.
+    // eso): el campo cede su valor, se marca con -1 y su destruccion lo salta.
     bool move_field(const pb::Expr& objetivo);
 
     // El nominal del tipo ESCRITO de un binding de 'catch' (atravesando
@@ -576,55 +463,36 @@ private:
     // declara el tipo del objeto.
     bool field_of(const pb::Expr& acceso, int& indice);
 
-    // El ORDEN de un campo dentro de su struct. Es el orden de declaracion:
-    // el mismo que ve el interprete y el que vera el layout nativo.
+    // El orden de declaracion de un campo: el mismo que ve el interprete.
     int field_order(const std::string& tipo, const std::string& campo) const;
 
-    //: ¿el alias de una unidad ('array.vector') nombra la unidad 'prefijo'
-    //: ('vector')? Se compara el ultimo tramo: la identidad de un tipo la
-    //: pone el '#export' de su archivo, sin el paquete que lo contiene.
+    // El alias de una unidad ('array.vector') nombra la unidad 'prefijo'
+    // ('vector'): se compara el ultimo tramo.
     static bool unit_is(const std::string& alias,
                           const std::string& prefijo);
 
     bool lower_member(const pb::Expr& e, Reg& dst);
 
-    // '&lvalue'.
-    //
-    // El valor de un tipo con NOMBRE ya es el handle de su objeto en el
-    // monton, asi que su direccion es ese mismo handle: pasarlo a una funcion
-    // le da acceso al MISMO objeto, que es exactamente el aliasing que hace
-    // el interprete con sus celdas. No hace falta representar la referencia
-    // aparte.
-    //
-    // Sobre un ESCALAR no vale el truco —el valor esta en el registro, no en
-    // el monton— y por eso se rechaza aqui en vez de bajarse mal. Hoy el
-    // frontend no deja hacer casi nada con un 'ptr int' (ni desreferenciarlo
-    // ni operarlo), asi que lo que no baja tampoco se puede escribir.
+    // '&lvalue'. Sobre un tipo con nombre es el mismo handle; sobre un escalar
+    // hace falta una celda.
     bool lower_address(const pb::Expr& e, Reg& dst);
 
     bool lower_struct_literal(const pb::Expr& e, Reg& dst);
 
-    // El 'enum' que se llama asi, SI alguna de sus variantes lleva payload.
-    //
-    // La distincion importa porque los dos se representan distinto y no es
-    // un capricho: un enum de variantes unidad ES un entero (y por eso
-    // 'cast<int>' funciona sobre el), mientras que uno con payload lleva
-    // valores dentro y tiene que ser un objeto. Mezclarlos obligaria a que el
-    // enum mas simple del lenguaje pagara una asignacion de monton.
+    // El enum que se llama asi, si alguna de sus variantes lleva payload (un
+    // enum de variantes unidad es un entero; uno con payload, un objeto).
     const pb::EnumDecl* sum_enum_of(const std::string& nombre) const;
 
     // El enum SUMA (con alguna variante con payload) 'nombre' de 'm'.
     static const pb::EnumDecl* sum_enum_in(const pb::Module& m,
                                             const std::string& nombre);
 
-    // La ETIQUETA de una variante: su posicion de declaracion. Es lo que
-    // compara un 'match', y basta con que sea estable dentro del enum.
+    // La etiqueta de una variante: su posicion de declaracion.
     int variant_index(const pb::EnumDecl& en,
                            const std::string& item) const;
 
-    // 'E.X' de un enum suma: un objeto de un campo con la etiqueta. Una
-    // variante SIN payload sigue siendo un objeto, porque el 'match' lee
-    // siempre el campo 0 y no puede depender de con cual se construyo.
+    // 'E.X' de un enum suma: un objeto con la etiqueta en el campo 0, tambien
+    // sin payload, porque el 'match' siempre lee el campo 0.
     bool lower_variant(const pb::EnumDecl& en, const std::string& item,
                   const std::vector<Reg>& payload, const pb::Expr& e,
                   Reg& dst);
@@ -667,8 +535,8 @@ private:
         return instancias_.instance_for(destino, {&receptor}, nullptr);
     }
 
-    // ¿El parametro 'i' de la funcion que llama 'inst' es un puntero? Un
-    // puntero es un prestamo: pasarle un lugar no copia nada.
+    // El parametro 'i' de la funcion que llama 'inst' es un puntero (un
+    // prestamo: pasarle un lugar no copia nada).
     bool param_is_pointer(const Inst& inst, std::size_t i) const;
 
     // El codigo de 'ToStr' que le toca a un tipo (ver 'Shapes::text_mode'),
@@ -680,30 +548,27 @@ private:
 
     int as_text(const pb::Type& t) const { return formas_.text_mode(t); }
 
-    // f"a{x}b": los trozos se van pegando de izquierda a derecha. El primero
-    // no concatena con nada — arrancar de la cadena vacia costaria una
-    // instruccion y una entrada de tabla por cada f-string.
     // El indice de un formato en 'Program::formatos' (deduplicado). El
-    // especificador ya lo valido el frontend: '[0][ancho][.precision][tipo]'.
+    // frontend ya valido el especificador: '[0][ancho][.precision][tipo]'.
     std::int64_t format_index(int modo, bool repr, const std::string& spec);
 
+    // f"a{x}b": los trozos se pegan de izquierda a derecha, sin arrancar de
+    // la cadena vacia.
     bool lower_interpolated(const pb::Expr& e, Reg& dst);
 
-    // 'sizeof(T)': lo contesta el '__sizeof__' del tipo, que es una funcion
-    // como cualquier otra. Sin hook no hay respuesta que dar — el interprete
-    // tampoco la tiene.
+    // 'sizeof(T)': lo contesta el '__sizeof__' del tipo; sin hook no hay
+    // respuesta.
     bool lower_sizeof(const pb::Expr& e, Reg& dst);
 
-    // 'len(s)' y compania: los primitivos no tienen hooks que llamar, asi
-    // que su operacion ES una instruccion.
+    // 'len(s)' y compañia: la operacion de un primitivo es una instruccion.
     bool lower_native(const pb::Expr& e, Reg& dst);
 
-    // 'hash(x)' con el tipo CONCRETO de 'x': en una instancia de un generico
-    // ('Dictionary<str, V>') es donde por fin se sabe.
+    // 'hash(x)' con el tipo concreto de 'x' (en una instancia de un generico
+    // es donde por fin se sabe).
     bool hash_of(const pb::Expr& e, Reg& dst);
 
-    // 's[i]'. Sobre una cadena es nativo; sobre un tipo con nombre lo cumple
-    // su '__index__', que es una funcion como cualquier otra.
+    // 's[i]': nativo sobre una cadena; sobre un tipo con nombre, su
+    // '__index__'.
     bool lower_index(const pb::Expr& e, Reg& dst);
 
     bool is_pointer(std::uint32_t id) const {
@@ -711,41 +576,31 @@ private:
         return module_.types(static_cast<int>(id)).kind() == pb::POINTER;
     }
 
-    // 'v[i] = x'. Sobre un tipo con nombre lo cumple su '__index_set__';
-    // sobre un puntero es la escritura cruda en el bloque.
+    // 'v[i] = x': su '__index_set__' sobre un tipo con nombre; sobre un
+    // puntero, la escritura cruda en el bloque.
     bool lower_index_assignment(const pb::Expr& e, Reg& dst);
 
-    // El sitio de llamada que 'resolve' anoto para esta posicion. La posicion
-    // es la clave porque es lo unico que comparten los dos recorridos, y dos
-    // llamadas no pueden empezar en la misma linea y columna.
-    // La llamada que 'resolve' registro en (ln, col). Una posicion solo
-    // identifica una llamada DENTRO DE SU ARCHIVO: sin filtrar por la unidad,
-    // '__write__(s)' en stdp.libsrx:30:5 se confundia con un 'stdp.println'
-    // del programa en la misma linea y columna, y println se llamaba a si
-    // mismo hasta reventar la pila.
     struct Loop {
         BlockId cabecera;
         BlockId salida;
-        //: cuantos ambitos habia abiertos al entrar: los de mas adentro son
-        //: los que un 'break' o un 'continue' tiene que destruir
+        //: cuantos ambitos habia abiertos al entrar (los que un 'break' o un
+        //: 'continue' tiene que destruir)
         std::size_t ambitos = 0;
         //: cuantos temporales habia vivos al entrar (idem)
         std::size_t temporales = 0;
     };
 
-    // --- constantes y tablas del PROGRAMA ------------------------------ //
-    // Las cadenas se internan por TEXTO: dos literales iguales comparten
-    // indice, y eso es lo que hace que comparar dos 'str' constantes con
-    // '==' de la respuesta correcta comparando enteros.
+    // --- constantes y tablas del programa ------------------------------ //
+    // Las cadenas se internan por texto: dos literales iguales comparten
+    // indice.
     std::int64_t intern(const std::string& texto);
 
     int host(const hir::Function& f);
 
     Firma signature_of(const hir::Function& f) const { return prototype_signature(image_, f); }
 
-    // Una global de ESTA unidad por su nombre suelto. Una de otra unidad se
-    // nombra por su ruta ('constants.PI', ver 'route_to_other_unit'): buscarla
-    // por el nombre solo confundia dos globales homonimas de dos librerias.
+    // Una global de esta unidad por su nombre suelto (una de otra unidad se
+    // nombra por su ruta, ver 'route_to_other_unit').
     int global_index(const std::string& nombre) const {
         return global_of(unidad_, nombre);
     }
@@ -764,11 +619,10 @@ private:
 
     enum class Route { NoEsRuta, Resuelta, Fallo };
 
-    // 'alias.NOMBRE' (una global de esa unidad) o 'alias.Enum.ITEM' (un item
-    // de un enum sin payload de esa unidad). El primer tramo tiene que ser
-    // un import de ESTA unidad y no una variable que lo tape. Con un paquete
-    // importado entero la unidad son VARIOS tramos ('math.constants.PI' con
-    // '#import math'): se busca la unidad mas larga que nombre un prefijo.
+    // 'alias.NOMBRE' (una global de esa unidad) o 'alias.Enum.ITEM'. El
+    // primer tramo es un import de esta unidad, no una variable que lo tape;
+    // con un paquete importado entero se busca la unidad mas larga que nombre
+    // un prefijo ('math.constants.PI').
     Route route_to_other_unit(const pb::Expr& e, Reg& dst);
 
     const pb::Module& module_;

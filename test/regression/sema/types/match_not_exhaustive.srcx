@@ -1,0 +1,6 @@
+// Regla: un match sobre un enum que no cubre todas sus variantes da un aviso (TYP-4: error o aviso, sin decidir).
+#from io #import stdp
+struct { int x; } P;
+struct { int x; } Q;
+enum Color { ROJO, VERDE };
+fn main() -> int { var Color c = Color.VERDE; match (c) { case Color.ROJO: { stdp.println("r"); } }; return 0; }   // WARNING: SEM030

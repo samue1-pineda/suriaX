@@ -1,26 +1,5 @@
-/**
- * Escritor del *wire format* de protobuf — la contraparte de `wire.ts`.
- *
- * Mismo criterio que el lector: cero dependencias y solo lo que el esquema
- * del HIR usa (varint, 64 bits, delimitados). No hay reflexión ni
- * descriptores; quien serializa un message sabe qué campos tiene, igual que
- * el emisor explícito del frontend (`emmit_IR.py`).
- *
- * ### Reglas de proto3 que este escritor respeta
- *  - un escalar con su valor por DEFECTO (`0`, `""`, `false`) **no se
- *    escribe**: el lector lo repone. Escribirlo produciría bytes distintos
- *    de los del emisor Python para el mismo módulo;
- *  - un campo dentro de un `oneof` **sí se escribe siempre**, aunque valga
- *    el defecto: es lo único que distingue "es un literal `0`" de "no hay
- *    literal" (equivale al `SetInParent()` del emisor Python);
- *  - los campos salen en orden ASCENDENTE de número, que es lo que hace la
- *    implementación de referencia.
- *
- * El buffer crece duplicándose; los submensajes se arman en un escritor
- * propio y se copian con su longitud delante (la longitud no se conoce hasta
- * el final). Para los tamaños de un `.phir` —kilobytes— es intrascendente, y
- * mantiene el código legible.
- */
+// Escritor del wire format de protobuf, contraparte de `wire.ts`: omite los defectos de proto3,
+// escribe siempre las variantes de un `oneof` y saca los campos en orden ascendente.
 
 /** Bytes que se reservan al empezar; crece solo si hace falta. */
 const INITIAL_CAPACITY = 1024;

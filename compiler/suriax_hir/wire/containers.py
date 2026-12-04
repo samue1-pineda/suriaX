@@ -5,18 +5,11 @@ from __future__ import annotations
 from ..schema import Schema
 
 
-# --------------------------------------------------------------------------- #
-# colecciones
-# --------------------------------------------------------------------------- #
-
 class _Repeated(list):
-    """Base de las colecciones: cualquier mutación MATERIALIZA a su dueño.
+    """Base de las colecciones: cualquier mutación materializa a su dueño.
 
-    Hace falta porque la presencia es perezosa (ver :class:`Message`): pedir
-    ``msg.sub.lista`` no marca ``sub`` como presente, así que si además no lo
-    marcara el ``append``, lo que se guardara en la lista no se serializaría
-    nunca. Es la trampa de este modelo y por eso vive en la clase base, no
-    repartida por cada método.
+    Con presencia perezosa, ``msg.sub.lista.append(x)`` no marcaría ``sub``
+    y ``x`` no se serializaría nunca.
     """
 
     __slots__ = ("_dueno",)
@@ -73,11 +66,8 @@ class RepeatedMessage(_Repeated):
 
 
 class MapField(dict):
-    """``map<string, M>``: al pedir una clave que no existe, la crea vacía.
-
-    Es lo que hace el stub (``msg.members[name].kind = ...`` funciona sin
-    haber insertado nada antes) y de lo que depende el emisor.
-    """
+    """``map<string, M>``: pedir una clave que no existe la crea vacía, como
+    en el stub (``msg.members[name].kind = ...``)."""
 
     __slots__ = ("_tipo", "_esquema", "_dueno")
 

@@ -9,12 +9,9 @@ from typing import List, Optional
 
 
 def _cpp_standard() -> str:
-    """El estándar de C++ ÚNICO del proyecto (``CXX_STANDARD`` de
-    ``version.py``, la misma fuente que lee CMake). Un bloque ``#extern cpp``
-    compilado en otro estándar que el backend que lo enlace es un conflicto
-    que compila y falla después."""
+    """El estándar de C++ del proyecto: ``CXX_STANDARD`` de ``version.py``, el mismo que lee CMake."""
     import sys
-    # runtime/extern_cpp/toolchain.py -> la raíz del repositorio, tres niveles arriba
+    # la raíz del repositorio, tres niveles arriba
     raiz = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     if raiz not in sys.path:
         sys.path.insert(0, raiz)
@@ -22,28 +19,17 @@ def _cpp_standard() -> str:
     return CXX_STANDARD
 
 
-#: Variable de entorno con banderas extra para el compilador de C++
-#: (``SURIAX_CPP_FLAGS="-lX11 -lm"``). La vía normal es
-#: ``toolchain.cxx_flags`` del yaml; esta existe porque las banderas de
-#: enlazado son de la MÁQUINA, no del proyecto —la misma librería necesita
-#: ``-lX11`` la use quien la use— y porque el yaml requiere ``pyyaml``, que
-#: es opcional: sin él no habría forma de enlazar nada.
+#: Variable de entorno con banderas extra de esta máquina para el compilador
+#: de C++ (``SURIAX_CPP_FLAGS="-lX11 -lm"``); se suman a las del yaml.
 FLAGS_ENV = "SURIAX_CPP_FLAGS"
 
 
 def _compilador(config: Optional[dict], lenguaje: str) -> Optional[str]:
-    """El compilador a usar para ``lenguaje`` (``"cpp"`` o ``"c"``).
+    """El compilador a usar para ``lenguaje`` (``"cpp"`` o ``"c"``), o ``None``.
 
-    Orden: lo que el proyecto ESCRIBIÓ en su yaml
-    (``toolchain.cxx_compiler`` / ``toolchain.c_compiler``), la variable de
-    entorno de siempre (``CXX``/``CC``) y, si no, el que esté instalado.
-
-    Un compilador escrito a mano se usa TAL CUAL y no se busca otro: si
-    alguien apunta a un compilador concreto es porque los demás no le sirven,
-    y caer en otro en silencio produciría un binario distinto del que pidió.
-
-    Traer código de C++ exige un COMPILADOR, no un sistema de build: aquí no
-    se genera un CMake ni un Makefile, se invoca lo que el usuario ya tiene.
+    Orden: ``toolchain.cxx_compiler``/``c_compiler`` del yaml, ``CXX``/``CC``
+    y, si no, el que esté instalado. Uno escrito a mano se usa tal cual: si no
+    existe se devuelve ``None`` en vez de caer en otro en silencio.
     """
     toolchain = (config or {}).get("toolchain") or {}
     clave = "cxx_compiler" if lenguaje == "cpp" else "c_compiler"
@@ -63,22 +49,15 @@ def _compilador(config: Optional[dict], lenguaje: str) -> Optional[str]:
 
 
 def _banderas(config: Optional[dict], lenguaje: str) -> List[str]:
-    """Las banderas del usuario para ``lenguaje``, en un solo sitio.
-
-    Tres fuentes y todas se SUMAN, porque responden a preguntas distintas:
-    las rutas de cabeceras dicen dónde están los ``#include``, las banderas
-    del yaml son las del proyecto y la variable de entorno es la de esta
-    máquina o esta corrida.
-    """
+    """Las banderas del usuario para ``lenguaje``: rutas de cabeceras, las del yaml y :data:`FLAGS_ENV`, sumadas."""
     toolchain = (config or {}).get("toolchain") or {}
     flags: List[str] = []
     for ruta in toolchain.get("include_c_paths") or []:
         flags.append(f"-I{ruta}")
     clave = "cxx_flags" if lenguaje == "cpp" else "c_flags"
     flags.extend(toolchain.get(clave) or [])
-    # Un bloque de C++ que use una librería de C (OpenGL, X11...) necesita
-    # sus banderas de enlazado igual: 'c_flags' se suma también al enlazar
-    # C++, que es donde de verdad hacen falta.
+    # un bloque de C++ que usa una librería de C (OpenGL, X11...) necesita
+    # sus banderas de enlazado
     if lenguaje == "cpp":
         flags.extend(toolchain.get("c_flags") or [])
     flags.extend(os.environ.get(FLAGS_ENV, "").split())

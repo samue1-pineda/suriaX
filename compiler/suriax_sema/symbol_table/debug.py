@@ -6,16 +6,8 @@ from .table import SymbolTable
 
 
 def to_debug_dict(table: SymbolTable) -> dict:
-    """Vista serializable de una ``SymbolTable`` (para ``#test sem``).
-
-    ``table.hooks`` usa tuplas como clave (``(owner_type, HookKind)``), no
-    válidas como clave JSON directa; se proyecta a una lista de objetos
-    planos antes de pasar por el serializador genérico
-    (``include/ast_json.py``), que sí sabe reflejar ``Symbol`` (dataclass) y
-    diccionarios anidados con claves ``str``. El scope global se vuelca
-    completo (namespaces ``types`` y ``values``); los scopes de bloque no
-    sobreviven a la fase (se descartan al cerrarse) y por eso no aparecen.
-    """
+    """Vista serializable de una ``SymbolTable``: solo el scope global y
+    los registros, con las claves tupla proyectadas a listas."""
     return {
         "global": {
             "types": table.global_scope.types,

@@ -1,25 +1,7 @@
-"""Vocabulario de hooks aportado por el PROYECTO (HTIMS) -> ``HookSpec``.
+"""Traduce los hooks que declara el proyecto (HTIMS) a ``HookSpec`` de la Semántica.
 
-Aquí se cierra el círculo que abrió ``compiler/suriax_htims/``: aquel módulo descubre qué
-declara el usuario (leyendo su Python **sin ejecutarlo**) y este traduce esa
-declaración al vocabulario que la Semántica hace cumplir. A partir de ahí,
-``hook fn __gravity__(Body ptr mutable b, float dt) -> void`` es un hook de
-primera clase: se valida contra la firma declarada, viaja en el HIR con su
-nombre y el intérprete lo despacha.
-
-**Por qué la traducción vive aquí y no en** ``compiler/suriax_htims/``. La declaración escribe
-los tipos en el lenguaje (``"Body ptr mutable"``), y decidir qué significa esa
-cadena es competencia de la gramática — que vive en el frontend. ``compiler/suriax_htims/``
-comprueba la FORMA (que haya nombre, dueño, params y retorno, y que sean
-literales); este módulo comprueba el SIGNIFICADO. Así la capa de extensiones
-sigue sin depender de ``compiler/``.
-
-**Se parsea, no se compara como texto.** Cada tipo declarado pasa por el mismo
-lexer y la misma gramática de tipos que el compilador usa para el ``.srcx``, y
-lo que se comparan son ``Type`` resueltos. Un ``"Body  ptr   mutable"`` con
-espacios de más, o un ``"int?"``, valen exactamente lo que valdrían escritos
-en el fuente — y una firma que no es un tipo del lenguaje se reporta con su
-posición en el ``.py``, no se ignora.
+``compiler/suriax_htims/`` comprueba la forma de la declaración; este módulo
+resuelve sus tipos con el lexer y la gramática reales (``EXT030``, ``EXT031``).
 """
 
 from __future__ import annotations
@@ -38,16 +20,14 @@ except ImportError:  # pragma: no cover - ejecucion directa
 
 from .hooks import HookKind, HookSpec
 
-#: código de los diagnósticos que produce esta traducción. Comparte la familia
-#: EXT con ``compiler/suriax_htims/`` porque el problema es el mismo —una extensión mal
-#: declarada— aunque lo detecte el frontend.
+#: misma familia EXT que ``compiler/suriax_htims/``: una extensión mal declarada
 EXT030 = "EXT030"  # un tipo de la firma declarada no es un tipo del lenguaje
 EXT031 = "EXT031"  # el hook declarado no puede pertenecer a un tipo (dueño)
 
 
 @dataclass(frozen=True)
 class DeclaredSignature:
-    """La firma que la extensión PROMETIÓ, ya resuelta a tipos del lenguaje."""
+    """La firma que declaró la extensión, resuelta a tipos del lenguaje."""
 
     name: str                       #: '__gravity__'
     owner: str                      #: tipo nominal dueño ('Body')
@@ -64,13 +44,9 @@ class DeclaredSignature:
 
 
 def format_type(t: Optional[Type]) -> str:
-    """``Type`` -> notación POSTFIJA del lenguaje (``Body ptr mutable``).
+    """``Type`` en la notación del lenguaje (``Body ptr mutable``); ``None`` -> ``'?'``.
 
-    Delega en ``Type.__repr__``, que es el ÚNICO formateador: hubo dos (este,
-    postfijo, y el ``repr``, prefijo) y los diagnósticos salían en una u otra
-    notación según quién los escribiera. Este además perdía los argumentos de
-    tipo (``Vector<int>`` salía ``Vector``). Se conserva el nombre porque es
-    la forma explícita de pedirlo, y acepta ``None`` (``'?'``).
+    Delega en ``Type.__repr__``, el único formateador de tipos.
     """
     return "?" if t is None else repr(t)
 
@@ -78,22 +54,17 @@ def format_type(t: Optional[Type]) -> str:
 def parse_declared_type(texto: str) -> Optional[Type]:
     """``"Body ptr mutable"`` -> ``Type``, o ``None`` si no es un tipo válido.
 
-    Usa el lexer y la gramática de tipos REALES: lo que aquí se acepta es
-    exactamente lo que se aceptaría escrito en un ``.srcx``. Para saber POR
-    QUÉ no lo es, :func:`parse_declared_type_reason`.
+    Acepta exactamente lo que se aceptaría escrito en un ``.srcx``.
     """
     return parse_declared_type_reason(texto)[0]
 
 
 def parse_declared_type_reason(texto: str) -> Tuple[Optional[Type], Optional[str]]:
-    """Como :func:`parse_declared_type`, con el MOTIVO cuando no es un tipo.
+    """Como :func:`parse_declared_type`, con el motivo cuando no es un tipo.
 
-    Solo se atrapa lo que esperamos que pase con un texto que no es un tipo:
-    los diagnósticos del lexer y del parser (``CompilerError``). Antes era un
-    ``except Exception`` que devolvía ``None`` sin más: un fallo interno del
-    compilador salía como "la firma usa tipos que no existen", y un error de
-    sintaxis de la firma, sin decir cuál. Cualquier otra excepción es un
-    defecto del compilador y sube (``ICE000``, con su traza).
+    Solo se atrapan los diagnósticos del lexer y del parser
+    (``CompilerError``); cualquier otra excepción es un defecto del
+    compilador y sube (``ICE000``).
     """
     from suriax_lexer.lexer import Lexer
     from suriax_parse.context import ParserContext
@@ -116,29 +87,25 @@ def parse_declared_type_reason(texto: str) -> Tuple[Optional[Type], Optional[str
             return None, _motivo(ctx.errors[0])
         if type_expr is None:
             return None, "no es un tipo"
-        # sobra texto = la cadena no era UN tipo ('int foo' no es un tipo)
+        # 'int foo' no es un tipo
         if not cursor.at_end():
             return None, "sobra texto después del tipo"
         return resolve_type_expr(type_expr), None
-    except CompilerError as exc:  # el texto no es un tipo: se dice por qué
+    except CompilerError as exc:
         return None, _motivo(exc)
 
 
 def _motivo(diagnostico) -> str:
-    """El mensaje de un diagnóstico del lexer/parser, sin su posición (que
-    sería la de la cadena suelta, no la del ``.py`` que la declaró)."""
+    """El mensaje de un diagnóstico sin su posición, que sería la de la
+    cadena suelta y no la del ``.py`` que la declaró."""
     mensaje = getattr(diagnostico, "message", None) or str(diagnostico)
     codigo = getattr(diagnostico, "code", None)
     return f"{codigo}: {mensaje}" if codigo else mensaje
 
 
 def _spec_for(firma: DeclaredSignature) -> HookSpec:
-    """El ``HookSpec`` de un hook de usuario.
-
-    Los campos genéricos (``return_primitive``, ``owner_from_return``) no
-    aplican: la firma declarada es MÁS estricta que cualquier convención, así
-    que la validación se hace contra ``declared`` y estos quedan neutros.
-    """
+    """El ``HookSpec`` de un hook de usuario: se valida contra ``declared``,
+    que es más estricta que los campos genéricos, y estos quedan neutros."""
     return HookSpec(
         kind=HookKind.EXTENDED,
         owner_from_return=False,
@@ -151,12 +118,9 @@ def _spec_for(firma: DeclaredSignature) -> HookSpec:
 def build_vocabulary(extensions) -> Tuple[Dict[str, HookSpec], List[dict]]:
     """``ExtensionSet`` -> ``(specs por nombre sin guiones, diagnósticos)``.
 
-    Las claves son el nombre SIN guiones (``gravity``), igual que
-    ``HOOK_SPECS``: es lo que trae ``FunctionDecl.dunder``.
-
-    Los diagnósticos son dicts (``code``/``message``/``file``/``line``) y no
-    excepciones del frontend: describen un problema del PROYECTO, y el
-    llamador los enruta como notas o errores según su contexto.
+    Las claves van sin guiones (``gravity``), como en ``HOOK_SPECS``. Los
+    diagnósticos son dicts (``code``/``message``/``file``/``line``): son del
+    proyecto, y el llamador decide si son notas o errores.
     """
     specs: Dict[str, HookSpec] = {}
     problemas: List[dict] = []

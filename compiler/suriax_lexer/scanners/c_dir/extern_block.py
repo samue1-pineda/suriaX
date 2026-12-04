@@ -7,12 +7,7 @@ from suriax_ast.t_types import Token, TokenType
 
 
 def _peek_extern_cpp(src: str, n: int, pos: int) -> bool:
-    """¿Lo que sigue a ``#extern`` es ``cpp``, su ``requires`` opcional y ``{``?
-
-    La clausula ``requires(...)`` va entre medias, asi que hay que saltarla
-    para decidir: sin eso el lexer no reconocia el bloque y acababa
-    tokenizando el C++ como si fuera suriaX.
-    """
+    """¿Lo que sigue a ``#extern`` es ``cpp``, su ``requires(...)`` opcional y ``{``?"""
     i = pos
     while i < n and src[i] in " \t":
         i += 1
@@ -36,17 +31,9 @@ def _peek_extern_cpp(src: str, n: int, pos: int) -> bool:
 
 
 def _scan_requires(lx, i: int) -> int:
-    """``requires("-lX11", "-I/opt/inc")`` tras ``cpp``: banderas de enlazado.
+    """Emite ``requires("-lX11", ...)`` tras ``cpp`` como ``IDENTIFIER`` y ``STRING_LIT``.
 
-    Se escanea AQUI, dentro del scanner del bloque crudo, y no con el bucle
-    general del lexer, porque este scanner se lleva el control hasta la ``}``
-    de cierre: dejar salir y volver a entrar habria partido en dos un token
-    que se captura de una pieza.
-
-    La lista es de literales de cadena y nada mas, asi que se extraen tal
-    cual y se emiten como STRING corrientes — el parser los lee con el cursor
-    normal. Devuelve la posicion tras el ``)``, o la de entrada si no habia
-    ``requires``.
+    Devuelve la posición tras el ``)``, o la de entrada si no hay ``requires``.
     """
     src = lx.source
     n = lx.length
@@ -95,18 +82,15 @@ def _scan_requires(lx, i: int) -> int:
 
 
 def _scan_extern_block(lx) -> None:
-    """Captura ``cpp{ ... }`` tras ``#extern`` como IDENTIFIER + RAW_BLOCK.
+    """Captura ``cpp{ ... }`` tras ``#extern`` como ``IDENTIFIER('cpp')`` + ``RAW_BLOCK``.
 
-    Asume que ``lx.pos`` esta justo despues de ``#extern`` (el token
-    ``DIRECTIVE('extern')`` ya fue agregado). Agrega los tokens
-    ``IDENTIFIER('cpp')`` y ``RAW_BLOCK(<c++ crudo>)`` a ``lx.tokens``. El
-    contenido se toma literal (no se tokeniza); las llaves internas se
-    balancean para soportar C++ con bloques anidados.
+    Requiere ``lx.pos`` justo tras ``#extern``. El cuerpo no se tokeniza; sus
+    llaves se balancean para admitir C++ con bloques anidados; sin cerrar es
+    ``LEX014``.
     """
     src = lx.source
     n = lx.length
 
-    # ubicar 'cpp'
     i = lx.pos
     while i < n and src[i] in " \t":
         i += 1
@@ -115,11 +99,9 @@ def _scan_extern_block(lx) -> None:
     cpp_tok = Token(TokenType.IDENTIFIER, "cpp", "cpp", lx.ln, cpp_col)
     lx.tokens.append(cpp_tok)
 
-    # requisitos NATIVOS de la unidad, si los declara
     i += 3  # saltar 'cpp'
     i = _scan_requires(lx, i)
 
-    # ubicar la '{' de apertura
     while i < n and src[i] in " \t\r\n":
         i += 1
     lx.jump_to(i)            # actualiza ln/col hasta la '{'

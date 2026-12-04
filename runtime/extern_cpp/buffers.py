@@ -6,27 +6,15 @@ import ctypes
 from typing import Any, Dict, Optional, Tuple
 
 
-#: Elemento de un bloque -> tipo de ctypes del buffer que cruza.
-#: Solo los que tienen una representación de máquina evidente: un bloque de
+#: Elemento de un bloque -> tipo de ctypes del buffer que cruza. Un bloque de
 #: structs o de cadenas no es un buffer, es un grafo de objetos.
 _BUFFER: Dict[type, Any] = {int: ctypes.c_int64, float: ctypes.c_double}
 
 
 def _to_buffer(bloque: Any) -> Tuple[Any, Any, Optional[str]]:
-    """Un ``Block`` del intérprete -> un buffer contiguo de ctypes.
+    """Un ``Block`` -> ``(buffer de ctypes, tipo del elemento, motivo si no cruza)``.
 
-    Aquí está la diferencia entre "invocable" y COMBINABLE. La memoria del
-    intérprete no son bytes: es una lista de celdas de Python, cada una con
-    su estado (viva, movida, liberada) — que es lo que hace cumplir el
-    modelo de propiedad. C++ no puede leer eso, así que se copia a un buffer
-    de verdad, se pasa el puntero, y al volver se copia de vuelta si el
-    puntero era mutable.
-
-    Es COPIA DE ENTRADA Y SALIDA, no memoria compartida, y la diferencia se
-    nota: C++ no ve los cambios que suriaX haga DURANTE la llamada (no puede
-    haberlos, es de un solo hilo) y suriaX ve los de C++ solo al volver. El
-    backend nativo pasará el puntero real —su memoria sí son bytes— y esta
-    copia desaparecerá; el contrato que ve el usuario no cambia.
+    Es copia de entrada y salida, no memoria compartida.
     """
     valores = []
     for celda in bloque.cells:

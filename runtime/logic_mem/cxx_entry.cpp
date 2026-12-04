@@ -1,9 +1,6 @@
-// Binding pybind11 del core de memoria (mem_core.hpp). Es el ADAPTADOR
-// Python del backend: convierte objetos de Python <-> Value del core y guarda
-// lo NO primitivo (str, struct, puntero...) en un "extern store" propio del
-// binding, para que el core siga siendo C++ puro (agnostico del target).
+// Binding pybind11 de mem_core.hpp: el módulo memory_c que usa el intérprete.
 //
-// Contrato con el interprete (runtime/interpreter/memory/native.py):
+// Contrato con runtime/interpreter/memory/native.py:
 //   create(obj)      -> handle
 //   read(handle)     -> (status, value)   status 0 = OK
 //   write(handle,obj)-> status
@@ -12,9 +9,6 @@
 //   peek(handle)     -> value (crudo, sin chequear estado; para reprs)
 //   state(handle)    -> 0 LIVE / 1 MOVED / 2 FREED / -1 handle invalido
 //   total/live_count/reset
-//
-// Los codigos de estado (no excepciones) los traduce el lado Python a los
-// errores de runtime RT001/RT002/RT003 con su linea/columna.
 
 #include <pybind11/pybind11.h>
 
@@ -31,8 +25,8 @@ std::string banner() {
            "(interprete / VM-JIT / LLVM-WASM) via pybind11";
 }
 
-// Manager con estado, expuesto como clase de Python. El interprete crea una
-// instancia por proceso y la 'reset'-ea al empezar cada run.
+// El Manager como clase de Python; lo no primitivo vive en extern_ y el core
+// solo ve su id. El intérprete crea una por proceso y la resetea en cada run.
 class Memory {
 public:
     Handle create(const py::object& v) { return mm_.create(to_value(v)); }
@@ -67,26 +61,23 @@ public:
         extern_.clear();
     }
 
-    // celdas totales del core + objetos externos retenidos (introspeccion/tests).
+    // Objetos externos retenidos (para las pruebas).
     std::size_t extern_count() { return extern_.size(); }
 
 private:
     Manager mm_;
-    // objetos de Python NO primitivos, referenciados por id desde el core.
-    // Monotonico durante un run (como los handles); 'reset' lo vacia.
+    // Monotónico durante un run, como los handles; 'reset' lo vacía.
     std::vector<py::object> extern_;
 
     Value to_value(const py::object& o) {
         if (o.is_none()) return Value{T_NULL, 0, 0.0};
-        // bool ANTES que int: en Python bool es subclase de int.
+        // bool antes que int: en Python bool es subclase de int.
         if (py::isinstance<py::bool_>(o))
             return Value{T_BOOL, static_cast<int64_t>(o.cast<bool>()), 0.0};
         if (py::isinstance<py::int_>(o))
             return Value{T_INT, o.cast<int64_t>(), 0.0};
         if (py::isinstance<py::float_>(o))
             return Value{T_FLOAT, 0, o.cast<double>()};
-        // cualquier otra cosa (str/char, struct, puntero, namespace...) es
-        // opaca para el core: se guarda tal cual y se referencia por id.
         extern_.push_back(o);
         return Value{T_EXTERN, static_cast<int64_t>(extern_.size() - 1), 0.0};
     }

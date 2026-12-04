@@ -8,11 +8,7 @@ from typing import Any, List, Optional, Tuple
 
 
 def _blocks(image) -> List[Tuple[str, str, int]]:
-    """Los ``#extern cpp`` de TODA la imagen: ``(unidad, fuente, línea)``.
-
-    También los de las librerías: una librería que trae C++ es C++ que el
-    programa necesita, igual que sus funciones.
-    """
+    """Los ``#extern cpp`` de toda la imagen, librerías incluidas: ``(archivo, fuente, línea)``."""
     salida: List[Tuple[str, str, int]] = []
     unidades = [image.main] + [u for u in image.units.values()
                                if u is not image.main]
@@ -28,17 +24,7 @@ def _blocks(image) -> List[Tuple[str, str, int]]:
 
 
 def _requirements(image) -> List[str]:
-    """Las banderas que declaran los propios bloques (``requires(...)``).
-
-    Se recogen de TODA la imagen y en orden de unidad, sin deduplicar más
-    que lo repetido literal: quien trae el C++ es quien sabe de qué depende,
-    y así el consumidor de una librería que usa X11 no tiene que enterarse
-    de que existe X11.
-
-    Van ANTES que las del proyecto en la línea de compilación por la misma
-    razón por la que el yaml del usuario manda: si las dos dicen algo del
-    mismo asunto, la última palabra la tiene quien compila.
-    """
+    """Las banderas que declaran los propios bloques (``requires(...)``), en orden de unidad y sin repetir."""
     salida: List[str] = []
     unidades = [image.main] + [u for u in image.units.values()
                                if u is not image.main]
@@ -71,12 +57,7 @@ def _prototypes(image) -> List[Any]:
 
 def _fuente(bloques: List[Tuple[str, str, int]], flags: List[str],
             compilador: Optional[str] = None) -> str:
-    """La unidad de traducción, con ``#line`` al ``.srcx`` de cada bloque.
-
-    Los ``#line`` no son cosmética: hacen que un error del compilador de C++
-    apunte al archivo que el usuario escribió y no a este intermedio. Es la
-    misma regla que aplica ``suriax-hir --emit-cpp``.
-    """
+    """La unidad de traducción, con ``#line`` al ``.srcx`` de cada bloque (como ``suriax-hir --emit-cpp``)."""
     partes = [
         "// Generado por suriaX: los bloques '#extern cpp' del programa.",
         "// No se edita a mano — se regenera en cada compilacion.",
@@ -84,11 +65,8 @@ def _fuente(bloques: List[Tuple[str, str, int]], flags: List[str],
         "// Los '#line' hacen que los errores del compilador de C++ apunten",
         "// al .srcx del usuario y no a este archivo.",
         "//",
-        # Las banderas van AQUI, en el propio archivo generado, y no solo en
-        # la orden de compilacion: son parte de como se construyo esto, asi
-        # que un cambio de banderas cambia el archivo y la cache se invalida
-        # sola. Sin esto, anadir '-lX11' no reconstruia nada y el '.so' viejo
-        # fallaba al cargar por un simbolo que ya deberia estar.
+        # el compilador y las banderas van en el archivo: si cambian, cambia
+        # el '.cpp' y la caché del '.so' se invalida sola
         f"// compilador: {compilador or '(ninguno)'}",
         f"// banderas: {' '.join(flags) if flags else '(ninguna)'}",
         "",
@@ -100,11 +78,7 @@ def _fuente(bloques: List[Tuple[str, str, int]], flags: List[str],
 
 
 def _target_path(compilador: str) -> str:
-    """Para qué máquina produce ``compilador`` (``-dumpmachine``), o "".
-
-    Lo entienden g++ y clang++. Hace falta saberlo en Windows, donde hay dos
-    ABI con reglas distintas para exportar un símbolo.
-    """
+    """Para qué máquina produce ``compilador`` (``-dumpmachine`` de g++/clang++), o ``""``."""
     try:
         proceso = subprocess.run([compilador, "-dumpmachine"], capture_output=True,
                                  text=True, encoding="utf-8", errors="replace", timeout=60)
@@ -114,12 +88,10 @@ def _target_path(compilador: str) -> str:
 
 
 def _settings(objetivo: str, flags: List[str]) -> List[str]:
-    """Las banderas que la MÁQUINA exige además de las del usuario.
+    """Las banderas que la máquina exige además de las del usuario.
 
-    Una biblioteca de 32 bits no se carga en un proceso de 64: si el
-    compilador produce por defecto para i686 (el clang de Windows lo hace) y
-    quien la va a cargar es de 64 bits, se pide ``-m64``. Quien escribió
-    ``-m32`` o ``-m64`` a mano ya decidió.
+    ``-m64`` si el compilador produce 32 bits por defecto (el clang de Windows)
+    y el proceso es de 64; nada si el usuario ya escribió ``-m32``/``-m64``/``--target``.
     """
     if any(f in ("-m32", "-m64") or f.startswith("--target") for f in flags):
         return []

@@ -1,0 +1,3 @@
+// Regla: un int no es un bool.
+#from io #import stdp
+fn main() -> int { var bool b = 1; return 0; }   // ERROR: AST006

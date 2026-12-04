@@ -19,9 +19,8 @@ class Report:
 
     #: prototipos ligados a un símbolo del ``.so``
     ligados: List[str] = field(default_factory=list)
-    #: prototipos que el programa declara y que este puente no pudo ligar,
-    #: con el motivo. No es un fallo por sí mismo: puede que los cumpla el
-    #: host en Python.
+    #: ``(prototipo, motivo)`` de los que no se pudieron ligar; puede que los
+    #: cumpla el host en Python
     omitidos: List[Tuple[str, str]] = field(default_factory=list)
     #: por qué no se pudo construir nada (sin compilador, error de C++...)
     error: Optional[str] = None
@@ -34,17 +33,10 @@ class Report:
 
 
 def _wrap(fn_c: Any, params: List[Any], resultado: Any):
-    """La función de ctypes, con el marshalling de la frontera.
+    """La función de ctypes con el marshalling de la frontera.
 
-    Dos marshallings, y los dos existen porque el intérprete no guarda sus
-    valores como los guarda C:
-
-    * ``str`` es texto Unicode aquí y ``const char*`` allí: se codifica a
-      UTF-8 al entrar. La vuelta (un ``str`` de RETORNO) no se liga: quién
-      libera ese buffer es una pregunta de propiedad sin contestar.
-    * un PUNTERO a memoria reservada es una lista de celdas aquí y un bloque
-      contiguo allí: se copia a un buffer, se pasa, y se copia de vuelta
-      (ver :func:`_to_buffer`).
+    ``str`` -> UTF-8, ``char`` -> code point, y un bloque de memoria se copia a
+    un buffer y de vuelta (ver :func:`_to_buffer`).
     """
     from ..interpreter.errors import ExternBoundaryError
     from ..interpreter.memory.block import Block
@@ -73,10 +65,8 @@ def _wrap(fn_c: Any, params: List[Any], resultado: Any):
             else:
                 preparados.append(valor)
         salida = fn_c(*preparados)
-        # De vuelta: lo que C++ escribio en el buffer vuelve a las celdas, y
-        # por 'write' — no asignando '.value'—, porque escribir en una celda
-        # es una operacion del modelo de memoria (comprueba el estado) y hay
-        # una implementacion nativa donde '.value' es solo lectura.
+        # con 'write' y no asignando '.value': escribir comprueba el estado de
+        # la celda, y en la celda nativa '.value' es de solo lectura
         for buffer, bloque in devolver:
             for i, celda in enumerate(bloque.cells):
                 celda.write(buffer[i])
@@ -87,12 +77,10 @@ def _wrap(fn_c: Any, params: List[Any], resultado: Any):
 
 
 def bind(image, *, dumps_dir: str, config: Optional[dict] = None) -> Report:
-    """Compila los ``#extern cpp`` de ``image`` y liga sus prototipos.
+    """Compila los ``#extern cpp`` de ``image`` y registra como intrínsecos los prototipos que liga.
 
-    Devuelve el reporte; no lanza y no registra nada si no hay bloques. Los
-    prototipos que no se puedan ligar quedan como estaban — puede que los
-    cumpla el host en Python (``__write__`` lo hace), y decidir eso no es de
-    este módulo.
+    No lanza: lo que falla va en el :class:`Report`. Los prototipos que no se
+    ligan quedan como estaban (puede cumplirlos el host en Python).
     """
     from ..interpreter import intrinsics
 
@@ -100,9 +88,7 @@ def bind(image, *, dumps_dir: str, config: Optional[dict] = None) -> Report:
     if not bloques:
         return Report()
 
-    # 'toolchain' es donde el esquema del yaml pone lo que el backend C++
-    # necesita para compilar y enlazar (ver docs/source/getting_started.md): las banderas de
-    # este puente son eso mismo, no una seccion nueva.
+    # las de los bloques primero: la última palabra la tiene quien compila
     flags = _requirements(image) + _banderas(config, "cpp")
     compilador = _compilador(config, "cpp")
     prototipos = _prototypes(image)
@@ -122,8 +108,7 @@ def bind(image, *, dumps_dir: str, config: Optional[dict] = None) -> Report:
         try:
             simbolo = getattr(lib, fn.name)
         except AttributeError:
-            # el .so no lo exporta: puede ser un prototipo del host en Python
-            # (asi se declara '__write__'), asi que no es un error de nadie.
+            # puede ser un prototipo del host en Python, como '__write__'
             continue
         params: List[Any] = []
         motivo: Optional[str] = None
@@ -141,8 +126,6 @@ def bind(image, *, dumps_dir: str, config: Optional[dict] = None) -> Report:
                 motivo = ("devuelve 'str': quien libera ese buffer es una "
                           "pregunta de propiedad todavia sin decidir")
             elif resultado is ctypes.c_void_p:
-                # antes se ligaba y suriaX recibia la direccion como un entero:
-                # un 'ptr' que no apunta a nada que el programa pueda usar
                 motivo = ("devuelve un puntero de C++: de quien es esa memoria "
                           "todavia no esta decidido")
         if motivo is not None:
@@ -155,7 +138,6 @@ def bind(image, *, dumps_dir: str, config: Optional[dict] = None) -> Report:
     return report
 
 
-# Nombres que archivos anteriores de este paquete usan al ejecutar y que
-# no podían importar al cargar sin formar un ciclo: se los da este archivo.
+# 'build' usa 'Report' al ejecutar y no puede importarlo sin un ciclo
 from . import build as _build_module  # noqa: E402
 _build_module.Report = Report

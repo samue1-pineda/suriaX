@@ -1,23 +1,8 @@
-"""El módulo de mensajes del HIR: construido del ``.proto``, sin dependencias.
+"""El módulo de mensajes del HIR (``pb.Module()``, ``pb.TypeKind``...), construido del ``.proto``.
 
-Antes esto generaba stubs con ``protoc`` y los cargaba con
-``google.protobuf``. Eso ataba la compilación a DOS instalaciones que se
-hacen por vías distintas —un binario del sistema y un paquete de pip— y que
-tienen que ser compatibles entre sí: el stub generado lleva dentro su versión
-de gencode y el runtime se niega a cargar uno más nuevo que él. Un ``protoc``
-36 con un ``protobuf`` 7.35 es una combinación perfectamente normal, y rompía
-la compilación entera en cuanto alguien tocaba el ``.proto``.
-
-Ahora los mensajes se construyen leyendo ``proto/hir.proto`` (:mod:`schema`)
-y se serializan a mano (:mod:`wire`). Es lo que el target web ya hacía —ver
-la cabecera de ``web/src/hir/wire.ts``, que da estas mismas razones— y
-significa que el ``.proto`` sigue siendo la fuente única sin necesitar nada
-instalado.
-
-La API que se expone es la que el proyecto usaba del stub y nada más: un
-constructor por mensaje (``pb.Module()``) y los tres enums con su
-``Value``/``Name``. Si algún día hiciera falta algo más, se añade aquí y se
-ve; con la reflexión de protobuf no se veía.
+Expone solo la parte de la API de un stub de ``protoc`` que el proyecto usa:
+un constructor por mensaje y los enums con ``Value``/``Name``. No necesita
+``protoc`` ni ``google.protobuf`` (ver ``docs/source/internals/hir.md``).
 """
 
 from __future__ import annotations
@@ -107,12 +92,10 @@ class _Constructor:
         self.DESCRIPTOR = _Descriptor(esquema.messages[nombre])
 
     def __call__(self, **campos) -> _wire.Message:
-        """Crea el mensaje. Los ``kwargs`` inicializan campos, como el stub.
+        """Crea el mensaje; los ``kwargs`` inicializan campos, como el stub.
 
-        Un campo REPETIDO se inicializa con una lista (``args=[...]``) y uno
-        de tipo ``map`` con un diccionario: asignarlos directamente no vale
-        —ni aquí ni en el stub— pero darlos al construir sí, y el proyecto lo
-        usa así.
+        Un campo repetido se da con una lista y un ``map`` con un dict
+        (asignarlos después no vale, igual que en el stub).
         """
         msg = _wire.Message(self._nombre, self._esquema, dueno=None)
         desc = self._esquema.messages[self._nombre]
@@ -135,9 +118,7 @@ _loaded: Optional[ModuleType] = None
 def load_hir_pb2() -> ModuleType:
     """El módulo de mensajes del HIR, construido una vez por proceso.
 
-    Conserva el nombre por compatibilidad con sus llamadores; ya no genera
-    ni carga ningún stub. Sigue lanzando :class:`StubGenerationError` si el
-    ``.proto`` no se puede leer, que es el único fallo que queda.
+    Lanza :class:`StubGenerationError` si el ``.proto`` no se puede leer.
     """
     global _loaded
     if _loaded is not None:
@@ -155,8 +136,7 @@ def load_hir_pb2() -> ModuleType:
         setattr(espacio, nombre, _Constructor(nombre, esquema))
     for nombre, items in esquema.enums.items():
         setattr(espacio, nombre, _Enum(nombre, items))
-        # los valores, también sueltos: es como se escriben en el .proto
-        # ('pb.NOMINAL') y como los nombran los otros lectores.
+        # los valores también sueltos ('pb.NOMINAL'), como en el .proto
         for item, numero in items.items():
             setattr(espacio, item, numero)
 

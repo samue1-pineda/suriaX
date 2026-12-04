@@ -1,22 +1,8 @@
-"""El ÍNDICE de un archivo: lo que un editor necesita para hover, ir a la
-definición y completar.
+"""El índice de un archivo para el editor (hover, ir a la definición, completar).
 
-Es un volcado de lo que la Semántica ya sabe, sin volver a calcular nada:
-
-- ``table.scopes`` guarda TODOS los scopes (con su padre y de quién son),
-  así que cada local sigue ahí después del análisis;
-- ``table.uses`` guarda, de cada símbolo, dónde se USA — lo anota quien
-  resuelve el nombre, que es el único que sabe a cuál de dos ``x`` apunta;
-- los miembros de un struct, las variantes de un enum y los métodos
-  (``table.dunders``) dicen qué va después de un ``.``.
-
-Un símbolo de una LIBRERÍA lleva su archivo: ir a la definición de
-``vec.make`` abre ``stdlib/array/vector.libsrx``.
-
-Límite conocido: un local se ubica por su FUNCIÓN, no por su bloque (los
-nodos del árbol no guardan dónde terminan). Completar ofrece lo declarado
-antes del cursor en la misma función; un nombre de un bloque ya cerrado
-también aparece.
+Vuelca lo que la Semántica ya sabe (``table.scopes``, ``table.uses``,
+miembros y ``table.dunders``) sin recalcular nada. Límite conocido: un local
+se ubica por su función, no por su bloque.
 """
 
 from __future__ import annotations
@@ -28,7 +14,7 @@ from suriax_ast.ast_walk import walk
 
 from .symbol_table import ScopeKind, Symbol, SymbolKind, SymbolTable
 
-#: versión de la FORMA de este JSON (súbela si cambia)
+#: versión de la forma de este JSON (súbela si cambia)
 INDEX_VERSION = 1
 
 
@@ -50,32 +36,26 @@ class _Builder:
                  libraries: dict) -> None:
         self.table = table
         self.path = path
-        # las lineas de cada archivo, para el comentario de una declaracion (el
-        # de este archivo es el buffer del editor; los de las librerias se leen
-        # una vez)
+        # el de este archivo es el buffer del editor; los de librerías se leen una vez
         self._lines: Dict[str, List[str]] = {path: source.splitlines()}
-        # alias del '#export' ('vector') -> ruta del archivo de la libreria
+        # alias -> ruta, sin distinguir mayúsculas: la unidad canónica puede
+        # ser 'IO' y el fuente escribir 'io'
         self.library_files: Dict[str, str] = {}
-        # (sin distinguir mayusculas: la unidad canonica puede ser 'IO' y el
-        # fuente escribir 'io')
         for unit, lib_path in libraries.items():
             self.library_files.setdefault(unit.rsplit(".", 1)[-1].lower(), lib_path)
             self.library_files.setdefault(unit.lower(), lib_path)
         self.symbols: List[dict] = []
         self.references: List[dict] = []
         self.members: Dict[str, List[int]] = {}
-        self._ids: Dict[int, int] = {}          # id(Symbol) -> indice
-        self._seen_refs: set = set()            # (ln, col, indice) ya anotados
+        self._ids: Dict[int, int] = {}          # id(Symbol) -> índice
+        self._seen_refs: set = set()            # (ln, col, índice) ya anotados
         self._signatures: Dict[tuple, str] = {}  # (ln, col) -> firma con nombres
 
-    # ------------------------------------------------------------------ #
     def run(self, program: ast.Program) -> None:
         self._collect_signatures(program)
-        # '#from lib #import f': el Symbol de 'f' es el DE LA LIBRERIA (su
-        # posicion es alla), aunque viva en el scope de este archivo. Va
-        # primero, con su archivo: el recorrido de los scopes ya no lo repite.
-        # Si 'f' es un submodulo ('#from io #import stdp'), su archivo es el
-        # suyo ('io/stdp.libsrx'), no la carpeta de la unidad.
+        # '#from lib #import f': el Symbol es el de la librería (su posición
+        # es allá); va primero, con su archivo, y el recorrido de scopes ya
+        # no lo repite. Un submódulo tiene su propio archivo.
         for node in program.items:
             if isinstance(node, ast.FromDirective) and node.unit:
                 symbol = self.table.global_scope.values.get(node.alias or node.name)
@@ -83,18 +63,15 @@ class _Builder:
                     file = (self._library_file(f"{node.unit}.{node.name}") or
                             self._library_file(node.unit))
                     self._add(symbol, file, node.lib)
-        # lo declarado en este archivo: el scope global y los de cada funcion
         for scope in self.table.scopes:
             container = self._container_of(scope)
             for symbol in scope.values.values():
                 self._add(symbol, self.path, container)
             for symbol in scope.types.values():
                 self._add(symbol, self.path, container)
-        # lo que traen los imports, con el archivo de su libreria
         for symbol in list(self.table.global_scope.values.values()):
             if symbol.kind is SymbolKind.IMPORT and symbol.members:
                 self._add_library(symbol, symbol.name)
-        # metodos ('x.m()'): locales y de las librerias
         for (owner, name), symbol in self.table.dunders.items():
             file = self._file_of_owner(owner)
             index = self._add(symbol, file, owner, kind="method")
@@ -105,20 +82,17 @@ class _Builder:
             if index is None:
                 continue
             for ln, col in uses:
-                # 'a += 1' es 'a = a + 1': las dos 'a' del arbol salen del
-                # mismo sitio del fuente, y el editor ve una sola
+                # 'a += 1' es 'a = a + 1': dos 'a' en el árbol, una en el fuente
                 if (ln, col, index) in self._seen_refs:
                     continue
                 self._seen_refs.add((ln, col, index))
                 self.references.append({"line": ln, "column": col, "symbol": index})
 
-    # ------------------------------------------------------------------ #
     def _add(self, symbol: Symbol, file: str, container: str, *,
              kind: Optional[str] = None, with_doc: bool = True) -> Optional[int]:
         if id(symbol) in self._ids:
             return self._ids[id(symbol)]
-        # un parametro de tipo ('T') se registra como un tipo opaco: no es algo
-        # que se declare ni se use como un nombre corriente
+        # un parámetro de tipo ('T') no es un nombre que se declare ni se use
         if symbol.kind is SymbolKind.TYPE and symbol.visibility == "internal" \
                 and symbol.type is not None and symbol.type.name == symbol.name:
             return None
@@ -136,15 +110,14 @@ class _Builder:
         detail = self._detail(symbol, file)
         if detail:
             entry["detail"] = detail
-        # un parametro, o un campo escrito en la misma linea que su struct, no
-        # tiene comentario propio: el de arriba es el de quien lo declara
+        # un parámetro, o un campo en la línea de su struct, no tiene
+        # comentario propio: el de arriba es de quien lo declara
         if with_doc and file and symbol.kind is not SymbolKind.PARAM:
             doc = self._doc_above(self._lines_of(file), symbol.ln)
             if doc:
                 entry["doc"] = doc
         self.symbols.append(entry)
-        # lo que va despues de un '.': los campos de un struct, las variantes
-        # de un enum y los exports de un import
+        # lo que va después de un '.'
         if symbol.members and symbol.kind in (SymbolKind.STRUCT, SymbolKind.ENUM):
             owner = symbol.type_name or symbol.name
             for member in symbol.members.values():
@@ -155,9 +128,8 @@ class _Builder:
         return index
 
     def _add_library(self, import_symbol: Symbol, prefix: str) -> None:
-        """Los exports de un import, con el archivo de su libreria: se busca
-        por la UNIDAD (el tipo del import: 'array.vector') y, si no, por el
-        nombre ('stdp', un submodulo). Si no se sabe, sin archivo: mejor que
+        """Los exports de un import, con el archivo de su librería (por la
+        unidad y, si no, por el nombre). Si no se sabe, sin archivo: mejor que
         uno equivocado."""
         unidad = import_symbol.type.name if import_symbol.type is not None else None
         file = self._library_file(unidad or "") or self._library_file(prefix)
@@ -170,8 +142,7 @@ class _Builder:
                 self.members.setdefault(prefix, []).append(index)
 
     def _file_of_owner(self, owner: str) -> str:
-        """El archivo donde se declara un tipo CANONICO: 'vector.Vector' es
-        de la libreria 'vector'; 'Punto', sin unidad, de este archivo."""
+        """El archivo que declara un tipo canónico ('vector.Vector' -> librería 'vector')."""
         if "." not in owner:
             return self._library_file(owner) or self.path
         return self._library_file(owner.rsplit(".", 1)[0]) or self.path
@@ -180,16 +151,15 @@ class _Builder:
         return self.library_files.get(unit.lower(), "")
 
     def _container_of(self, scope) -> str:
-        """La funcion (o el test) a la que pertenece un scope, o ''."""
+        """La función (o el test) a la que pertenece un scope, o ''."""
         while scope is not None and scope.kind is not ScopeKind.FUNCTION:
             scope = scope.parent
         if scope is None:
             return ""
         return scope.label.split(" ", 1)[-1] if scope.label else ""
 
-    # ------------------------------------------------------------------ #
     def _collect_signatures(self, program: ast.Program) -> None:
-        """La firma de cada funcion, con los NOMBRES de sus parametros (el
+        """La firma de cada función con los nombres de sus parámetros (el
         Symbol solo guarda los tipos)."""
         for node in walk(program):
             if isinstance(node, ast.FunctionDecl):
@@ -215,15 +185,15 @@ class _Builder:
             try:
                 with open(file, encoding="utf-8") as fh:
                     self._lines[file] = fh.read().splitlines()
-            except OSError:        # una carpeta (un paquete), o ya no esta
+            except OSError:        # una carpeta (un paquete), o ya no está
                 self._lines[file] = []
         return self._lines[file]
 
     @staticmethod
     def _doc_above(lines: List[str], ln: int) -> str:
-        """El comentario pegado ENCIMA de la declaracion: lineas '//' seguidas
+        """El comentario pegado encima de la declaración: líneas '//' seguidas
         o un bloque '/- ... -/' que termina justo arriba."""
-        i = ln - 2                       # la linea anterior, en base 0
+        i = ln - 2                       # la línea anterior, en base 0
         if i < 0 or i >= len(lines):
             return ""
         anterior = lines[i].strip()

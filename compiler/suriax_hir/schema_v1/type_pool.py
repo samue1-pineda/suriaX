@@ -7,13 +7,11 @@ from .versions import SCHEMA_V1
 
 
 def type_key(tipo) -> str:
-    """La identidad ESTRUCTURAL de un ``Type``: la clave del pool al normalizar.
+    """La identidad estructural de un ``Type``: la clave del pool al normalizar.
 
-    Es, carácter a carácter, la de ``backend/src/view.cpp::type_key`` (el
-    normalizador C++ deduplica con ella); ``web/src/hir/schema.typeKey``
-    agrupa igual salvo que escribe el tipo vacío como ``""``. Distingue lo
-    mismo que los bytes del ``Type``: un ``inner`` presente pero vacío no es
-    un ``inner`` ausente.
+    Coincide carácter a carácter con ``backend/src/view.cpp::type_key``
+    (``web/src/hir/schema.typeKey`` agrupa igual). Un ``inner`` presente pero
+    vacío no es un ``inner`` ausente.
     """
     interior = type_key(tipo.inner) if tipo.HasField("inner") else ""
     argumentos = ",".join(type_key(a) for a in tipo.args)
@@ -28,12 +26,8 @@ def _mix(msg, campo: str) -> str:
 
 
 def with_type_pool(module):
-    """``module`` en la forma de hoy (con pool), para quien necesita LEERLO.
-
-    Un v2 se devuelve tal cual; de un v1 se devuelve una copia normalizada (el
-    original no se toca). Lo usa la vista legible del emisor con
-    ``--hir-schema 1``.
-    """
+    """``module`` con pool, para leerlo: un v2 tal cual, un v1 como copia
+    normalizada (lo usa la vista legible con ``--hir-schema 1``)."""
     if module.schema_version != SCHEMA_V1:
         return module
     from ..emmit_IR import serialize
@@ -43,8 +37,8 @@ def with_type_pool(module):
     return normalize_v1(copia)
 
 
-# Nombres que archivos anteriores de este paquete usan al ejecutar y que
-# no podían importar al cargar sin formar un ciclo: se los da este archivo.
+# 'normalize' necesita _mix y type_key al ejecutar y no puede importarlos al
+# cargar sin formar un ciclo.
 from . import normalize as _normalize_module  # noqa: E402
 _normalize_module._mix = _mix
 _normalize_module.type_key = type_key

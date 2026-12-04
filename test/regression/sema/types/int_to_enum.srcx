@@ -1,0 +1,6 @@
+// Regla: un int no es un enum.
+#from io #import stdp
+struct { int x; } P;
+struct { int x; } Q;
+enum Color { ROJO, VERDE };
+fn main() -> int { var Color c = 1; return 0; }   // ERROR: AST006

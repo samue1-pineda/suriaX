@@ -9,37 +9,29 @@ from suriax_sema.symbol_table import Symbol, SymbolKind as PySymbolKind, SymbolT
 class SymbolsEmitMixin:
     __slots__ = ()
 
-    # ------------------------------------------------------------------ #
-    # tabla de simbolos
-    # ------------------------------------------------------------------ #
     def _emit_symbol_table(self, table: SymbolTable, msg) -> None:
         for name, sym in table.global_scope.types.items():
             self._emit_symbol(sym, msg.types[name])
         for name, sym in table.global_scope.values.items():
             self._emit_symbol(sym, msg.values[name])
-        # la clave es la TERNA (dueno, kind, nombre): los hooks del
-        # vocabulario fijo la cierran con "" porque el 'kind' ya los
-        # distingue; los declarados por el proyecto (EXTENDED) necesitan el
-        # nombre — sin el, dos hooks de usuario del mismo tipo colisionarian.
+        # clave (dueño, kind, nombre); el nombre es "" en el vocabulario fijo
         for (owner, kind, name), sym in table.hooks.items():
             entry = msg.hooks.add()
             entry.owner_type = owner
             entry.kind = self._hook_kind[kind]
             if name:
                 entry.hook_name = name
-            # procedencia: de que extension salio este vocabulario. Solo sirve
-            # para que un diagnostico lo diga; el despacho no la mira.
+            # solo para diagnósticos; el despacho no la mira
             if sym.hook_module:
                 entry.extension = sym.hook_module
             self._emit_symbol(sym, entry.symbol)
-        # tabla de conversiones: la clave (origen, destino) es derivable de
-        # la firma de cada Symbol (param_types[0] -> type), no se duplica.
+        # la clave (origen, destino) se deriva de la firma: no viaja
         for cast_sym in table.casts.values():
             self._emit_symbol(cast_sym, msg.casts.add())
 
     def _emit_symbol(self, sym: Symbol, msg) -> None:
         kind = self._symbol_kind.get(sym.kind)
-        if kind is None:  # DUNDER: no llega aqui, se emite por otra via
+        if kind is None:  # DUNDER
             self.errors.append(HIRError.HIRUnsupportedInstructionError(
                 f"el simbolo '{sym.name}' es de una clase que el esquema HIR no "
                 f"transporta ({sym.kind.name}). Es un fallo del compilador.",
@@ -59,8 +51,7 @@ class SymbolsEmitMixin:
             for t in sym.param_types:
                 self._emit_type(t, msg.param_types.add())
         if sym.members and sym.kind is not PySymbolKind.IMPORT:
-            # un IMPORT viaja OPACO: sus exports viven en el .phir de su
-            # propia unidad (Module.libraries) — no se re-embeben aqui.
+            # un IMPORT viaja opaco: sus exports están en el .phir de su unidad
             for name, member in sym.members.items():
                 self._emit_symbol(member, msg.members[name])
         if sym.hook_kind is not None:

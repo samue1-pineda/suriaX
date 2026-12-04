@@ -1,0 +1,3 @@
+// Regla: un indice es un int.
+#from io #import stdp
+fn main() -> int { var str s = "abc"; var char c = s["a"]; return 0; }   // ERROR: AST006

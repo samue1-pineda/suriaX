@@ -1,57 +1,9 @@
-/- collections.dictionary — un DICCIONARIO genérico: claves K a valores V.
-
-     var dic.Dictionary<str, int> d = dic.make<str, int>(8);
-     d.put("uno", 1);          // agrega o reemplaza
-     d.get("uno");             // 1 (excepciones.NoEncontrado si no está)
-     d.contains("dos");        // false
-     d.remove("uno"); d.len(); // true si estaba; cuántas claves hay
-     d.get_or("dos", 0);       // el valor, o 0 si no está (no lanza)
-     d.keys(); d.values();     // vectores con las claves y sus valores
-     d.items();                // los dos juntos: un vec.Vector<pr.Pair<K, V>>
-     d.at("uno");              // PRESTA el valor (un 'V ptr'), sin copiarlo
-     d.at_mut("uno");          // lo presta para MODIFICARLO (un 'V ptr mutable')
-     d.take("uno");            // lo SACA: la clave se quita y el valor es tuyo
-
- 'get' entrega una COPIA del valor: cambiarla no toca el diccionario. Para
- cambiar un valor en su sitio, 'at_mut' (el puntero deja de valer si el
- diccionario crece o la clave se quita: usarlo después es RT003).
-
- QUÉ PUEDE SER CLAVE: lo que tiene un hash y una igualdad.
-   - 'int', 'bool', 'char', 'str' y un enum sin payload: nativos.
-   - Un struct con el hook '__hash__'. La igualdad ya la tiene: '==' entre
-     structs compara campo a campo (un campo puntero, por su dirección).
-     '__eq__' solo hace falta si "iguales" NO
-     es "mismos campos" (una clave que ignora mayúsculas, por ejemplo), y
-     entonces '__hash__' tiene que seguir la misma regla: dos claves iguales
-     dan el mismo hash. Sin '__hash__' es RT011 al usarlo.
-   - 'float' no: NaN no es igual a sí mismo.
-
- CÓMO ESTÁ HECHO: direccionamiento abierto con sondeo lineal. Tres bloques
- de 'mem' del mismo tamaño —las claves, los valores y el ESTADO de cada
- casilla (libre, ocupada o borrada)—, y la casilla de una clave es
- 'hash(clave) & (cap - 1)': la capacidad es siempre una potencia de 2, así
- que el '&' hace de módulo sin dividir. Si la casilla está ocupada por otra
- clave se prueba la siguiente.
-
- Borrar deja una LÁPIDA (estado BORRADA) y no una casilla libre: una
- búsqueda se detiene en la primera libre, y si 'remove' la dejara libre, una
- clave que se guardó más adelante porque esta estaba ocupada ya no se
- encontraría.
-
- Cuando las casillas en uso (ocupadas + lápidas) pasan de 3/4 se duplica la
- capacidad y se vuelve a insertar todo: así una búsqueda casi siempre
- termina en una o dos casillas.
-
- EL ORDEN de 'keys()' es el de las casillas, que depende del hash: no es el
- de inserción. Es el mismo en el intérprete y en la VM (los dos calculan el
- mismo hash), pero cambia si cambia la capacidad.
-
- VALORES CON DESTRUCTOR: el diccionario es su dueño y los destruye al
- morir, al reemplazarlos ('put' sobre una clave que ya estaba) y al quitarlos
- ('remove'). Lo que COPIARIA un valor —'get', 'get_or', 'values()', 'items()'—
- es SEM038 con un valor así: para leerlo, 'at'; para quedárselo, 'take'. Una
- CLAVE con destructor no se admite (buscar copia la clave: SEM038).
--/
+// collections.dictionary: 'Dictionary<K, V>', un diccionario genérico por hash (direccionamiento abierto).
+//
+// Una clave necesita hash e igualdad: nativos en int, bool, char, str y los
+// enums sin payload; un struct necesita '__hash__' (RT011 sin él). El orden
+// de 'keys()' es el de las casillas, no el de inserción. El diccionario es
+// dueño de sus valores: lo que copiaría uno con destructor es SEM038.
 
 #import mem
 #import array.vector as vec
@@ -62,13 +14,14 @@ internal const int LIBRE = 0;
 internal const int OCUPADA = 1;
 internal const int BORRADA = 2;
 
+// Claves 'K' a valores 'V'. Se crea con 'make'.
 public struct {
-    K ptr mutable keys;       // la clave de cada casilla
-    V ptr mutable values;     // su valor, en la misma casilla
+    K ptr mutable keys;
+    V ptr mutable values;
     int ptr mutable states;   // LIBRE, OCUPADA o BORRADA
-    int len;                  // claves guardadas
-    int cap;                  // casillas (siempre una potencia de 2)
-    int tombstones;           // lápidas
+    int len;
+    int cap;                  // siempre una potencia de 2
+    int tombstones;
 } Dictionary<K, V>;
 
 // Un bloque de 'n' estados, todos LIBRE.
@@ -124,7 +77,7 @@ public fn make<K, V>(int capacity) -> Dictionary<K, V> {
         self.len = self.len + 1;
     }
 
-    // El valor de 'key' (excepciones.NoEncontrado si no está).
+    // Una COPIA del valor de 'key'. Lanza NoEncontrado si no está.
     fn get(Dictionary<K, V> ptr self, K key) -> V {
         var int i = self.slot_of(key);
         if (i < 0) {
@@ -133,7 +86,7 @@ public fn make<K, V>(int capacity) -> Dictionary<K, V> {
         return self.values[i];
     }
 
-    // PRESTA el valor de 'key': un puntero al que está guardado, sin copiarlo.
+    // PRESTA el valor de 'key', sin copiarlo. Lanza NoEncontrado si no está.
     fn at(Dictionary<K, V> ptr self, K key) -> V ptr {
         var int i = self.slot_of(key);
         if (i < 0) {
@@ -142,15 +95,9 @@ public fn make<K, V>(int capacity) -> Dictionary<K, V> {
         return &self.values[i];
     }
 
-    // PRESTA el valor de 'key' para MODIFICARLO: un 'V ptr mutable' al que
-    // está guardado ('d.at_mut("a").push(1)' con valores 'vec.Vector<int>').
-    // Es la única forma de cambiarlo en su sitio: 'get' entrega una COPIA.
-    // excepciones.NoEncontrado si la clave no está.
-    //
-    // El préstamo deja de valer si el diccionario CRECE (un 'put' de una
-    // clave nueva puede reservar otras casillas y mover todo), si la clave se
-    // quita ('remove', 'take') o si el diccionario muere: usarlo después es
-    // RT003. Pídelo justo antes de usarlo, no lo guardes.
+    // PRESTA el valor de 'key' para modificarlo en su sitio. El préstamo deja
+    // de valer si el diccionario crece, si la clave se quita o si muere
+    // (usarlo después es RT003). Lanza NoEncontrado si la clave no está.
     fn at_mut(Dictionary<K, V> ptr mutable self, K key) -> V ptr mutable {
         var int i = self.slot_of(key);
         if (i < 0) {
@@ -160,7 +107,7 @@ public fn make<K, V>(int capacity) -> Dictionary<K, V> {
     }
 
     // SACA el valor de 'key' (la clave se quita): el que lo recibe es su
-    // único dueño.
+    // único dueño. Lanza NoEncontrado si no está.
     fn take(Dictionary<K, V> ptr mutable self, K key) -> V {
         var int i = self.slot_of(key);
         if (i < 0) {
@@ -232,8 +179,7 @@ public fn make<K, V>(int capacity) -> Dictionary<K, V> {
         self.tombstones = 0;
         var int i = 0;
         while (i < antes) {
-            // se MUEVEN: cada clave y cada valor sigue con un solo dueño, y
-            // los bloques viejos se sueltan vacíos
+            // se mueven: los bloques viejos se sueltan vacíos
             if (estados[i] == OCUPADA) {
                 self.put(mem.take<K>(claves, i), mem.take<V>(valores, i));
             };
@@ -246,34 +192,16 @@ public fn make<K, V>(int capacity) -> Dictionary<K, V> {
 }
 
 @impl Dictionary<K, V> {
-    // Una COPIA del valor de 'key', o 'default' si la clave no está: como
-    // 'get', pero la ausencia no es un error. No cambia el diccionario (la
-    // clave no se agrega).
-    //
-    //   var int n = counts.get_or(word, 0);
-    //   counts.put(word, n + 1);
-    //
-    // Con un 'V' que tiene destructor es SEM038 en la llamada, igual que
-    // 'get': devolver el valor guardado lo COPIA (serían dos dueños). Y no
-    // hay forma de devolver a veces un préstamo y a veces el 'default', que
-    // es de quien llama (y pasarlo exige 'move', SEM032). Para esos:
-    // 'contains' y luego 'at' (leer) o 'take' (quedárselo).
+    // Una COPIA del valor de 'key', o 'default' si la clave no está (no la
+    // agrega). Con un 'V' con destructor es SEM038: 'contains' y luego 'at'.
     fn get_or(Dictionary<K, V> ptr self, K key, V default) -> V {
         var int i = self.slot_of(key);
         if (i < 0) { return default; };
         return self.values[i];
     }
 
-    // Las claves CON sus valores: un 'pr.Pair<K, V>' por clave ('key',
-    // 'value'), en el mismo orden que 'keys()' (el de las casillas, no el
-    // de inserción). Son COPIAS, como 'keys()' y 'values()': el vector
-    // nuevo es independiente del diccionario.
-    //
-    //   var vec.Vector<pr.Pair<str, int>> all = d.items();
-    //   all.sort_by(lambda (pr.Pair<str, int> ptr a, pr.Pair<str, int> ptr b) -> int:
-    //       b.value - a.value);
-    //
-    // Con un 'V' que tiene destructor es SEM038 en la llamada, como 'values()'.
+    // Las claves con sus valores, un 'pr.Pair<K, V>' por clave, en el orden de
+    // 'keys()'. Son copias: con un 'V' con destructor es SEM038.
     fn items(Dictionary<K, V> ptr self) -> vec.Vector<pr.Pair<K, V>> {
         var vec.Vector<pr.Pair<K, V>> out = vec.dynamic<pr.Pair<K, V>>(self.len);
         var int i = 0;

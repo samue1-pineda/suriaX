@@ -1,0 +1,4 @@
+// Regla: un argumento tiene el tipo del parametro.
+#from io #import stdp
+fn f(int n) -> int { return n; }
+fn main() -> int { return f("a"); }   // ERROR: AST006

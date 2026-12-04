@@ -15,23 +15,13 @@ def _from_pool(pool: list, tid: int):
     return pool[tid]
 
 
-# --------------------------------------------------------------------------- #
-# esquema 1 -> forma del esquema 2 (los lectores, al cargar)
-# --------------------------------------------------------------------------- #
-
 def normalize_v1(module):
-    """Convierte EN SITIO un ``Module`` del esquema 1 a la forma de hoy.
+    """Convierte en sitio un ``Module`` del esquema 1 a la forma con pool.
 
-    Construye ``Module.types`` desde los tipos inline (con la entrada 0 vacía
-    = "sin tipo", y sin repetir: dos tipos iguales comparten entrada, igual
-    que en el emisor) y pone cada índice en su sitio; los inline se quitan.
-    ``schema_version`` se CONSERVA en 1: dice qué se leyó, y ningún consumidor
-    decide nada por ella después de cargar. (Quien quiera re-serializar el
-    resultado tiene que ponerle 2: con 1 y un pool sería un archivo que mezcla
-    los dos esquemas, y los lectores lo rechazan; no se degrada en silencio.)
-
-    Devuelve el mismo ``module``. Lanza :class:`SchemaV1Error` si el archivo
-    mezcla los dos esquemas.
+    Construye ``Module.types`` (entrada 0 = sin tipo, sin repetidos) y
+    sustituye los tipos inline por índices. ``schema_version`` se conserva
+    en 1: para re-serializar hay que ponerle 2. Devuelve el mismo ``module``;
+    lanza :class:`SchemaV1Error` si el archivo mezcla los dos esquemas.
     """
     if module.schema_version != SCHEMA_V1:
         raise SchemaV1Error(
@@ -78,7 +68,7 @@ def normalize_v1(module):
     return module
 
 
-# Nombres que archivos anteriores de este paquete usan al ejecutar y que
-# no podían importar al cargar sin formar un ciclo: se los da este archivo.
+# 'downgrade' necesita _from_pool al ejecutar y no puede importarlo al
+# cargar sin formar un ciclo.
 from . import downgrade as _downgrade_module  # noqa: E402
 _downgrade_module._from_pool = _from_pool

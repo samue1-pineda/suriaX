@@ -1,18 +1,10 @@
-"""El formato de texto de protobuf (--hir-text)."""
+"""El formato de texto de protobuf (``--hir-text``), igual al de ``text_format.MessageToString``."""
 
 from __future__ import annotations
 
 from typing import Any, List
 from ..schema import DEFAULTS
 
-
-# --------------------------------------------------------------------------- #
-# el formato de TEXTO
-# --------------------------------------------------------------------------- #
-# La vista legible del HIR ('--emit-hir --text', el playground, el golden).
-# Es el mismo formato que imprime 'text_format.MessageToString' de protobuf,
-# reproducido aqui por la misma razon que el resto del modulo: era la ultima
-# llamada que ataba el proyecto a la libreria.
 
 _ESCAPES = {
     ord("\n"): "\\n", ord("\r"): "\\r", ord("\t"): "\\t",
@@ -21,12 +13,8 @@ _ESCAPES = {
 
 
 def _quoted(texto: str) -> str:
-    """Una cadena como la escribe protobuf: comillas dobles y escapes de C.
-
-    Los bytes no imprimibles salen en OCTAL (``\\303``), no en hexadecimal ni
-    como el carácter: es lo que hace 'text_format', y el volcado tiene que
-    coincidir byte a byte con el que se guardó como golden.
-    """
+    """Una cadena como la escribe protobuf: comillas dobles, escapes de C y
+    los bytes no imprimibles en octal (``\\303``), como ``text_format``."""
     salida = ['"']
     for byte in texto.encode("utf-8"):
         if byte in _ESCAPES:
@@ -71,9 +59,7 @@ def message_to_text(msg: "Message", sangria: int = 0) -> str:
                 lineas.append(f"{espacio}}}")
             continue
         clase = esq.kind_of(desc.type)
-        # la MISMA regla de presencia que al serializar: un escalar que vale
-        # su default no esta, salvo dentro de un 'oneof'. Sin esto el texto
-        # mostraria campos que el .phir no lleva.
+        # misma regla de presencia que al serializar
         if not desc.repeated and clase != "message" and desc.oneof is None:
             defecto = 0 if clase == "enum" else DEFAULTS[desc.type]
             if valor == defecto:

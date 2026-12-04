@@ -1,0 +1,6 @@
+// Regla: comparar un enum con un int.
+#from io #import stdp
+struct { int x; } P;
+struct { int x; } Q;
+enum Color { ROJO, VERDE };
+fn main() -> int { var bool b = Color.ROJO == 0; return 0; }   // ERROR: AST006

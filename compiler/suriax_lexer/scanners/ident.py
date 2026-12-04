@@ -1,22 +1,7 @@
-"""Scanner de identificadores, palabras reservadas y "dunder" (``__foo__``).
+"""Scanner de identificadores, palabras reservadas y nombres ``__x__`` (``DUNDER``).
 
-Reconoce un identificador segun las reglas Unicode del lenguaje
-(``XID_Start`` / ``XID_Continue``) y, con una unica busqueda en la tabla
-:data:`include.t_types.KEYWORDS`, decide si es una palabra reservada o un
-``IDENTIFIER`` de usuario.
-
-Un identificador con la FORMA ``__x__`` (empieza y termina en ``__``, con al
-menos un caracter dentro) se reconoce como ``DUNDER`` en vez de
-``IDENTIFIER``. El lexer es deliberadamente **permisivo**: reconoce la forma
-para CUALQUIER nombre, sin validar contra una lista cerrada (a diferencia de
-``DIRECTIVES`` en ``c_dir.py``). El significado de cada nombre concreto
-(``free``/``make``/``sizeof`` como *hooks* de tipo, u otros a futuro) lo
-decide la fase Semantica -- anadir un hook nuevo no vuelve a tocar el lexer
-(ver ``semantic/hooks/`` y ``docs/source/internals/design_principles.md`` secc. 2: "anadir
-capacidades rara vez implica anadir tokens"). ``Token.value`` para un
-``DUNDER`` es el nombre YA SIN los guiones (``"free"`` para ``__free__``).
-
-Recibe el objeto ``Lexer`` (estado compartido) y avanza sobre el.
+Un ``DUNDER`` se reconoce por la forma, para cualquier nombre; su
+``Token.value`` es el nombre sin los guiones (``"free"`` para ``__free__``).
 """
 
 from __future__ import annotations
@@ -39,6 +24,7 @@ def is_ident_continue(ch: str) -> bool:
 
 
 def scan(lx) -> Token:
+    """Lee un identificador y lo clasifica: ``DUNDER``, palabra reservada o ``IDENTIFIER``."""
     src = lx.source
     n = lx.length
     start = lx.pos

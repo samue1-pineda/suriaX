@@ -1,38 +1,20 @@
-/**
- * El estado del módulo en curso: su pool de tipos (esquema 2) o el pool que
- * se va formando (esquema 1), y las consultas que resuelven un tipo con él.
- */
+// El estado del módulo en curso: su pool de tipos (esquema 2) o el que se va formando (esquema 1).
 import { type Type, typeKey } from "../schema.ts";
 import { Reader } from "../wire.ts";
 import { HIRLoadError } from "./common.ts";
 import { decodeType } from "./symbols.ts";
 
 /**
- * Pool de tipos del módulo que se está decodificando (esquema v2).
- *
- * Vive en el módulo, y no como parámetro de las ~40 funciones de decodificado,
- * a propósito: el pool es una propiedad del `Module` que se está leyendo, no
- * de cada nodo, y pasarlo a mano habría tocado toda la superficie del lector
- * para no cambiar ni una de sus formas de salida. `decodeModule` lo instala y
- * lo restaura, así que anidar decodificados es seguro.
- *
- * Lo importante: el pool NO se filtra al resto del backend. `Expr.restype`
- * sigue siendo un `Type | null` ya resuelto, así que el DCE, el lowering y los
- * emisores no saben —ni tienen por qué saber— que el HIR los pliega.
+ * Pool de tipos del módulo que se está decodificando (esquema 2). Lo instala
+ * y restaura `decodeModule`; no sale del lector: `restype` ya es un `Type`.
  */
 export const pools: Pools = { type: [], v1: null };
 
 /**
  * ESQUEMA 1: el pool que se va formando con los tipos inline, o `null` si el
- * módulo en curso es del 2. Mismo patrón que `pools.type` (lo instala y
- * restaura `decodeModule`).
- *
- * El modelo no expone el pool —`restype` & co. ya son `Type`—, pero
- * `EnumItem.payloadTypeIds` sí son índices. Para que un v1 se decodifique al
- * MISMO módulo que su v2, los tipos inline entran al pool en el orden del
- * emisor (`emmit_IR._type_id`): el de cada nodo antes que el de sus hijos y,
- * en una lambda, parámetros, retorno y cuerpo (ver `prescanLambdaV1`). Es la
- * misma regla que `compiler/suriax_hir/schema_v1/` y `backend/src/schema_v1.cpp`.
+ * módulo es del 2. Los tipos entran en el orden del emisor (el de cada nodo
+ * antes que el de sus hijos; ver `prescanLambdaV1`), para que un v1 dé los
+ * mismos índices que su v2.
  */
 interface Pools {
   /** El pool de tipos del módulo en curso (esquema 2). */
@@ -42,12 +24,8 @@ interface Pools {
 }
 
 /**
- * Primera pasada: la versión del esquema (campo 1) y el pool (campo 6).
- *
- * Hace falta porque los `items` (campo 4) van antes que el pool en el wire, y
- * un nodo no se puede resolver sin él; y porque un nodo del esquema 1 se lee
- * distinto (tipo inline). Saltar el resto es barato: de un campo delimitado
- * solo se lee la longitud y se avanza.
+ * Primera pasada: la versión (campo 1) y el pool (campo 6), que en el wire va
+ * después de los `items` y hace falta para leerlos.
  */
 export function scanHeader(bytes: Uint8Array): { version: number; pool: (Type | null)[] } {
   const pool: (Type | null)[] = [];

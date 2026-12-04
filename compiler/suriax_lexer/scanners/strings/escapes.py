@@ -16,12 +16,10 @@ _ESCAPES = {
 
 
 def _string_end(src: str, n: int, pos: int) -> int:
-    """Posicion tras el cierre del string actual (recuperacion de errores).
+    """Posición tras la ``"`` de cierre (o el fin de línea): donde reanudar tras un error.
 
-    Avanza desde ``pos`` hasta justo despues de la comilla de cierre ``"`` o,
-    si no la hay, hasta el fin de linea. Asi, ante un error *dentro* de un
-    string ya abierto, el lexer reanuda en un limite sano y no interpreta el
-    resto del literal como codigo (evita errores en cascada).
+    Reanudar dentro del literal leería su resto como código y daría errores
+    en cascada.
     """
     while pos < n and src[pos] != "\n":
         if src[pos] == "\\":

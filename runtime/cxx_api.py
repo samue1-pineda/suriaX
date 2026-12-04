@@ -1,18 +1,6 @@
-"""API general para cargar y llamar módulos C++ generados con pybind11.
+"""Carga y llama módulos nativos (pybind11) compilados bajo ``runtime/<módulo>/build``.
 
-Punto de entrada ÚNICO del runtime hacia cualquier módulo nativo. No está
-acoplada a ningún módulo concreto: descubre las bibliotecas compiladas bajo
-``runtime/<modulo>/build`` (p. ej. ``logic_mem/build/memory_c*.so``), las
-carga y las cachea.
-
-El primer consumidor es el backend de memoria real (`memory_c`), pero la VM
-de bytecode/JIT y el backend LLVM IR/WASM usarán exactamente la misma API::
-
-    from runtime.cxx_api import api
-
-    mem = api.load("memory_c")     # módulo envuelto y cacheado
-    print(mem.banner())            # acceso por atributo
-    api.call("memory_c", "banner") # o llamada explícita
+Uso: ``api.load("memory_c").banner()`` o ``api.call("memory_c", "banner")``.
 """
 
 from __future__ import annotations
@@ -43,9 +31,11 @@ class CxxModule:
         return self._module
 
     def has(self, symbol: str) -> bool:
+        """``True`` si el módulo expone ``symbol``."""
         return hasattr(self._module, symbol)
 
     def call(self, function_name: str, *args: Any, **kwargs: Any) -> Any:
+        """Llama a ``function_name``; ``AttributeError``/``TypeError`` si no existe o no es invocable."""
         fn = getattr(self._module, function_name, None)
         if fn is None:
             raise AttributeError(
@@ -56,7 +46,6 @@ class CxxModule:
         return fn(*args, **kwargs)
 
     def __getattr__(self, item: str) -> Any:
-        # Sólo se invoca si `item` no está en el __dict__ de la instancia.
         try:
             return getattr(self._module, item)
         except AttributeError as exc:
@@ -80,16 +69,15 @@ class CxxAPI:
         self._cache: dict[str, CxxModule] = {}
         self._extra_dirs: list[Path] = [Path(d) for d in (search_dirs or ())]
 
-    # -- resolución de rutas -------------------------------------------------
     def add_search_dir(self, directory: Path | str) -> None:
         """Registra un directorio extra donde buscar módulos nativos."""
         self._extra_dirs.insert(0, Path(directory))
 
     def _candidate_dirs(self) -> list[Path]:
-        base = Path(__file__).resolve().parent  # .../runtime
+        base = Path(__file__).resolve().parent
         dirs = [
             *self._extra_dirs,
-            *sorted(base.glob("*/build")),  # runtime/<modulo>/build
+            *sorted(base.glob("*/build")),
             base / "build",
             base,
             Path(sys.prefix) / "lib",
@@ -103,9 +91,8 @@ class CxxAPI:
                 ordered.append(directory)
         return ordered
 
-    # -- carga ---------------------------------------------------------------
     def load(self, module_name: str) -> CxxModule:
-        """Carga (o recupera de caché) un módulo nativo por nombre."""
+        """Carga (o recupera de caché) un módulo nativo por nombre; ``ImportError`` si no está."""
         cached = self._cache.get(module_name)
         if cached is not None:
             return cached
@@ -133,7 +120,6 @@ class CxxAPI:
             "mismo intérprete de Python que estás usando para importarlo."
         )
 
-    # -- invocación ----------------------------------------------------------
     def call(
         self, module_name: str, function_name: str, *args: Any, **kwargs: Any
     ) -> Any:
@@ -149,7 +135,6 @@ api = CxxAPI()
 
 
 if __name__ == "__main__":
-    # Smoke-test: importa la API, carga el backend de memoria y muestra su
-    # mensaje de confirmación. Prueba de vida del puente pybind11.
+    # prueba de vida del puente pybind11
     memory = api.load("memory_c")
     print(memory.banner())

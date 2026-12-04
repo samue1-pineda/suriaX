@@ -1,9 +1,7 @@
-"""La configuración: variables de entorno, leídas UNA vez.
+"""La configuración del playground: variables de entorno, leídas UNA vez.
 
-El servidor solo sabe leer variables de entorno, que es como las inyecta
-cualquier plataforma; el ``.env`` es para correrlo sin exportar nada a mano.
-Todo lo configurable está aquí para que la lista de ``.env.example`` y la del
-README se puedan comparar contra un solo archivo.
+Todo lo configurable está aquí, para comparar contra un solo archivo la lista
+de ``.env.example`` y la del README.
 """
 
 from __future__ import annotations
@@ -26,17 +24,9 @@ API = "1"
 def cargar_env(ruta: str) -> None:
     """Lee un ``.env`` y lo vuelca en el entorno, SIN pisar lo que ya está.
 
-    Railway (y cualquier PaaS) inyecta la configuración como variables de
-    entorno, así que el servidor solo sabe leer variables. Este archivo es
-    para el otro caso: correrlo en cualquier sitio sin exportar nada a mano.
-
-    Lo que ya viene del entorno GANA: si mañana esto corre en una plataforma
-    que define ``PORT``, un ``.env`` olvidado en el repositorio no puede
-    cambiar el puerto donde escucha.
-
-    Formato mínimo a propósito —``CLAVE=valor``, ``#`` comenta, comillas
-    opcionales— y sin dependencias: un cargador de ``.env`` completo es una
-    librería, y aquí no hay nada que justifique una.
+    Lo que ya viene del entorno gana: un ``.env`` olvidado no puede cambiar el
+    puerto que fija la plataforma. Formato mínimo: ``CLAVE=valor``, ``#``
+    comenta, comillas opcionales.
     """
     if not os.path.isfile(ruta):
         return
@@ -53,9 +43,8 @@ def cargar_env(ruta: str) -> None:
 
 
 def _entero(clave: str, defecto: int, minimo: int) -> int:
-    """Una variable entera. Un valor ilegible NO arranca con el de defecto:
-    quien la puso quería otra cosa, y enterarse al arrancar es más barato que
-    enterarse en producción."""
+    """Una variable entera. Un valor ilegible aborta el arranque en vez de
+    usar el de defecto."""
     bruto = os.environ.get(clave)
     if bruto is None or not bruto.strip():
         return defecto

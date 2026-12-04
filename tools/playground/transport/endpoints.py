@@ -7,9 +7,7 @@ import json
 from .settings import MAX_SOURCE_BYTES, _MAX_DISCARD
 
 #: el contrato del lenguaje se construye UNA vez por proceso: no cambia en
-#: caliente y recorrer toda la taxonomía de errores en cada petición sería
-#: trabajo repetido para dar siempre lo mismo.
-#: Vive en ESTE archivo porque es el que la escribe (``global``).
+#: caliente. Vive en ESTE archivo porque es el que lo escribe (``global``).
 _LANGUAGE = None
 
 
@@ -19,11 +17,8 @@ class EndpointsMixin:
     def _language(self) -> None:
         """El contrato del lenguaje: categorías de token y catálogo de errores.
 
-        La página NO clasifica tokens ni explica códigos por su cuenta: los
-        pide. ``lang_info`` existe justo para eso ("para que la extensión
-        coloree sin reimplementar la gramática") y un segundo consumidor con
-        sus propias reglas volvería a inventar la respuesta — que es como el
-        playground acabó decidiendo por regex si ``INT`` era un tipo.
+        La página no clasifica tokens ni explica códigos por su cuenta: los
+        pide aquí.
         """
         global _LANGUAGE
         try:

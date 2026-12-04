@@ -19,22 +19,16 @@ class _Printer(ExpressionsPrintMixin, StatementsPrintMixin, DeclarationsPrintMix
         from ..stubs import load_hir_pb2
         self.pb = load_hir_pb2()
         self.out = out
-        # el pool se resuelve UNA vez a texto: cada nodo lo consulta por
-        # índice y no vuelve a formatear el mismo tipo (es el mismo motivo
-        # por el que el pool existe en el artefacto).
+        # el pool se formatea una vez; los nodos lo consultan por índice
         self.types: List[str] = [format_type(t, self.pb) for t in module.types]
         self._kind_names = {}
-        # la vista de DESUGARING: (ln, col, nodo) -> de que azucar salio, y
-        # las lineas del fuente para citar lo que se escribio
+        # vista de desugaring: (ln, col, nodo) -> azúcar, y las líneas del fuente
         self.marcas = marcas or {}
         self.lineas = lineas or []
         self._citadas: set = set()
-        # las LAMBDAS de la linea que se esta armando: una expresion es una
-        # sola linea, y el cuerpo de una lambda son sentencias. Se escriben
-        # justo DEBAJO de la linea que las contiene (ver 'line')
+        # lambdas de la línea en curso: su cuerpo se escribe debajo (ver 'line')
         self._lambdas: list = []
 
-    # -- utilidades ------------------------------------------------------ #
     def type_of(self, type_id: int) -> str:
         """Índice del pool -> texto. 0 (o fuera de rango) = sin tipo."""
         if 0 < type_id < len(self.types):
@@ -51,8 +45,6 @@ class _Printer(ExpressionsPrintMixin, StatementsPrintMixin, DeclarationsPrintMix
         self.out.write(body)
         self.out.write("\n")
         if self._lambdas:
-            # el cuerpo de cada lambda de esta linea, debajo y sangrado: que
-            # LEE del entorno (sus capturas) y sus sentencias
             pending, self._lambdas = self._lambdas, []
             for e in pending:
                 lam = e.lambda_expr

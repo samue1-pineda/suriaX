@@ -1,0 +1,3 @@
+// Regla: null solo entra en un T?.
+#from io #import stdp
+fn main() -> int { var int x = null; return 0; }   // ERROR: AST006

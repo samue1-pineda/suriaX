@@ -1,37 +1,4 @@
-/**
- * Contención de restricciones — el *cómo* de la política del target web.
- *
- * Recorre un `Module` (o una `Image` completa) y reporta TODA construcción
- * que la {@link Policy} no permite, con su código `WEBxxx` y su posición en
- * el `.srcx` original. Es la puerta que el pipeline web cruza ANTES de
- * generar JS: si hay un solo diagnóstico crítico, no se genera nada.
- *
- * Tres decisiones heredadas del frontend, a propósito:
- *
- *  - **acumula, no lanza** (como `semantic.analyze` y `build_module`): el
- *    usuario ve de una vez todo lo que su programa usa y el web no soporta,
- *    no el primer problema y a adivinar el resto;
- *  - **una tabla, no `if`s repartidos**: qué está denegado vive en
- *    `policy.ts`; aquí solo está dónde mirar;
- *  - **posición siempre**: cada diagnóstico apunta a la línea/columna que la
- *    Semántica anotó, para que el editor lo subraye igual que un error de
- *    tipos.
- *
- * ### Granularidad de los punteros
- * Un `ptr T` se reporta en su **declaración** (parámetro, campo, `var`,
- * `cast<T>`), no en cada expresión cuyo `restype` sea puntero: un solo
- * `int ptr p` produciría si no una decena de diagnósticos idénticos por sus
- * usos. Es la misma regla que sigue la Semántica al reportar un binding.
- *
- * ### Unidades confiables
- * Las unidades de `policy.trustedUnits` (hoy el paquete `IO`) NO se revisan:
- * su implementación la aporta el runtime web, no el codegen. `IO.stdp`
- * declara `fn __print__(String ptr s)` —un puntero— y aun así es la única
- * librería ejecutable: lo que viaja al navegador es la primitiva del host
- * (`__write__`), no la traducción de ese cuerpo. Lo que sí se revisa de una
- * unidad confiable son sus IMPORTS: una librería permitida no puede colar
- * una denegada.
- */
+// Contención del target web: reporta, con `WEBxxx` y posición, todo lo que la política no permite.
 
 import {
   Severity,
@@ -104,9 +71,8 @@ export function checkModule(
 }
 
 /**
- * Revisa la imagen completa: la unidad principal y cada librería ligada.
- * Es lo que el pipeline web ejecuta de verdad — una librería denegada puede
- * entrar por un import transitivo que el `.srcx` nunca nombró.
+ * Revisa la imagen completa: la unidad principal y cada librería ligada (una
+ * librería denegada puede entrar por un import transitivo).
  */
 export function checkImage(
   image: Image,
@@ -115,9 +81,8 @@ export function checkImage(
   const checker = new RestrictionChecker(policy);
   checker.checkUnit(image.main.module, image.main.alias);
   for (const unit of image.units.values()) {
-    // una unidad denegada no se va a compilar: ya se reportó donde se
-    // importa, y revisarla por dentro solo añadiría decenas de diagnósticos
-    // en un archivo que el usuario no escribió.
+    // una unidad denegada ya se reportó donde se importa; revisarla por dentro
+    // solo añadiría diagnósticos en un archivo que el usuario no escribió.
     if (!unitAllowed(policy, unit.alias)) continue;
     checker.checkUnit(unit.module, unit.alias);
   }
@@ -129,11 +94,7 @@ export function checkUnit(unit: Unit, policy: Policy = WEB_V1_POLICY): Restricti
   return checkModule(unit.module, policy, unit.alias);
 }
 
-/**
- * Estado de UNA revisión. Se instancia por análisis (como `_Emitter` en el
- * emisor Python): sin estado global, reentrante, y los diagnósticos salen
- * en orden determinista.
- */
+/** Estado de UNA revisión: sin estado global, diagnósticos en orden determinista. */
 class RestrictionChecker {
   readonly #policy: Policy;
   readonly #diagnostics: Diagnostic[] = [];
@@ -163,10 +124,9 @@ class RestrictionChecker {
     this.#seen = new Set();
     const trusted = unitTrusted(this.#policy, unitAlias);
 
-    // Las referencias a otras unidades se revisan SIEMPRE, incluso en una
-    // unidad confiable: es por donde entraría una librería denegada.
-    // Las que además nombra un '#import' de este módulo se reportan ALLÍ, con
-    // su posición: aquí saldrían otra vez y sin línea.
+    // Las referencias a otras unidades se revisan SIEMPRE, también en una
+    // unidad confiable: es por donde entraría una librería denegada. Las que
+    // nombra un '#import' de este módulo se reportan allí, con su posición.
     const escritas = new Set<string>();
     for (const decl of module.items) {
       if (decl.node.case !== "import" && decl.node.case !== "from") continue;
@@ -211,11 +171,8 @@ class RestrictionChecker {
   }
 
   /**
-   * `WEB103` si `type` es, o contiene, un tipo función. No es una capacidad
-   * de la política: se reporta SIEMPRE (como `WEB901`), porque ningún perfil
-   * puede habilitar algo que el codegen no sabe traducir. A lo sumo uno por
-   * línea: `var fn(int) -> int g = doble;` es un solo problema aunque lo
-   * delaten la variable y la expresión.
+   * `WEB103` si `type` es, o contiene, un tipo función. No es una capacidad:
+   * se reporta con cualquier política, y a lo sumo uno por línea.
    */
   #functionValue(type: Type | null, what: string, pos: HasPos | null): void {
     const found = findFunctionType(type);
@@ -233,9 +190,8 @@ class RestrictionChecker {
   }
 
   /**
-   * `WEB104`: una lambda. Como `WEB103`, SIEMPRE (ninguna política la
-   * habilita: el codegen no sabe traducirla). Ocupa la clave de `WEB103` de
-   * su línea, para no decir dos veces lo mismo de la misma expresión.
+   * `WEB104`: una lambda, con cualquier política. Ocupa la clave de `WEB103`
+   * de su línea para no decir dos veces lo mismo.
    */
   #lambda(pos: HasPos): void {
     const key = `${WebCode.LAMBDA}:${pos.ln}:${pos.col}`;
@@ -306,9 +262,8 @@ class RestrictionChecker {
   // ----------------------------------------------------------------- //
 
   /**
-   * De la tabla solo se revisan los HOOKS: son la única información que no
-   * está en los `items` con una posición mejor. Los tipos de las firmas se
-   * revisan en sus declaraciones, que apuntan al sitio exacto del fuente.
+   * De la tabla solo se revisan los HOOKS: lo demás se revisa en las
+   * declaraciones, que tienen mejor posición.
    */
   #checkSymbolTable(module: Module): void {
     for (const entry of module.symbols.hooks) {
@@ -361,8 +316,7 @@ class RestrictionChecker {
         );
         return;
       case "test":
-        // las tres partes de una prueba son código del programa: lo que el
-        // target no puede ejecutar tampoco puede estar en una cláusula.
+        // las tres partes de una prueba son código del programa
         for (const parte of testBlocks(decl.node.test)) this.#checkBlock(parte);
         return;
       case "statement":
@@ -497,14 +451,13 @@ class RestrictionChecker {
   #checkExpr(expr: Expr): void {
     const node = expr.node;
     if (node.case === "lambdaExpr") {
-      // antes que 'WEB103': su tipo es un 'fn(A) -> R', pero lo que no se
-      // ejecuta es la lambda entera (el valor y el entorno que lee)
+      // antes que 'WEB103': lo que no se ejecuta es la lambda entera
       this.#lambda(expr);
       return;
     }
     // el tipo de TODA expresión: una función nombrada como valor
-    // ('aplica(doble, 2)') no tiene declaración propia en esta unidad que
-    // la delate, y una llamada a través de un valor ('f(3)') tampoco.
+    // ('aplica(doble, 2)') o una llamada a través de un valor ('f(3)') no
+    // tienen una declaración propia que las delate.
     this.#functionValue(expr.restype, "la expresión", expr);
     switch (node.case) {
       case "literal":
@@ -564,8 +517,7 @@ class RestrictionChecker {
         this.#checkExpr(node.operand);
         return;
       case "moveExpr":
-        // el mismo motivo que la sentencia 'move x;': transferir exige
-        // invalidar el origen en ejecución, y el web aún no lo hace cumplir.
+        // como 'move x;': transferir exige invalidar el origen en ejecución
         this.#deny(Capability.MOVE, WebCode.MOVE, "'move' como expresión", expr);
         this.#checkExpr(node.operand);
         return;

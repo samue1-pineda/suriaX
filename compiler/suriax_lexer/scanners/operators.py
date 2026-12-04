@@ -1,13 +1,4 @@
-"""Scanner de operadores y delimitadores.
-
-Reconoce simbolos de uno y dos caracteres. Los de dos caracteres
-(``==``, ``!=``, ``<=``, ``>=``, ``->``, ``+=``/``-=``/``*=``/``/=``/``%=``,
-``++``, ``--``) requieren mirar el siguiente code point antes de decidir el
-token, y se prueban ANTES que los de uno.
-
-Los comentarios (``//``, ``/- -/``) NO se manejan aqui: el dispatcher del
-lexer los intercepta antes de llegar a este scanner (ver ``lexer.py``).
-"""
+"""Scanner de operadores y delimitadores; los de dos caracteres se prueban antes que los de uno."""
 
 from __future__ import annotations
 
@@ -19,7 +10,6 @@ except ImportError:  # pragma: no cover
     import lex_error  # type: ignore
 
 
-# simbolos de un solo caracter -> TokenType
 _SINGLE = {
     "+": TokenType.PLUS,
     "-": TokenType.MINUS,
@@ -46,18 +36,14 @@ _SINGLE = {
     ">": TokenType.GREATER,
 }
 
-# (caracter, siguiente) -> TokenType para simbolos de dos caracteres.
 _DOUBLE = {
     ("=", "="): TokenType.EQUAL,
     ("!", "="): TokenType.NOT_EQUAL,
     ("<", "="): TokenType.LESS_EQUAL,
     (">", "="): TokenType.GREATER_EQUAL,
-    ("-", ">"): TokenType.ARROW,     # -> (tipo de retorno de funcion)
-    # AZUCAR: la asignacion compuesta y el incremento son tokens propios pero
-    # NO llegan al AST — el parser los desazucara ('n += 2' -> 'n = n + 2').
-    # Se reconocen aqui, y no como dos tokens sueltos, porque '+' seguido de
-    # '=' tiene que ser UN operador: si no, '+=' parsearia como '+' aplicado a
-    # una asignacion y el error no diria nada del operador que se escribio.
+    ("-", ">"): TokenType.ARROW,
+    # Asignación compuesta e incremento: un solo token, aunque el parser los
+    # desazucara, para que '+=' no se lea como '+' aplicado a una asignación.
     ("+", "="): TokenType.PLUS_ASSIGN,
     ("-", "="): TokenType.MINUS_ASSIGN,
     ("*", "="): TokenType.STAR_ASSIGN,
@@ -73,6 +59,7 @@ _DOUBLE = {
 
 
 def scan(lx) -> Token:
+    """Lee un operador o delimitador; un carácter desconocido es ``LEX001``."""
     src = lx.source
     pos = lx.pos
     start_col = lx.col
@@ -84,7 +71,6 @@ def scan(lx) -> Token:
         lx.jump_to(pos + 3)
         return Token(TokenType.SHIFT_LEFT_ASSIGN, "<<=", "<<=", lx.ln, start_col)
 
-    # intentar primero el operador de dos caracteres
     two = _DOUBLE.get((ch, nxt))
     if two is not None:
         lexeme = ch + nxt
@@ -96,8 +82,8 @@ def scan(lx) -> Token:
         lx.jump_to(pos + 1)
         return Token(single, ch, ch, lx.ln, start_col)
 
-    # '!' sin '=' no es un operador valido por si solo: es la negacion de
-    # otros lenguajes, y el error dice como se escribe aqui (H06)
+    # '!' suelto es la negación de otros lenguajes: el error dice cómo se
+    # escribe en suriaX
     lx.jump_to(pos + 1)
     hint = ("; la negacion logica en suriaX es 'not' ('not b'), y '!=' "
             "compara (distinto)" if ch == "!" else "")

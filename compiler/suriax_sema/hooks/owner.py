@@ -8,11 +8,9 @@ from .vocabulary import HookKind
 
 
 def hook_owner_type_name(fn: ast.FunctionDecl, kind: HookKind) -> Optional[str]:
-    """Nombre del tipo nominal dueño del hook, según su convención de firma.
+    """Nombre del tipo nominal dueño del hook, o ``None``.
 
-    Vista permisiva (solo el lado que define al dueño, sin validar el resto
-    de la firma); para el registro real usar :func:`validate_hook`, que
-    valida la firma completa.
+    Solo mira el primer parámetro; para registrar un hook, :func:`validate_hook`.
     """
     if not fn.params:
         return None
@@ -20,10 +18,7 @@ def hook_owner_type_name(fn: ast.FunctionDecl, kind: HookKind) -> Optional[str]:
 
 
 def _nominal_ptr_target(type_expr: ast.TypeExpr) -> Optional[str]:
-    """``T ptr`` (T nominal) -> ``"T"``; cualquier otra forma -> ``None``.
-
-    Mira la FORMA del AST (``PointerTypeExpr`` con ``inner`` nominal), que es
-    idéntica se escriba ``T ptr`` (hoy) o ``ptr T`` (sintaxis retirada)."""
+    """``T ptr`` (T nominal) -> ``"T"``; cualquier otra forma -> ``None``."""
     if isinstance(type_expr, ast.PointerTypeExpr) and isinstance(type_expr.inner, ast.NominalTypeExpr):
         return type_expr.inner.name
     return None
@@ -32,9 +27,7 @@ def _nominal_ptr_target(type_expr: ast.TypeExpr) -> Optional[str]:
 def _nominal_target(type_expr: ast.TypeExpr) -> Optional[str]:
     """``T`` o ``T ptr`` (T nominal) -> ``"T"``; otra forma -> ``None``.
 
-    Variante de :func:`_nominal_ptr_target` que también acepta el nominal
-    PLANO: ``__cast__`` produce/consume VALORES (``-> int8``), no solo
-    referencias como el resto de hooks."""
+    ``__cast__`` produce y consume valores, no solo referencias."""
     if isinstance(type_expr, ast.NominalTypeExpr):
         return type_expr.name
     return _nominal_ptr_target(type_expr)

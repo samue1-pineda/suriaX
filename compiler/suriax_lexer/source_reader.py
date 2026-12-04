@@ -1,18 +1,4 @@
-"""Lectura y decodificacion del codigo fuente.
-
-Esta es la fase previa al lexer. Su unica responsabilidad es transformar los
-bytes crudos de un archivo `.srcx` / `.libsrx` en una cadena Unicode (`str`)
-lista para tokenizar.
-
-Diseño (rendimiento + modularidad):
- - la decodificacion UTF-8 -> str ocurre **una sola vez** aqui, fuera del
-   lexer. el lexer trabaja sobre `str`, donde indexar es O(1).
- - NO se eliminan comentarios en esta fase: hacerlo aqui obligaria a una
-   segunda pasada y a copiar el texto. Los comentarios se saltan dentro del
-   lexer, en el mismo paso en el que se generan los tokens.
- - se normaliza el fin de linea (CRLF / CR -> LF) para que el lexer maneje un
-   unico separador y el conteo de lineas sea estable.
-"""
+"""Lectura del fuente: bytes UTF-8 a ``str`` con saltos de línea normalizados a ``\\n``."""
 
 from __future__ import annotations
 
@@ -24,8 +10,7 @@ except ImportError:  # pragma: no cover - ejecucion directa
     import lex_error  # type: ignore
 
 
-# BOM UTF-8 opcional al inicio del archivo
-# EF BB BF
+# BOM UTF-8 (EF BB BF), opcional al inicio del archivo
 _BOM = "﻿"
 
 
@@ -38,7 +23,7 @@ def decode(data: bytes, *, file: Optional[str] = None) -> str:
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError as exc:
-        # localizamos la linea/columna aproximada del byte ofensivo.
+        # línea y columna aproximadas del byte inválido
         prefix = data[: exc.start]
         line = prefix.count(b"\n") + 1
         col = exc.start - (prefix.rfind(b"\n") + 1) + 1
@@ -60,10 +45,7 @@ def read_file(path: str) -> str:
 
 
 def from_text(text: str) -> str:
-    """Normaliza una cadena que ya esta en memoria (sin tocar el disco).
-
-    Util para el playground, los tests y la directiva ``#test lexer``.
-    """
+    """Normaliza una cadena que ya está en memoria (playground, pruebas, ``#test lexer``)."""
     return _normalize(text)
 
 

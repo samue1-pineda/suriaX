@@ -1,15 +1,4 @@
-"""Traits: contratos definidos por el usuario, verificados por el compilador.
-
-Un ``@trait`` registra un conjunto de firmas de método (``TraitSig``): dunders
-(``__x__``) o métodos de nombre llano de un bloque ``@impl Tipo { ... }``;
-un ``@impl(trait)`` sobre un tipo se VERIFICA aquí: el tipo debe proveer cada
-método requerido con la firma exacta, sustituyendo el placeholder ``self`` por
-el tipo que implementa. Los métodos reales son ``dunder fn`` indexados por
-``(tipo, nombre)`` en ``SymbolTable.dunders`` (ver ``collect.py``).
-
-Permite contratos SIN cablearlos en el compilador: el vocabulario (``iterable``,
-``sumable``, ...) lo define el usuario; el compilador solo comprueba
-conformidad (misma filosofía que los hooks, pero abierta)."""
+"""Traits del usuario: firmas requeridas y verificación de ``@impl(Trait)`` (``SEM021``)."""
 
 from __future__ import annotations
 
@@ -28,8 +17,7 @@ from .symbol_table import TraitSig
 
 
 def build_trait_sigs(trait: ast.TraitDecl) -> Tuple[TraitSig, ...]:
-    """Firmas requeridas por un trait, con sus tipos ya resueltos por
-    ``typed_ast`` (``self`` queda como ``SELF_TYPE``)."""
+    """Firmas requeridas por un trait (``self`` queda como ``SELF_TYPE``)."""
     return tuple(
         TraitSig(name=m.name, params=tuple(m.param_restypes or ()),
                  ret=m.return_restype)
@@ -38,9 +26,7 @@ def build_trait_sigs(trait: ast.TraitDecl) -> Tuple[TraitSig, ...]:
 
 
 def subst_self(t: Optional[Type], impl: Type) -> Optional[Type]:
-    """Sustituye el placeholder ``self`` (``SELF_TYPE``) por el tipo ``impl``,
-    recursivamente a través de ``ptr``/``?``/``error``. Cualquier otro tipo se
-    devuelve intacto (``Type`` es frozen; se reconstruye solo lo necesario)."""
+    """Sustituye ``SELF_TYPE`` por ``impl`` a través de ``ptr``/``?``/``error``."""
     if t is None:
         return None
     if t.kind is TypeKind.SELF:
@@ -56,8 +42,10 @@ def subst_self(t: Optional[Type], impl: Type) -> Optional[Type]:
 
 def check_impl(trait_names: List[str], impl_type: str, ctx, ln: int, col: int) -> None:
     """Verifica que ``impl_type`` satisfaga cada trait de ``trait_names``.
-    Reporta ``SEM021`` por cada trait no declarado, método faltante o firma
-    que no coincide (con ``self`` -> ``impl_type``)."""
+
+    ``SEM021`` por cada trait no declarado, método faltante o firma que no
+    coincide (con ``self`` -> ``impl_type``).
+    """
     impl = nominal(impl_type)
     for trait_name in trait_names:
         sigs = ctx.table.traits.get(trait_name)
@@ -68,8 +56,7 @@ def check_impl(trait_names: List[str], impl_type: str, ctx, ln: int, col: int) -
             ))
             continue
         for sig in sigs:
-            # un tipo de una libreria registra sus metodos bajo su nombre
-            # CANONICO ('geom.Caja'); en el programa principal es el mismo
+            # en una librería los métodos se registran con el nombre canónico
             dunder = (ctx.table.lookup_dunder(impl_type, sig.name)
                       or ctx.table.lookup_dunder(ctx.qualify(impl_type), sig.name))
             if dunder is None:

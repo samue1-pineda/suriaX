@@ -1,22 +1,9 @@
 """``suri [archivo.srcx] [banderas]`` -> el entrypoint real del compilador.
 
-Reenvía a ``compiler/main.py`` sin tocar los argumentos salvo por una comodidad que
-la raíz del repositorio ya aplicaba: **compilar un fuente sin decir qué hacer
-con él ejecuta el programa**. Es lo que espera quien escribe ``suri hola.srcx``
-en una terminal, y es exactamente lo mismo que hace ``python main.py``; el
-comportamiento no se bifurca por la vía de entrada.
-
-Encontrar el compilador es todo el trabajo real de este módulo. Se busca, en
-orden:
-
-1. ``SURIAX_ROOT`` — para apuntar a un árbol concreto sin instalar nada;
-2. la raíz del repositorio, subiendo desde este archivo (uso desde el clon);
-3. el directorio actual, por si ``suri`` se instaló y se corre dentro de un
-   proyecto que lleva su propio ``compiler/``.
-
-Si no aparece, se dice DÓNDE se buscó: un "no encontrado" sin las rutas
-probadas obliga a adivinar, y ese es justo el error que el compilador evita en
-sus propios diagnósticos de librerías.
+Reenvía a ``compiler/main.py`` los argumentos tal cual, salvo que compilar un
+fuente sin decir qué hacer con él lo ejecuta (como ``python main.py``). Busca
+el compilador en ``SURIAX_ROOT``, en la raíz del repositorio y en el
+directorio actual; si no aparece, dice qué rutas probó.
 """
 
 from __future__ import annotations
@@ -26,9 +13,8 @@ import os
 import sys
 from typing import List, Optional
 
-#: Subcomandos que NO ejecutan un fuente: piden información o preparan el
-#: proyecto. Añadirles '--run' no tendría sentido.
-#: Es la misma lista que aplica el atajo de la raíz, y por el mismo motivo.
+#: Subcomandos que NO ejecutan un fuente: añadirles '--run' no tendría
+#: sentido. Es la misma lista que aplica el atajo de la raíz.
 _SIN_RUN = {"--check", "--init-config", "--emit-extensions",
             "--version", "-h", "--help"}
 
@@ -75,12 +61,8 @@ def forward(argv: List[str]) -> List[str]:
 
 
 def _cargar(entry: str):
-    """Carga ``compiler/main.py`` como módulo sin importarlo por nombre.
-
-    Por ruta y no por ``import``: el compilador no está publicado como paquete
-    instalable y su ``main.py`` monta su propio ``sys.path``. Es el mismo
-    mecanismo que usa el atajo de la raíz del repositorio.
-    """
+    """Carga ``compiler/main.py`` como módulo, por ruta: el compilador no es
+    un paquete instalable y su ``main.py`` monta su propio ``sys.path``."""
     spec = importlib.util.spec_from_file_location("suriax_v0_entry", entry)
     if spec is None or spec.loader is None:  # pragma: no cover - ruta rota
         raise ImportError(f"no se pudo cargar {entry}")

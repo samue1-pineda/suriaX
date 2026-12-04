@@ -1,41 +1,12 @@
-/**
- * Modelo TypeScript del HIR — espejo 1:1 de `compiler/suriax_hir/proto/hir.proto`.
- *
- * Reglas del espejo (las mismas que sigue `include/types_ast.py` respecto a
- * `message Type`):
- *
- *  - **un tipo por message**, con el mismo nombre. Única excepción:
- *    `message Symbol` -> {@link SymbolInfo}, porque `Symbol` ya existe en el
- *    global de JS y sombrearlo es una trampa esperando a alguien.
- *  - **`oneof` -> unión discriminada** por la propiedad `case`, cuyo valor
- *    es el nombre del campo en el `.proto`. El equivalente exacto de
- *    `WhichOneof("node")` en Python y de `node_case()` en C++: el consumidor
- *    despacha con un `switch` exhaustivo que el compilador de TS verifica —
- *    si el esquema gana una variante, todo `switch` sin ella deja de
- *    compilar. Eso es justo lo que se quiere de un puente versionado.
- *  - **`null` = campo ausente** en el wire (presencia explícita de proto3
- *    para los `message`). Nunca `undefined`: un solo valor para "no está".
- *  - los escalares ausentes traen su DEFAULT de proto3 (`""`, `0`, `false`),
- *    igual que los vería el lector C++ o Python.
- *  - todo es `readonly`: el HIR decodificado es un valor inmutable. Las
- *    pasadas (DCE) devuelven un módulo NUEVO compartiendo los subárboles que
- *    no tocaron, en vez de mutar el que les llega.
- *
- * Las variantes `{ case: "none" }` no existen en el `.proto`: son lo que el
- * lector produce cuando un `oneof` llega SIN ninguna variante (HIR
- * malformado, o emitido por un frontend más nuevo). No se adivina nada; el
- * módulo de restricciones lo reporta como `WEB901`.
- */
+// Modelo TypeScript del HIR: espejo 1:1 de `compiler/suriax_hir/proto/hir.proto`.
+// Cada `oneof` es una unión discriminada por `case`, `null` es un campo ausente
+// y todo es `readonly`. `{ case: "none" }` es un `oneof` que llegó vacío (`WEB901`).
 
 // --------------------------------------------------------------------------- //
 // enums
 // --------------------------------------------------------------------------- //
 
-/**
- * `enum TypeKind`. Objeto `as const` en vez de `enum` de TypeScript: los
- * `enum` no son sintaxis BORRABLE (generan código), y estos `.ts` se
- * ejecutan directamente con el borrado de tipos de node.
- */
+/** `enum TypeKind`, como objeto `as const`: un `enum` de TS no es sintaxis borrable. */
 export const TypeKind = {
   TYPE_UNSPECIFIED: 0,
   VOID: 1,
@@ -51,11 +22,8 @@ export const TypeKind = {
   ERROR: 11,
   BYTE: 12,
   /**
-   * Tipo función (`fn(int, str) -> bool`): una función con nombre usada como
-   * VALOR. `args` son los tipos de los parámetros, en orden, e `inner` el del
-   * retorno (siempre presente; `void` si no devuelve nada). Hoy solo lo
-   * ejecuta el intérprete: el target web lo rechaza con `WEB103` (ver
-   * `target/restrictions.ts`).
+   * Tipo función (`fn(int, str) -> bool`): `args` son los parámetros e `inner`
+   * el retorno (`void` si no devuelve nada). El web lo rechaza con `WEB103`.
    */
   FUNCTION_TYPE: 13,
 } as const;
@@ -73,13 +41,12 @@ export const SymbolKind = {
   IMPORT: 8,
   HOOK: 10,
   TYPE: 11,
-  // 9 = REGION: retirado de v1 junto con RBMM (tag 'reserved' en el .proto).
+  // 9 = REGION: 'reserved' en el .proto; no se reutiliza.
 } as const;
 export type SymbolKind = (typeof SymbolKind)[keyof typeof SymbolKind];
 
-// Espejo EXACTO de 'HookKind' en 'compiler/suriax_hir/proto/hir.proto'. El 2 no está:
-// era '__make__', que se retiró con el modelo por regiones y quedó 'reserved'
-// — un número retirado no se reutiliza nunca (ver PROTOBUF_BRIDGE.md).
+// Espejo exacto de 'HookKind' del .proto. El 2 ('__make__') es 'reserved' y no
+// se reutiliza.
 export const HookKind = {
   HOOK_UNSPECIFIED: 0,
   FREE: 1,
@@ -155,13 +122,7 @@ export interface Type {
   readonly inner: Type | null;
   /** Solo `POINTER`: `ptr mutable T` (escribible) vs `ptr T` (solo lectura). */
   readonly mut: boolean;
-  /**
-   * Solo `NOMINAL`: los argumentos de un genérico (`Vector<int>`).
-   * Participan de la IDENTIDAD del tipo — `Vector<int>` y `Vector<str>` son
-   * tipos distintos. El decodificador los descartaba en silencio, así que
-   * las dos instanciaciones llegaban al web como el mismo tipo y `typeKey`
-   * las metía en la misma entrada del índice de conversiones.
-   */
+  /** Solo `NOMINAL`: los argumentos de un genérico; forman parte de la identidad del tipo. */
   readonly args: readonly Type[];
 }
 
@@ -235,9 +196,8 @@ export type InterpPart =
 /** `message Expr`: posición + tipo resuelto + variante del `oneof`. */
 export interface Expr extends Pos {
   /**
-   * Tipo que resolvió la Semántica; `null` = aún no inferible. Llega por el
-   * pool (`type_id`, esquema 2) o inline (`restype`, esquema 1): el
-   * decodificador da la MISMA forma en los dos casos.
+   * Tipo que resolvió la Semántica; `null` = aún no inferible. Tiene la misma
+   * forma si llegó por el pool (esquema 2) o inline (esquema 1).
    */
   readonly restype: Type | null;
   readonly node: ExprNode;
@@ -266,12 +226,7 @@ export type ExprNode =
   | { readonly case: "sizeof"; readonly type: Type | null; readonly hook: HookRef | null }
   /** `&x` con la mutabilidad YA resuelta por la Semántica. */
   | { readonly case: "addrOf"; readonly operand: Expr; readonly mut: boolean }
-  /**
-   * `move x` en posición de EXPRESIÓN: transfiere y entrega el valor.
-   * Distinto de `MoveStmt`, que invalida sin llevarse nada. El target web
-   * deniega los dos por igual (`WEB006`): mover exige invalidar el origen en
-   * ejecución, y el web aún no lo hace cumplir.
-   */
+  /** `move x` como expresión: transfiere y entrega el valor. El web lo deniega (`WEB006`). */
   | { readonly case: "moveExpr"; readonly operand: Expr }
   | {
       readonly case: "cast";
@@ -287,10 +242,8 @@ export type ExprNode =
       readonly values: readonly Expr[];
     }
   /**
-   * `lambda (int x) -> bool: x > k`: una función sin nombre que LEE su
-   * entorno (`captures`). Solo llega como argumento de un parámetro de tipo
-   * función. El target web no la ejecuta y la deniega siempre (`WEB104`),
-   * sea cual sea la política, igual que una función como valor (`WEB103`).
+   * `lambda (int x) -> bool: x > k`: una función sin nombre que lee su entorno
+   * (`captures`). El web la deniega siempre (`WEB104`).
    */
   | {
       readonly case: "lambdaExpr";
@@ -428,16 +381,8 @@ export interface EnumItem {
   readonly name: string;
   readonly value: Expr | null;
   /**
-   * Tipos del PAYLOAD (`Numero(int)`), como índices en `Module.types`. En un
-   * `.phir` del esquema 1 llegan inline (`payload_types`) y el decodificador
-   * los numera como lo haría el pool del 2, así que el valor es el mismo.
-   *
-   * Vacío = el item es una constante entera. No vacío = el enum es un tipo
-   * SUMA y sus valores dejan de ser enteros. El `.proto` lo dice con estas
-   * palabras y este lector lo ignoraba: sin el campo, `Numero(int)` y `ROJO`
-   * llegaban idénticos y un backend los habría traducido igual — el mismo
-   * error que se coló con `Type.args`, donde `Vector<int>` y `Vector<str>`
-   * colisionaban por no leer un campo que el `.proto` sí declaraba.
+   * Tipos del payload (`Numero(int)`), como índices en `Module.types`. Vacío =
+   * el item es una constante entera; no vacío = el enum es un tipo suma.
    */
   readonly payloadTypeIds: readonly number[];
 }
@@ -546,10 +491,7 @@ export const EMPTY_BLOCK: Block = { statements: [] };
 
 /**
  * `Type` -> notación de suriaX (`int ptr mutable`, `T?`, `Vector<int>`).
- * Espejo de `compiler/suriax_hir/pretty.format_type`, que es la definición de
- * referencia. Se escribe TODO lo que participa de la identidad del tipo: los
- * argumentos de un genérico incluidos, porque `Vector<int>` y `Vector<str>`
- * son tipos distintos.
+ * Espejo de `compiler/suriax_hir/pretty.format_type`.
  */
 export function formatType(t: Type | null): string {
   if (t === null || t.kind === TypeKind.TYPE_UNSPECIFIED) return "<?>";
@@ -572,11 +514,7 @@ export function formatType(t: Type | null): string {
   }
 }
 
-/**
- * Un tipo función ENVUELTO se escribe entre paréntesis: un sufijo tras
- * `fn(int) -> int` se pegaría al retorno (`(fn(int) -> int)?` no es
- * `fn(int) -> int?`). Espejo de `pretty._wrapped`.
- */
+/** Un tipo función envuelto va entre paréntesis (`(fn(int) -> int)?`). Espejo de `pretty._wrapped`. */
 function wrappedType(t: Type | null): string {
   const text = formatType(t);
   return t !== null && t.kind === TypeKind.FUNCTION_TYPE ? `(${text})` : text;
@@ -600,9 +538,8 @@ export function findFunctionType(t: Type | null): Type | null {
 }
 
 /**
- * Clave estructural de un `Type` — espejo de `hook/dispatch.type_key`.
- * Es la MISMA identidad que usó la Semántica para registrar los `__cast__`,
- * así que el índice de conversiones del web coincide con el del intérprete.
+ * Clave estructural de un `Type`: espejo de `hook/dispatch.type_key`, la
+ * identidad con que la Semántica registró los `__cast__`.
  */
 export function typeKey(t: Type | null): string {
   if (t === null || t.kind === TypeKind.TYPE_UNSPECIFIED) return "";

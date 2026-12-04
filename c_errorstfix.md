@@ -508,6 +508,10 @@ completo, con lo que sí se cumple, es del mantenedor (`audit/`).
   que la única conversión implícita es el literal con rango, y en la sección
   de enums enseña ese ejemplo como válido. Decisión pendiente: pedir
   `cast<int>(c)` o escribirlo como segunda excepción.
+- **[TYP-4]** **Un `match` sobre un enum que no cubre todas sus variantes
+  compila**: es un aviso (`SEM030`), no un error, y la variante que falta no
+  hace nada al ejecutar. Decisión pendiente: error (como Rust) o aviso. Prueba:
+  `test/regression/sema/types/match_not_exhaustive.srcx` (afirma el aviso de hoy).
 - **[TYP-3]** **El target web no pasa su propia verificación de tipos**: `tsc
   --noEmit` (TypeScript 5.9.3, con `--module preserve`) da 7 errores en
   `web/src`. Dos `switch` del codegen no cubren todos los casos del WIR

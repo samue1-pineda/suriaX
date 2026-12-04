@@ -1,13 +1,4 @@
-"""Environment de ejecución: cadena de frames ``nombre -> Cell`` (secc. 6).
-
-Un frame por scope léxico ejecutándose (función, bloque). La resolución
-camina la cadena hacia el padre — espejo dinámico de la cadena de ``Scope``
-que la Semántica ya validó, así que un nombre no encontrado aquí es una
-BRECHA del análisis estático (``RT006``), no un error esperable del usuario.
-
-Sin cierres (closures) en el lenguaje: el frame raíz de una llamada apunta
-directo a los GLOBALES de su unidad, no al frame del llamador.
-"""
+"""Environment de ejecución: una cadena de frames ``nombre -> Cell``, uno por scope léxico."""
 
 from __future__ import annotations
 
@@ -18,15 +9,15 @@ from ..memory.pointer import Cell
 
 
 class Frame:
+    """Un scope en ejecución; el raíz de una llamada cuelga de los globales de su unidad."""
+
     __slots__ = ("cells", "parent", "lanzados")
 
     def __init__(self, parent: Optional["Frame"] = None) -> None:
         self.cells: dict[str, Cell] = {}
         self.parent = parent
-        #: solo en el marco de un 'catch': nombre del binding -> la clave del
-        #: tipo con el que LLEGÓ el valor. Un 'catch (e)' no sabe al compilar
-        #: qué atrapó, así que 'throw e;' la recupera de aquí (ver
-        #: 'Evaluator._stmt_throw'). None en cualquier otro marco.
+        #: solo en el marco de un 'catch': binding -> la clave del tipo con el
+        #: que llegó el valor, para que 'throw e;' la recupere. None en otro marco.
         self.lanzados: Optional[dict] = None
 
     def lanzado(self, name: str):
@@ -40,11 +31,11 @@ class Frame:
         return None
 
     def define(self, name: str, cell: Cell) -> None:
-        # el shadowing por frame es legal (la Semántica ya validó duplicados
-        # DENTRO de un mismo scope); el último define de este frame gana.
+        """Liga ``name`` en este frame; el último ``define`` gana."""
         self.cells[name] = cell
 
     def lookup(self, name: str, *, ln: int = 0, col: int = 0) -> Cell:
+        """La celda de ``name`` subiendo por la cadena; ``UndefinedNameError`` (RT006) si no está."""
         frame: Optional[Frame] = self
         while frame is not None:
             cell = frame.cells.get(name)
@@ -57,6 +48,7 @@ class Frame:
         )
 
     def try_lookup(self, name: str) -> Optional[Cell]:
+        """Como :meth:`lookup`, pero ``None`` si no está."""
         frame: Optional[Frame] = self
         while frame is not None:
             cell = frame.cells.get(name)

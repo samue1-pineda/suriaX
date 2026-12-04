@@ -6,18 +6,9 @@ from .plans import _recorrer
 from .versions import SCHEMA_V1, SCHEMA_V2, SchemaV1Error
 
 
-# --------------------------------------------------------------------------- #
-# esquema 2 -> esquema 1 (el emisor, '--hir-schema 1')
-# --------------------------------------------------------------------------- #
-
 def to_schema_v1(module):
-    """Devuelve el MISMO programa en el esquema 1, sin tocar ``module``.
-
-    ``module`` es un ``Module`` del esquema 2 (lo que construye
-    ``emmit_IR.build_module``). Se trabaja sobre una copia profunda —se
-    serializa y se vuelve a leer—: el emisor puede seguir usando el original
-    (por ejemplo para la vista legible), y desplegar no puede alterarlo.
-    """
+    """El mismo programa en el esquema 1, como copia; ``module`` (esquema 2)
+    no se toca. Lanza :class:`SchemaV1Error` si ``module`` no es del 2."""
     from ..emmit_IR import serialize
     from ..stubs import load_hir_pb2
 

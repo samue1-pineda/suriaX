@@ -3,11 +3,9 @@
 from __future__ import annotations
 
 
-
 class DeclarationsPrintMixin:
     __slots__ = ()
 
-    # -- declaraciones --------------------------------------------------- #
     def decl(self, d) -> None:
         which = d.WhichOneof("node")
         if which == "function":
@@ -19,10 +17,7 @@ class DeclarationsPrintMixin:
                       col=d.col)
             self.out.write("\n")
         elif which == "enum_decl":
-            # Una variante con PAYLOAD no es un entero sino un constructor que
-            # se invoca. Escribir sus tipos es lo que distingue 'Numero(int)'
-            # de un 'Numero' auto-numerado — sin ellos las dos formas del enum
-            # se leen igual, que es justo lo que el esquema evita.
+            # los tipos del payload distinguen 'Numero(int)' de un 'Numero' numerado
             items = ", ".join(
                 item.name
                 + ("(" + ", ".join(self.type_of(t) for t in item.payload_type_ids) + ")"

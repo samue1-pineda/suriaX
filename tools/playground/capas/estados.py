@@ -1,11 +1,4 @@
-"""Los cuatro estados con los que responde un proveedor.
-
-Un proveedor es quien hace el trabajo detrás de un adaptador: el compilador o
-el target web. Antes la respuesta era un ``ok`` booleano y un motivo, y con
-eso no se podía distinguir "tu programa tiene un error" de "al compilador se
-le rompió algo": las dos cosas salían como un panel sin artefacto.
-
-Son cuatro porque piden acciones distintas a quien lo lee:
+"""Los cuatro estados con los que responde un proveedor (compilador o target web).
 
     ok                  nada que hacer
     error_del_programa  lo arregla quien escribió el programa
@@ -13,8 +6,8 @@ Son cuatro porque piden acciones distintas a quien lo lee:
                         protobuf) o no había nada que procesar
     error_interno       lo arregla quien mantiene el compilador
 
-Los valores son parte del contrato público (``docs`` del playground y
-``openapi``): no se renombran sin subir la versión de la API.
+Los valores son parte del contrato público (``openapi.json``): no se
+renombran sin subir la versión de la API.
 """
 
 from __future__ import annotations
@@ -38,9 +31,7 @@ def sin_rutas(texto: str, **otras: str) -> str:
     """``texto`` sin las rutas de esta máquina: lo que se puede publicar.
 
     La raíz del repositorio pasa a ser ``<repo>``; ``otras`` son rutas
-    adicionales con el nombre que las sustituye (``tmp="C:/..."``). Es parte
-    del vocabulario común porque los dos adaptadores publican texto que no
-    escribieron ellos.
+    adicionales con el nombre que las sustituye (``tmp="C:/..."``).
     """
     from . import config
     for nombre, ruta in (*otras.items(), ("repo", config.REPO)):

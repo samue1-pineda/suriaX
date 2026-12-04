@@ -1,4 +1,4 @@
-// La clase Machine: ejecuta el MIR. Cada responsabilidad (despacho, excepciones, monton, cadenas, formatos, llamadas al host) esta en su .cpp (ver backend/README.md).
+// La clase Machine: ejecuta el MIR.
 #pragma once
 
 #include "suriax/mir/vm.hpp"
@@ -100,56 +100,38 @@ private:
         return &textos_[static_cast<std::size_t>(indice)];
     }
 
-    // Una cadena NUEVA entra en la tabla y devuelve su indice. Se deduplica
-    // por texto para que la tabla no crezca sin freno en un bucle que
-    // construye siempre lo mismo.
-    // Una EXCEPCION DEL PROGRAMA (EXCxxx): la operacion no tiene resultado y
-    // el runtime LANZA un valor, igual que un 'throw'. Es el mismo objeto que
-    // construye el interprete —'excepciones.<tipo>{mensaje, linea, columna}'—
-    // y viaja con la etiqueta de ese tipo, asi que un 'catch
-    // (exc.DivisionPorCero e)' lo atrapa por la maquinaria de siempre. Si el
-    // programa no nombra ese tipo en ningun 'catch', no hay etiqueta (-1) y
-    // solo un 'catch (e)' sin tipo lo atrapa.
+    // Lanza una excepcion del programa (EXCxxx): el mismo objeto que el
+    // interprete ('excepciones.<tipo>{mensaje, linea, columna}'), con la
+    // etiqueta de ese tipo; si ningun 'catch' lo nombra, etiqueta -1 y solo
+    // lo atrapa un 'catch (e)' sin tipo.
     RunStatus raise_exception(const std::string& tipo, const char* codigo,
                         const std::string& mensaje, std::uint32_t ln,
                         std::uint32_t col);
 
 public:
-    // Si 'handle' es una excepcion del runtime, su descripcion ("EXC001: ...").
     // Lo que se escribe de un valor lanzado que nadie atrapo: su texto si es
     // un primitivo (la etiqueta dice de que tipo es), como 'format_value'.
     std::string describe_thrown(std::int64_t valor, std::int64_t tag_of);
-
+    // Si 'handle' es una excepcion del runtime, su descripcion ("EXC001: ...").
     bool describe_exception(std::int64_t handle, std::string& texto) const;
 
 private:
-    // Una cadena NUEVA entra en la tabla; una que ya estaba devuelve su
-    // indice. La busqueda es por hash: antes era LINEAL sobre todas las
-    // cadenas que el programa habia creado, y cada '+' o f-string costaba
-    // O(cadenas vivas) — un lexer que arma lexemas se volvia cuadratico.
+    // Una cadena nueva entra en la tabla; una que ya estaba devuelve su
+    // indice (busqueda por hash).
     std::int64_t internal_error(std::string texto);
 
-    // RECOGER CADENAS. Una cadena no tiene un solo dueño —'var str b = a'
-    // comparte el indice, y la tabla deduplica— asi que no muere con nadie:
-    // se barre. Es CONSERVADOR: se marca todo valor de los marcos activos,
-    // de las globales y de los campos de los objetos vivos que PUEDA ser el
-    // indice de una cadena; un entero que coincide por casualidad solo la
-    // mantiene viva un rato mas, nunca libera una que se usa. Las constantes
+    // Barrido conservador de cadenas: marca todo valor de los marcos, las
+    // globales y los objetos vivos que pueda ser un indice. Las constantes
     // del programa no se recogen.
-    //
-    // Se hace cuando se crearon tantas cadenas como hay vivas (o 4096), asi
-    // que el costo es amortizado: cada barrido paga las que se crearon.
     void sweep_strings();
 
 public:
-    // Al terminar: ya no hay marcos activos, asi que lo que no alcanzan las
-    // globales ni los objetos vivos es basura. Es lo que hace que "vivas al
-    // terminar" diga si el programa pierde cadenas.
-    // Las globales que son duenas de un objeto, cuando 'main' vuelve: su
-    // memoria, sin destructor (el interprete no corre '__free__' al salir).
-    // De la ultima a la primera, como se destruiria un ambito.
+    // Las globales duenas de un objeto, cuando 'main' vuelve: su memoria, sin
+    // destructor, de la ultima a la primera.
     void release_globals();
 
+    // Al terminar ya no hay marcos: lo que no alcanzan las globales ni los
+    // objetos vivos es basura ("vivas al terminar" mide lo que se pierde).
     void final_sweep() {
         if (marcos_.empty()) sweep_strings();
     }
@@ -157,7 +139,7 @@ public:
 private:
 
     // Un texto como se escribiria en el fuente: entre 'comilla', con los
-    // escapes que acepta el lexer (los de '_cadena_repr' del interprete).
+    // escapes del lexer ('_cadena_repr' del interprete).
     static void with_escapes(const std::string& texto, char comilla, std::string& out);
 
     static std::string short_name(const std::string& nombre) {
@@ -165,42 +147,33 @@ private:
         return punto == std::string::npos ? nombre : nombre.substr(punto + 1);
     }
 
-    // El especificador '[0][ancho][.precision][tipo]' sobre el 'texto' de 'v'.
-    // El MISMO algoritmo que '_con_formato' del interprete: 'd x X b o' en
-    // esa base con el signo delante, 'f' con la precision (6 si no), y el
-    // ancho rellena a la izquierda un numero y a la derecha lo demas.
+    // El especificador '[0][ancho][.precision][tipo]' sobre el 'texto' de
+    // 'v', con el algoritmo de '_con_formato' del interprete.
     static std::string formatted(Value v, const Formato& f, std::string texto);
 
-    // 'ToStr' completo: los escalares (texto_de), la cadena, la CAJA de un
-    // 'T?' (null o su valor), un enum suma ('Nodo(3, x)', recursivo en su
-    // payload) y un struct ('Punto{x: 1, y: 2}', sus campos en su
-    // representacion). Con 'repr' ('{x!r}'), una cadena y un char van con sus
-    // comillas y un enum con su tipo ('Color.Verde'). Lo mismo que '_texto'
-    // del interprete.
+    // 'ToStr' completo (escalares, cadena, caja de 'T?', enum suma, struct);
+    // con 'repr' ('{x!r}') una cadena y un char llevan comillas y un enum su
+    // tipo. Lo mismo que '_texto' del interprete.
     RunStatus write_value(Value v, std::int64_t imm, const Inst& inst, std::string& out,
                        bool repr = false);
 
-    // 'Punto{x: 1, nombre: "a"}': los campos en el orden declarado, cada uno
-    // en su representacion.
+    // 'Punto{x: 1, nombre: "a"}': los campos en el orden declarado.
     RunStatus write_struct(Value v, const Inst& inst, std::string& out);
 
-    // 'hash(x)' de un primitivo: el MISMO numero que el interprete ('_hash'
-    // de evaluator.py), porque de el depende el orden de un diccionario.
+    // 'hash(x)' de un primitivo: el mismo numero que '_hash' del interprete
+    // (de el depende el orden de un diccionario).
     std::int64_t hash_of(Value v, std::int64_t modo) const;
 
-    // Un valor escrito como texto. Tiene que dar EXACTAMENTE lo mismo que
-    // 'format_value' del interprete: es lo que acaba en la salida del
-    // programa, y el diferencial compara salidas.
+    // Un valor escrito como texto: exactamente lo que da 'format_value' del
+    // interprete.
     std::string text_of(Value v, std::int64_t modo) const;
 
-    // '__copy__(dst, src, n)': POR VALOR, celda a celda. Si las celdas son
-    // objetos, cada una se copia en profundidad: despues de crecer, el bloque
-    // viejo se suelta con sus objetos, y el nuevo tiene que tener los suyos.
+    // '__copy__(dst, src, n)': por valor, celda a celda; si las celdas son
+    // objetos, cada una se copia en profundidad.
     RunStatus copy_blocks(const Inst& inst, Frame& frame);
 
-    // Un acceso por INDICE: el bloque tiene que existir y el indice caer
-    // dentro. El mensaje nombra el tamano porque un "fuera de rango" sin el
-    // no dice que rango era.
+    // Un acceso por indice: el bloque tiene que existir y el indice caer
+    // dentro (el mensaje nombra el tamano).
     RunStatus check_cell(const Inst& inst, std::int64_t handle,
                            std::int64_t indice, HeapObject*& obj) {
         obj = object(handle);
@@ -228,9 +201,7 @@ private:
         return RunStatus{};
     }
 
-    // ------------------------------------------------------------------ //
-    // el MONTON: objetos con generacion, huecos reutilizables
-    // ------------------------------------------------------------------ //
+    // --- el monton: objetos con generacion, huecos reutilizables ------- //
     static std::uint32_t index_of(std::int64_t handle) {
         return static_cast<std::uint32_t>(static_cast<std::uint64_t>(handle) &
                                           0xFFFFFFFFu);
@@ -249,8 +220,8 @@ private:
         return &obj;
     }
 
-    // Por que 'handle' no es un objeto: uno que YA SE LIBERO (RT003, la
-    // misma clase que el interprete) o algo que nunca lo fue.
+    // Por que 'handle' no es un objeto: uno ya liberado (RT003) o algo que
+    // nunca lo fue.
     RunStatus not_an_object(const Inst& inst, std::int64_t handle, const char* que) {
         if (handle > 0) {
             const std::uint32_t i = index_of(handle);
@@ -265,9 +236,8 @@ private:
                                   inst.line, inst.col);
     }
 
-    // La memoria del PROGRAMA (ver 'kSinLimiteDeMemoria'): cada reserva suma,
-    // cada liberacion resta. Pasarse del limite no corta aqui —esta funcion
-    // no puede devolver un error— sino al terminar la instruccion en curso.
+    // La memoria del programa (ver 'kSinLimiteDeMemoria'). Pasarse del limite
+    // no corta aqui sino al terminar la instruccion en curso.
     void add_bytes(std::uint64_t n);
 
     void sub_bytes(std::uint64_t n) {
@@ -276,7 +246,7 @@ private:
 
     std::int64_t new_object(std::size_t campos, std::int32_t layout);
 
-    // Los indices de los campos PROPIOS de un objeto, segun su forma (los
+    // Los indices de los campos propios de un objeto segun su forma (los
     // objetos, o los punteros que pueden guardar un bloque suyo).
     const std::vector<std::uint32_t>* of_shape(
         const HeapObject& obj,
@@ -285,11 +255,11 @@ private:
         return of_shape(obj, &Layout::propios);
     }
 
-    // ¿El campo 'c' de 'obj' guarda un BLOQUE que es suyo?
+    // El campo 'c' de 'obj' guarda un bloque que es suyo.
     bool owned_block(const HeapObject& obj, std::uint32_t c);
 
-    // Lo atrapado por un 'catch (e)' SIN tipo: ¿es un objeto? Si su etiqueta
-    // es la de un tipo objeto, o si es una excepcion del runtime (EXCxxx).
+    // Lo atrapado por un 'catch (e)' sin tipo es un objeto: su etiqueta es la
+    // de un tipo objeto, o es una excepcion del runtime (EXCxxx).
     bool is_thrown_object(std::int64_t valor, std::int64_t tag_of) const {
         const bool objeto_por_tipo =
             tag_of >= 0 &&
@@ -298,32 +268,27 @@ private:
         return objeto_por_tipo || excepciones_.count(valor) != 0;
     }
 
-    // DESTRUIR POR TIPO ('drop glue'): 'raiz' muere, y lo que corre lo dice
-    // su FORMA. Es la misma regla con que el frontend aplana los drops de un
-    // tipo que conoce, y la del interprete ('_destruir_por_tipo'):
-    //   - si el tipo declara '__free__', corre ese, y se hace cargo de sus
+    // Destruir por tipo ('drop glue'), con la regla del frontend y de
+    // '_destruir_por_tipo' del interprete:
+    //   - si el tipo declara '__free__', corre ese y se hace cargo de sus
     //     campos;
     //   - si no, sus campos propios y sus bloques, del ultimo al primero;
     //   - un bloque, sus celdas no vacias, de la ultima a la primera.
-    // Despues libera la memoria de todo ('liberar'). Con una PILA, como
-    // 'liberar': una lista enlazada de bloques no agota la de C++.
+    // Despues libera la memoria. Iterativo, con una pila propia.
     RunStatus destroy(std::int64_t raiz, const Inst& inst);
 
-    // Un '__free__' que corre la VM (no el MIR). Si lanza, el programa
-    // termina: RT021, como el 'Call' marcado 'destructor'.
+    // Un '__free__' que corre la VM (no el MIR). Si lanza: RT021.
     RunStatus call_destructor(std::int32_t func, std::int64_t valor, const Inst& inst);
 
     // '__move__(dst, src, n)': como '__copy__', pero las celdas de origen
-    // quedan VACIAS (0: ningun objeto) y el valor no se copia: cada uno sigue
-    // con un solo dueño, ahora el bloque nuevo.
+    // quedan vacias (0) y nada se copia.
     RunStatus move_blocks(const Inst& inst, Frame& frame);
 
-    // Libera 'handle' y todo lo que es suyo. Iterativo: una lista enlazada
-    // larga no agota la pila de C++. Un handle que no es un objeto vivo no
-    // hace nada (ver 'Op::Free').
+    // Libera 'handle' y todo lo que es suyo. Iterativo. Un handle que no es
+    // un objeto vivo no hace nada.
     void release(std::int64_t handle);
 
-    // Una copia NUEVA de 'handle', profunda en sus objetos propios.
+    // Una copia nueva de 'handle', profunda en sus objetos propios.
     std::int64_t copy_object(std::int64_t handle);
 
 public:
@@ -331,54 +296,46 @@ public:
 
 private:
 
-    // Las primitivas del host. La VM cumple las que puede sin salir del
-    // proceso; el resto se reportan por su NOMBRE, que es lo que el backend
-    // nativo enlazara y lo que el usuario declaro.
+    // Las primitivas del host: la VM cumple las que puede sin salir del
+    // proceso; el resto se reportan por su nombre.
     RunStatus host_call(const Inst& inst, Frame& frame);
 
-    // Una llamada a C++. Cada argumento cruza segun la firma que calculo el
-    // MIR: los escalares tal cual (un valor de la VM ya es de maquina), una
-    // cadena como su 'const char*' y un bloque como el puntero a sus celdas
-    // —la memoria de la VM, no una copia: 'Value' mide 8 bytes, asi que un
-    // bloque de 'int' ES un 'int64_t[]'—.
+    // Una llamada a C++. Cada argumento cruza segun la firma del MIR: los
+    // escalares tal cual, una cadena como 'const char*' y un bloque como el
+    // puntero a sus celdas (sin copia).
     RunStatus call_cpp(const Inst& inst, Frame& frame);
 
-    // Las llamadas al HOST de 'stdlib/sistema': archivos, argumentos y salida.
-    // El contrato es el del interprete ('runtime/interpreter/intrinsics.py'),
-    // letra por letra, porque un programa no puede notar en que motor corre:
-    //   - UTF-8 sin traducir los fines de linea (modo binario);
-    //   - mensajes de error CANONICOS, no los del sistema;
-    //   - una carpeta se lista ordenada por nombre.
-    // Devuelve false si 'nombre' no es una de ellas.
-    // El desplazamiento en BYTES del code point 'cp' de un texto UTF-8 (el
-    // largo si 'cp' es el final). Un indice de suriaX cuenta caracteres.
+    // El desplazamiento en bytes del code point 'cp' de un texto UTF-8 (el
+    // largo si 'cp' es el final).
     static std::size_t byte_of(const std::string& s, std::size_t cp);
 
     // Cuantos code points hay en los primeros 'bytes' bytes.
     static std::size_t chars_until(const std::string& s, std::size_t bytes);
 
-    // Las primitivas de 'stdlib/text'. El contrato es el del interprete
-    // ('runtime/interpreter/intrinsics.py'): indices en CARACTERES, y los
-    // mismos mensajes en las mismas excepciones.
+    // Las primitivas de 'stdlib/text', con el contrato del interprete
+    // ('runtime/interpreter/intrinsics.py'): indices en caracteres, mismos
+    // mensajes en las mismas excepciones.
     bool text_call(const std::string& nombre, const Inst& inst,
                           Frame& frame, RunStatus& status);
 
+    // Las llamadas al host de 'stdlib/sistema', con el contrato del
+    // interprete: UTF-8 en modo binario, mensajes de error canonicos y
+    // carpetas ordenadas por nombre. Devuelve false si 'nombre' no es una.
     bool system_call(const std::string& nombre, const Inst& inst,
                             Frame& frame, RunStatus& status);
 
-    // Lista 'ruta' ORDENADA en 'listado_'. Si no puede, deja el mensaje
+    // Lista 'ruta' ordenada en 'listado_'; si no puede, deja el mensaje
     // canonico en 'problema'.
     bool list_dir(const std::string& ruta, std::string& problema);
 
-    // Una ruta de suriaX (UTF-8) como ruta del sistema. En Windows un
-    // 'std::string' se leeria en la pagina de codigos del sistema y una 'ñ'
-    // apuntaria a otro archivo.
+    // Una ruta UTF-8 como ruta del sistema (en Windows un 'std::string' se
+    // leeria en la pagina de codigos del sistema).
     static std::filesystem::path fs_path(const std::string& ruta) {
         return std::filesystem::path(std::u8string(ruta.begin(), ruta.end()));
     }
 
-    // ¿Es UTF-8 valido? Estricto como el decodificador de Python: sin formas
-    // largas, sin sustitutos (U+D800..U+DFFF) y nada por encima de U+10FFFF.
+    // UTF-8 valido, estricto como Python: sin formas largas, sin sustitutos
+    // y nada por encima de U+10FFFF.
     static bool is_utf8(const std::string& s);
 
     const Program& program_;
@@ -394,9 +351,8 @@ private:
     std::vector<std::string> listado_;
     std::vector<Value> globales_;
     const std::vector<FuncionExterna>* externos_ = nullptr;
-    //: la tabla de cadenas VIVA: arranca con las del programa y crece
-    // 'deque' y no 'vector': crecer no mueve las cadenas que ya estan, asi
-    // que las claves del indice (vistas sobre ellas) siguen validas.
+    //: la tabla de cadenas viva: arranca con las del programa y crece. Es un
+    //: 'deque' para que crecer no invalide las claves de 'indice_de_texto_'.
     std::deque<std::string> textos_;
     //: 1 si el indice es un HUECO (una cadena recogida)
     std::vector<std::uint8_t> muerta_;
@@ -409,11 +365,8 @@ private:
     //: los marcos de las llamadas en curso: las RAICES del barrido
     std::vector<const Frame*> marcos_;
     std::unordered_map<std::string_view, std::int64_t> indice_de_texto_;
-    // Los code points de las cadenas que se indexan o se miden, por indice.
-    // Una cadena es inmutable, asi que se decodifica UNA vez: decodificarla
-    // en cada 's[i]' volvia cuadratico a un lexer que recorre su fuente
-    // caracter a caracter. Una cadena ASCII no guarda nada: su byte i ES su
-    // caracter i.
+    // Los code points de cada cadena indexada o medida, decodificados una vez
+    // (una cadena ASCII no guarda nada).
     std::unordered_map<std::int64_t, CodePoints> puntos_;
     std::vector<HeapObject> monton_;
     //: los indices de los objetos liberados, para reutilizarlos

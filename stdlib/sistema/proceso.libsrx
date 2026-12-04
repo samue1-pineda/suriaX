@@ -1,11 +1,5 @@
-/- sistema.proceso: los argumentos, la salida de errores y el código de
- salida del programa.
+// sistema.proceso: los argumentos, la salida de errores y el código de salida del programa.
 
- 'salir' termina AHORA, sin desenrollar: los '__free__' pendientes no corren
- (como 'std::exit' en C++). Para terminar limpiamente, 'return' desde 'main'.
--/
-
-// llamadas al host
 internal fn __argumentos__() -> int;
 internal fn __argumento__(int i) -> str;
 internal fn __salir__(int codigo) -> void;
@@ -16,17 +10,19 @@ public fn argumentos() -> int {
     return __argumentos__();
 }
 
-// El argumento 'i' (EXC002 si no existe).
+// El argumento 'i'. Lanza EXC002 si no existe.
 public fn argumento(int i) -> str {
     return __argumento__(i);
 }
 
-// Escribe en la salida de ERRORES (stderr), no en la normal.
+// Escribe 'texto' en la salida de errores (stderr).
 public fn escribir_error(str texto) -> void {
     __escribir_error__(texto);
 }
 
-// Termina el programa ahora con 'codigo', sin desenrollar.
+// Termina el programa ahora con 'codigo', sin desenrollar: los '__free__'
+// pendientes no corren (como 'std::exit'). Para terminar limpiamente,
+// 'return' desde 'main'.
 public fn salir(int codigo) -> void {
     __salir__(codigo);
 }

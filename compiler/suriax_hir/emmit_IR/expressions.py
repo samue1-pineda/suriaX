@@ -8,21 +8,15 @@ from suriax_ast import ast_nodes as ast
 class ExpressionsEmitMixin:
     __slots__ = ()
 
-    # ------------------------------------------------------------------ #
-    # expresiones
-    # ------------------------------------------------------------------ #
     def _emit_expr(self, node, msg) -> None:
         handler = self._expr_dispatch.get(node.__class__)
         if handler is None:
-            # se sale ANTES de tocar 'node.restype': lo que no esta en la
-            # tabla puede no ser siquiera una Expression.
+            # antes de leer 'restype': puede no ser una Expression
             self._error_unsupported(node)
             return
         msg.ln = node.ln
         msg.col = node.col
-        # lectura DIRECTA, no 'getattr' defensivo: toda Expression declara
-        # 'restype', y quien no lo declare ya salio por la rama de arriba.
-        # Medido: el getattr costaba ~5 % del tiempo de emision.
+        # lectura directa: un getattr defensivo costaba ~5 % de la emisión
         msg.type_id = self._type_id(node.restype)
         handler(node, msg)
 
@@ -38,8 +32,7 @@ class ExpressionsEmitMixin:
             out.str_value = node.value
         elif kind == "bool":
             out.bool_value = node.value
-
-        # 'null': ningun campo del oneof presente (por diseño del esquema)
+        # 'null': ningún campo del oneof presente
 
     def _expr_interp(self, node: ast.InterpolatedString, msg) -> None:
         for part in node.parts:
@@ -63,8 +56,7 @@ class ExpressionsEmitMixin:
         self._emit_expr(node.operand, msg.unary.operand)
 
     def _expr_addr_of(self, node: ast.AddrOf, msg) -> None:
-        # la REGLA de mutabilidad viaja resuelta: True (var -> ptr mutable T)
-        # o False (const -> ptr T). Ver proto/hir.proto (AddrOf).
+        # mut ya resuelto: var -> ptr mutable T, const -> ptr T
         msg.addr_of.SetInParent()  # mut=False no marcaria el oneof por si solo
         msg.addr_of.mut = bool(node.mut)
         self._emit_expr(node.operand, msg.addr_of.operand)
@@ -81,10 +73,7 @@ class ExpressionsEmitMixin:
             msg.assignment.drops_old = True
 
     def _expr_call(self, node: ast.Call, msg) -> None:
-        # 'min(T)'/'max(T)' se resolvieron a un entero en compilacion (el
-        # rango que el tipo declara): viajan como el LITERAL que son. Ningun
-        # consumidor del HIR necesita saber que hubo una llamada, y asi el
-        # rango no depende de que el destino sepa despachar un hook.
+        # 'min(T)'/'max(T)' ya resueltos: viajan como literal
         if node.valor_constante is not None:
             msg.literal.kind = "int"
             msg.literal.int_value = node.valor_constante
@@ -102,11 +91,7 @@ class ExpressionsEmitMixin:
         self._emit_expr(node.index, msg.index.index)
 
     def _expr_member(self, node: ast.MemberAccess, msg) -> None:
-        # 'TType.PLUS.name' se resolvio a su cadena en compilacion (el nombre
-        # de un item se sabe sin ejecutar nada): viaja como el LITERAL que es,
-        # igual que 'min(T)'. Ningun consumidor del HIR necesita saber que
-        # hubo un acceso a miembro, y asi no hace falta una tabla de nombres
-        # en ejecucion.
+        # 'TType.PLUS.name' ya resuelto: viaja como literal
         if node.nombre_de_item is not None:
             msg.literal.kind = "str"
             msg.literal.str_value = node.nombre_de_item
@@ -116,7 +101,7 @@ class ExpressionsEmitMixin:
 
     def _expr_cast(self, node: ast.CastExpr, msg) -> None:
         out = msg.cast_expr
-        if node.restype is not None:  # el T escrito ya resuelto (typed_ast)
+        if node.restype is not None:
             self._emit_type(node.restype, out.type)
         self._emit_expr(node.value, out.value)
         self._emit_hook_ref(node.hook, out.hook)
@@ -125,10 +110,7 @@ class ExpressionsEmitMixin:
         self._emit_expr(node.operand, msg.move_expr.operand)
 
     def _expr_lambda(self, node: ast.Lambda, msg) -> None:
-        # la firma escrita (como la de una 'fn'), el cuerpo (la forma corta ya
-        # llega como '{ return e; }') y lo que lee del entorno. SetInParent:
-        # una lambda sin parametros ni capturas no escribiria ningun campo
-        # escalar, y el 'oneof' tiene que decir igual que es una lambda.
+        # SetInParent: una lambda sin parámetros ni capturas no escribe campos
         out = msg.lambda_expr
         out.SetInParent()
         for p in node.params:
@@ -151,10 +133,8 @@ class ExpressionsEmitMixin:
             msg.struct_literal.temp_by_type = True
 
     def _expr_sizeof(self, node: ast.SizeofExpr, msg) -> None:
-        # el tipo CONSULTADO ('sizeof(Punto)' -> Punto) lo dejo resuelto la
-        # Semantica en 'medido': es la unica que sabe si lo escrito nombraba
-        # un tipo o un VALOR ('sizeof(a)' mide el tipo de 'a'). El fallback
-        # re-resuelve el TypeExpr para los nodos que no pasaron por ella.
+        # 'medido' lo deja la Semántica (solo ella sabe si 'sizeof(a)' nombra
+        # un tipo o un valor); el fallback es para nodos que no pasaron por ella
         medido = node.medido
         if medido is None:
             from suriax_parse.typed_ast import resolve_type_expr

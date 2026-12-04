@@ -10,19 +10,12 @@ from .vocabulary import HOOK_SPECS, HookKind, HookSpec
 
 def validate_hook(fn: ast.FunctionDecl, dunder_name: str,
                   spec: Optional[HookSpec] = None) -> Tuple[Optional[str], Optional[str]]:
-    """Valida la firma COMPLETA de un hook y devuelve ``(owner, error)``.
+    """Valida parámetros y retorno de un hook; devuelve ``(owner, error)``.
 
-    - ``(owner, None)``: firma válida; ``owner`` es el nombre del tipo dueño.
-    - ``(None, mensaje)``: firma inválida; el llamador reporta
-      ``SemanticError.InvalidHookSignatureError`` con el mensaje.
-
-    Se valida parámetros Y tipo de retorno (antes solo se miraba el lado que
-    define al dueño: ``__free__`` sin retorno ``void`` pasaba sin queja).
+    ``(owner, None)`` si la firma es válida; ``(None, mensaje)`` si no, y el
+    llamador reporta ``InvalidHookSignatureError``. ``spec`` es el del
+    vocabulario de la compilación (puede incluir los del proyecto).
     """
-    # El spec puede venir del vocabulario FIJO o del que aporta el proyecto
-    # (HTIMS). Se recibe como parámetro en vez de buscarlo en un diccionario
-    # de módulo porque el vocabulario ya no es el mismo para todos: depende
-    # del proyecto que se esté compilando.
     if spec is None:
         spec = HOOK_SPECS[dunder_name]
 
@@ -36,8 +29,7 @@ def validate_hook(fn: ast.FunctionDecl, dunder_name: str,
         )
 
     if spec.kind is HookKind.CAST:
-        # convención propia: el dueño es el lado NOMINAL (plano o ptr) de la
-        # firma; el retorno tiene prioridad ('-> int8' gana sobre '(int8 x)').
+        # el retorno tiene prioridad: '-> int8' gana sobre '(int8 x)'
         owner = _nominal_target(fn.return_type)
         if owner is None and fn.params:
             owner = _nominal_target(fn.params[0].type)
@@ -60,13 +52,8 @@ def validate_hook(fn: ast.FunctionDecl, dunder_name: str,
 
     if spec.kind in (HookKind.CMP, HookKind.EQ) \
             and _nominal_ptr_target(fn.params[1].type) != owner:
-        # los dos lados del orden (o de la igualdad) son del MISMO tipo:
-        # '__cmp__(P ptr a, Q ptr b)' diria como se ordena un P frente a un
-        # Q, y 'p < q' entre dos tipos distintos ya es un error de tipos (no
-        # hay conversiones implicitas). Aceptarlo seria registrar un hook que
-        # nada dispara. En '__eq__' era peor (A07): '__eq__(Q ptr a, int b)'
-        # compilaba, 'q1 == q2' le pasaba un Q como 'int b' y un valor salia
-        # distinto de su propia copia.
+        # 'p < q' entre tipos distintos ya es un error de tipos: un hook con
+        # dos tipos no lo dispararía nada, y en '__eq__' pasaría un Q como 'int b'
         accion = ("se ordenan" if spec.kind is HookKind.CMP
                   else "se comparan")
         return None, (
@@ -75,8 +62,7 @@ def validate_hook(fn: ast.FunctionDecl, dunder_name: str,
         )
 
     expected = spec.return_primitive
-    # 'return_primitive=None' aquí (no owner_from_return, no CAST) significa
-    # RETORNO LIBRE: '__index__' devuelve el elemento, de cualquier tipo.
+    # None aquí es retorno libre ('__index__' devuelve el elemento)
     if expected is not None and not (
             isinstance(fn.return_type, ast.PrimitiveTypeExpr)
             and fn.return_type.name == expected):
@@ -85,16 +71,9 @@ def validate_hook(fn: ast.FunctionDecl, dunder_name: str,
 
 
 def _validate_declared(fn: ast.FunctionDecl, firma) -> Tuple[Optional[str], Optional[str]]:
-    """Valida un hook de usuario contra la firma que declaró su extensión.
+    """Valida un hook de usuario contra la firma exacta que declaró su extensión.
 
-    Es una comparación EXACTA, tipo a tipo: la extensión prometió una firma y
-    el ``.srcx`` tiene que cumplirla. No hay convención genérica que aplicar
-    —el compilador no sabe qué significa ``__gravity__``— y precisamente por
-    eso la promesa escrita es lo único que se puede hacer cumplir.
-
-    El dueño sale del PRIMER parámetro, como en el resto de hooks de
-    instancia, y además debe coincidir con el ``owner`` declarado: un
-    ``__gravity__`` de ``Body`` no puede implementarse sobre ``Sound``.
+    El dueño es el primer parámetro y debe coincidir con el ``owner`` declarado.
     """
     from ..extensions import format_type
     from suriax_parse.typed_ast import resolve_type_expr
@@ -106,10 +85,8 @@ def _validate_declared(fn: ast.FunctionDecl, firma) -> Tuple[Optional[str], Opti
             f"que promete la extensión '{firma.module}': {firma.describe()}"
         )
 
-    # 'resolve_type_expr' es estructural y no busca simbolos: con un arbol que
-    # salio del parser no falla. Si fallara seria un defecto del compilador, y
-    # se deja subir (ICE000 con su traza). Antes un 'except Exception' lo
-    # convertia en un tipo '<?>' dentro de un SEM006 que culpaba al programa.
+    # 'resolve_type_expr' es estructural: si falla es un defecto del
+    # compilador y sube (ICE000), no un SEM006 que culpe al programa
     for i, (param, esperado) in enumerate(zip(fn.params, esperados), start=1):
         real = resolve_type_expr(param.type)
         if real != esperado:

@@ -1,15 +1,9 @@
 #!/usr/bin/env python3
-"""CLI del intérprete de suriaX — hoy: lector/validador de ``.phir``.
-
-Punto de entrada del protobuf hacia el intérprete (Fase 5.5, paso 1 de
-``ARQUITECTURA.md`` secc. 13). Lee el HIR que emitió el frontend
-(``python compiler/main.py programa.srcx --emit-hir``), valida su esquema
-fail-fast y muestra qué contiene — sin ejecutarlo todavía (el tree-walk
-llega en los pasos siguientes del plan).
+"""CLI del intérprete: valida y resume un ``.phir``, o lo ejecuta con ``--exec``/``--test``.
 
 Uso:
     python runtime/interpreter/main.py dumps/programa.srcx.phir
-    python runtime/interpreter/main.py programa.phir --text   # + texto protobuf
+    python runtime/interpreter/main.py programa.phir --exec -- arg1 arg2
 """
 
 from __future__ import annotations
@@ -18,9 +12,8 @@ import argparse
 import os
 import sys
 
-# rutas de import: la raiz del repo y compiler/ (para 'suriax_hir.stubs'), igual que
-# compiler/main.py — este entrypoint es el unico puente, el resto del paquete
-# interpreter asume los paths ya montados.
+# la raíz del repo y compiler/ (para 'suriax_hir.stubs'): el resto del paquete
+# asume estas rutas ya montadas
 _HERE = os.path.abspath(os.path.dirname(__file__))
 _REPO_ROOT = os.path.dirname(os.path.dirname(_HERE))
 _V0_ROOT = os.path.join(_REPO_ROOT, "compiler")
@@ -30,11 +23,9 @@ for _p in (_REPO_ROOT, _V0_ROOT):
 
 from runtime.interpreter import loader  # noqa: E402
 
-# El MISMO margen de recursión que 'compiler/main.py'. El tree-walk gasta varios
-# marcos de Python por cada llamada de suriaX, y con el límite por defecto
-# (1000) un programa que corre bien con 'suri' caía con RT019 a unos 200
-# marcos al ejecutar su .phir desde aquí: el mismo archivo daba dos
-# resultados según la puerta de entrada.
+# El mismo límite que 'compiler/main.py': el tree-walk gasta varios marcos de
+# Python por llamada de suriaX, y con otro límite el mismo programa daría
+# RT019 según por dónde se ejecute.
 sys.setrecursionlimit(10_000)
 
 
@@ -96,9 +87,7 @@ def main(argv: list[str]) -> int:
         except loader.HIRLoadError as exc:
             print(f"error cargando HIR: {exc}", file=sys.stderr)
             return 3
-        # '#extern cpp' tambien desde aqui, como 'suriax-hir --run': los dos
-        # corredores de un .phir cumplen sus prototipos con el C++ del
-        # programa. Sin yaml (esta CLI no lo lee): manda el entorno.
+        # sin yaml (esta CLI no lo lee): las banderas de C++ salen del entorno
         from runtime import extern_cpp
         reporte = extern_cpp.bind(image, dumps_dir=os.path.dirname(
             os.path.abspath(args.phir)))
@@ -110,8 +99,7 @@ def main(argv: list[str]) -> int:
         for nombre, motivo in reporte.omitidos:
             print(f"#extern cpp: '{nombre}' no se pudo ligar — {motivo}",
                   file=sys.stderr)
-        # config minima de la CLI directa; compiler/main.py pasa la del yaml via
-        # este mismo camino (mismos knobs, una sola forma).
+        # los mismos knobs que compiler/main.py toma del yaml
         config = {"interpreter": {
             "entry": args.entry or "main",
             "trace_memory": args.trace_memory,

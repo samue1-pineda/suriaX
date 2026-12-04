@@ -1,0 +1,4 @@
+// Regla: tantos argumentos como parametros.
+#from io #import stdp
+fn f(int n) -> int { return n; }
+fn main() -> int { return f(1, 2); }   // ERROR: SEM008

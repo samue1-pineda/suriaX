@@ -1,28 +1,8 @@
-"""Scanner de literales numericos (INT_LIT y FLOAT_LIT).
+"""Scanner de literales numéricos (``INT_LIT``, ``FLOAT_LIT``): bases 10/16/2/8, ``_`` y exponente.
 
-Reconoce:
-
-- enteros y flotantes en base 10 (``42``, ``3.25``);
-- enteros en base 16, 2 y 8 con prefijo (``0xFF``, ``0b1010``, ``0o755``),
-  como Python;
-- ``_`` como separador ENTRE dos digitos (``1_000_000``, ``0xFF_FF``);
-- un EXPONENTE decimal (``1e3``, ``2.5e-3``, ``1E+10``): con exponente el
-  literal es SIEMPRE ``float``. Uno en base 16, 2 u 8 no lleva exponente
-  (``0x1e3`` es el entero hexadecimal ``0x1E3``). Un valor que no cabe en un
-  ``float`` (``1e400``) es :class:`NumericLiteralOverflowError` (LEX006), y
-  tambien uno distinto de cero tan pequeno que quedaria en ``0.0``
-  (``1e-400``): casi seguro es una errata. ``text.parse_float`` en cambio da
-  ``0.0``, porque lee datos, no codigo.
-
-Un literal en base 16, 2 u 8 es un PATRON DE BITS (la regla de Java): puede
-usar los 64 bits, y si el de arriba esta encendido el valor es negativo
-(``0xFFFFFFFFFFFFFFFF`` es ``-1``). Asi se escribe una mascara sin pelear con
-el signo. Uno decimal tiene que caber en ``int`` (lo comprueba la Semantica,
-que ve el ``-`` de delante).
-
-Un formato invalido produce :class:`InvalidNumberFormatError` (LEX007). El
-valor se convierte una sola vez y se guarda ya parseado en el Token; el
-lexema conserva lo que se escribio.
+Errores: formato inválido ``LEX007``; un ``float`` que desborda o que quedaría
+en ``0.0`` siendo distinto de cero, ``LEX006``. El ``Token.value`` es el valor
+ya convertido; el lexema conserva lo escrito.
 """
 
 from __future__ import annotations
@@ -68,6 +48,7 @@ def _separador_valido(src: str, pos: int, digitos: str) -> bool:
 
 
 def _con_base(lx, start: int, start_col: int) -> Token:
+    """Entero con prefijo ``0x``/``0b``/``0o``: un patrón de 64 bits (el bit 63 es el signo)."""
     src = lx.source
     base, digitos, nombre = _BASES[src[start + 1].lower()]
     pos = start + 2
@@ -100,6 +81,7 @@ def _con_base(lx, start: int, start_col: int) -> Token:
 
 
 def scan(lx) -> Token:
+    """Lee un literal numérico que empieza en un dígito ASCII."""
     src = lx.source
     n = lx.length
     start = lx.pos
@@ -122,7 +104,6 @@ def scan(lx) -> Token:
             pos += 1
         elif ch == ".":
             if seen_dot:
-                # segundo punto -> formato invalido
                 _falla(lx, "el literal numerico tiene mas de un punto decimal",
                        start_col, pos + 1)
             # un '.' solo es decimal si va seguido de digito; de lo contrario
@@ -135,8 +116,8 @@ def scan(lx) -> Token:
         else:
             break
 
-    # exponente: 'e'/'E', signo opcional y digitos. Con exponente el literal
-    # es SIEMPRE float ('1e3' es 1000.0), como en C, Java y Python
+    # con exponente el literal es siempre float ('1e3' es 1000.0), como en C,
+    # Java y Python
     has_exponent = False
     if pos < n and src[pos] in "eE":
         k = pos + 1
@@ -164,9 +145,8 @@ def scan(lx) -> Token:
     limpio = lexeme.replace("_", "")
 
     if seen_dot or has_exponent:
-        # el valor es el 'double' mas cercano al decimal escrito: el mismo
-        # que da 'text.parse_float' con el mismo texto (float() de Python
-        # en el interprete, strtod en la VM)
+        # el double más cercano al decimal escrito: el mismo que da
+        # 'text.parse_float' (float() en el intérprete, strtod en la VM)
         valor = float(limpio)
         if math.isinf(valor):
             lx.jump_to(pos)

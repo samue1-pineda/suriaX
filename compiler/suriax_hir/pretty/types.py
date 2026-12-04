@@ -3,31 +3,20 @@
 from __future__ import annotations
 
 
-
 #: columna donde se alinean las posiciones ``@ln:col``.
 _POS_COL = 66
 
 
-# --------------------------------------------------------------------------- #
-# tipos
-# --------------------------------------------------------------------------- #
 def format_type(t, pb) -> str:
     """``Type`` protobuf -> notación de suriaX (``int ptr mutable``, ``T?``).
 
-    Fuente ÚNICA de la notación para los lectores del HIR: la importan el
-    resumen del intérprete (``runtime/interpreter/loader``) y la copian
-    ``web/src/hir/schema.formatType`` y ``backend/src/view.cpp`` — un tipo no
-    puede escribirse de dos maneras según quién lo imprima.
-
-    Todo lo que participa de la IDENTIDAD del tipo se escribe. Que no fuera
-    así costaba información en las dos preguntas que más se hacen al depurar:
-    ``error int`` se veía como ``error`` (el tipo del valor, perdido) y
-    ``Vector<int>`` como ``Vector`` (justo la distinción que hace que el
-    genérico no sea decorativo).
+    Escribe todo lo que forma la identidad del tipo (``error int``,
+    ``Vector<int>``). ``web/src/hir/schema.formatType`` y
+    ``backend/src/view.cpp`` la copian: tienen que coincidir.
     """
     kind = pb.TypeKind.Name(t.kind)
     if kind == "FUNCTION_TYPE":
-        # 'args' son los parametros e 'inner' el retorno (ver hir.proto)
+        # 'args' son los parámetros e 'inner' el retorno
         params = ", ".join(format_type(a, pb) for a in t.args)
         return f"fn({params}) -> {format_type(t.inner, pb)}"
     if kind == "POINTER":
@@ -35,7 +24,7 @@ def format_type(t, pb) -> str:
     if kind == "NULLABLE":
         return _wrapped(t.inner, pb) + "?"
     if kind == "ERROR":
-        # 'error' sola (sin inner) es un tipo legítimo: solo error.
+        # 'error' sin inner es un tipo legítimo
         return f"error {_wrapped(t.inner, pb)}" if t.HasField("inner") else "error"
     if kind == "NOMINAL":
         if not t.args:
@@ -48,8 +37,7 @@ def format_type(t, pb) -> str:
 
 
 def _wrapped(t, pb) -> str:
-    """Un tipo funcion ENVUELTO se escribe entre parentesis: un sufijo tras
-    'fn(int) -> int' se pegaria al retorno ('(fn(int) -> int)?' no es
-    'fn(int) -> int?')."""
+    """Un tipo función envuelto va entre paréntesis: ``(fn(int) -> int)?`` no
+    es ``fn(int) -> int?``."""
     text = format_type(t, pb)
     return f"({text})" if pb.TypeKind.Name(t.kind) == "FUNCTION_TYPE" else text

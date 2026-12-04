@@ -6,24 +6,14 @@ import ctypes
 from typing import Any, Dict, Optional, Tuple
 
 
-#: Tipo del lenguaje -> tipo de ``ctypes`` en la frontera.
-#:
-#: ``int`` es de 64 bits por definición del lenguaje y ``char`` es UN code
-#: point (no un byte), así que van a ``int64`` y ``uint32``. Esta tabla tiene
-#: que decir lo mismo que la de ``compiler/suriax_htims/utils/cxx.py``, que genera el
-#: prototipo C++ que el usuario implementa: son los dos lados del mismo
-#: contrato. No se importa la una a la otra porque ``htims`` no puede depender
-#: del runtime (ver ``compiler/suriax_htims/readme.md``, *Fronteras*); un test compara las dos.
+#: Tipo del lenguaje -> tipo de ``ctypes`` en la frontera. Tiene que decir lo
+#: mismo que ``compiler/suriax_htims/utils/cxx.py`` (el otro lado del
+#: contrato); un test compara las dos.
 _CTYPES: Dict[int, Any] = {}
 
 
 def _tabla() -> Dict[int, Any]:
-    """La tabla ``TypeKind -> ctypes``, construida al primer uso.
-
-    Perezosa porque los ``TypeKind`` son los del esquema del HIR y ese módulo
-    solo existe si protobuf está instalado — importarlo al cargar este
-    archivo ataría el runtime a una dependencia que quizá no hace falta.
-    """
+    """La tabla ``TypeKind -> ctypes``, construida al primer uso para no exigir protobuf al importar."""
     if _CTYPES:
         return _CTYPES
     # espejo de 'TypeKind' del .proto (valores estables)
@@ -33,16 +23,15 @@ def _tabla() -> Dict[int, Any]:
         3: ctypes.c_int64,         # INT
         4: ctypes.c_double,        # FLOAT
         5: ctypes.c_uint32,        # CHAR: un code point
-        6: ctypes.c_char_p,        # STR: 'const char*' UTF-8 (ver marshalling)
+        6: ctypes.c_char_p,        # STR: 'const char*' UTF-8
         7: ctypes.c_void_p,        # POINTER
         12: ctypes.c_uint8,        # BYTE
     })
     return _CTYPES
 
 
-#: un 'byte ptr': un buffer de 'uint8_t'. Se distingue de los demas punteros
-#: porque el intérprete no sabe, mirando las celdas (enteros de Python), si
-#: un bloque es de 'int' o de 'byte': lo dice el TIPO del parámetro.
+#: Un ``byte ptr`` cruza como buffer de ``uint8_t``. Lo decide el TIPO del
+#: parámetro: las celdas (enteros de Python) no dicen si el bloque es de bytes.
 _PTR_BYTE = ctypes.POINTER(ctypes.c_uint8)
 
 

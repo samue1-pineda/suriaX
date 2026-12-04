@@ -32,7 +32,6 @@ def skip_block_comment(lx) -> None:
             return
         pos += 1
 
-    # llegamos al final sin cerrar
     lx.jump_to(n)
     raise lex_error.UnterminatedCommentError(
         "comentario multilinea sin cerrar",

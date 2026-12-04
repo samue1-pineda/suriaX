@@ -8,15 +8,14 @@ from .types import format_type
 class ExpressionsPrintMixin:
     __slots__ = ()
 
-    # -- expresiones ----------------------------------------------------- #
     def expr(self, e) -> str:
-        """La expresion, con su marca de AZUCAR si la vista la pide."""
+        """La expresión, con su marca de azúcar si la vista la pide."""
         texto = self._expr(e)
         marca = self.marcas.get((e.ln, e.col, e.WhichOneof("node"))) if self.marcas else None
         return f"{texto}  ⟨azúcar: {marca}⟩" if marca else texto
 
     def _cites_source(self, s, indent: int) -> None:
-        """Antes de una sentencia con azucar, la linea tal como se escribio."""
+        """Antes de una sentencia con azúcar, la línea tal como se escribió."""
         if not self.marcas or s.ln in self._citadas:
             return
         if not any(ln == s.ln for (ln, _col, _n) in self.marcas):
@@ -27,12 +26,8 @@ class ExpressionsPrintMixin:
                       indent=indent)
 
     def _expr(self, e) -> str:
-        """Expresión -> una sola línea, con el tipo resuelto como sufijo.
-
-        El sufijo ``:tipo`` solo aparece donde APORTA: en un literal el tipo
-        es evidente y ensucia; en una llamada o una variable es la
-        información que se vino a buscar.
-        """
+        """Expresión -> una línea con el tipo como sufijo ``:tipo`` (salvo en
+        literales y similares, donde es evidente)."""
         which = e.WhichOneof("node")
         text = self._expr_text(e, which)
         tipo = self._type_suffix(e.type_id)
@@ -42,9 +37,8 @@ class ExpressionsPrintMixin:
         return text
 
     def _type_suffix(self, type_id: int) -> str:
-        """El tipo como SUFIJO de una expresion. Un tipo funcion va entre
-        parentesis: sin ellos, 'f:fn(int) -> int(3)' no deja ver donde
-        termina el tipo y empieza la llamada."""
+        """El tipo como sufijo; un tipo función va entre paréntesis
+        (``f:fn(int) -> int(3)`` sería ambiguo)."""
         typ = self.type_of(type_id)
         return f"({typ})" if typ.startswith("fn(") else typ
 
@@ -91,7 +85,7 @@ class ExpressionsPrintMixin:
             return (f"{e.struct_literal.type_name}{{{campos}}}"
                     + self._temp(e.struct_literal.temp_drop))
         if which == "lambda_expr":
-            # la FIRMA en linea (ya es su tipo); el cuerpo, debajo
+            # la firma en línea; el cuerpo lo escribe 'line' debajo
             self._lambdas.append(e)
             lam = e.lambda_expr
             params = ", ".join(f"{self.type_of(p.type_id)} {p.name}"
@@ -123,18 +117,15 @@ class ExpressionsPrintMixin:
         return "null"
 
     def _hook(self, hook) -> str:
-        """Anotación del hook enlazado: la decisión que tomó la Semántica y
-        que el intérprete ejecuta sin volver a decidir."""
+        """Anotación ``⟨hook …⟩`` del hook que enlazó la Semántica."""
         if not hook.owner_type:
             return ""
         nombre = hook.hook_name or self._hook_kind_name(hook.kind)
         return f"  ⟨hook {nombre} de {hook.owner_type}⟩"
 
     def _temp(self, hook) -> str:
-        """El ``__free__`` de un valor que POSEE recursos y que nadie recibe:
-        el frontend lo ata a la expresión para que muera al terminar la
-        sentencia. Se marca distinto del hook disparado por la sintaxis
-        porque responde a otra pregunta."""
+        """Anotación ``⟨temporal …⟩``: el ``__free__`` de un valor que nadie
+        recibe y muere al terminar la sentencia."""
         if not hook.owner_type:
             return ""
         nombre = hook.hook_name or self._hook_kind_name(hook.kind)

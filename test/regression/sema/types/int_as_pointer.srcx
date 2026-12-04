@@ -1,0 +1,3 @@
+// Regla: un int no es un puntero.
+#from io #import stdp
+fn main() -> int { var int ptr p = 5; return 0; }   // ERROR: AST006

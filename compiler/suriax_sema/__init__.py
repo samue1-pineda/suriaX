@@ -1,8 +1,4 @@
-"""API pública del paquete ``semantic``.
-
-Expone :func:`analyze`: el resto del compilador (HIR) no debe conocer las
-pasadas internas ni la tabla de símbolos en detalle, solo el resultado.
-"""
+"""API pública de la fase Semántica: :func:`analyze` y la tabla de símbolos."""
 
 from __future__ import annotations
 

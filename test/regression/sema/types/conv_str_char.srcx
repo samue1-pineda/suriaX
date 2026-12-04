@@ -1,0 +1,3 @@
+// Regla: un str no es un char.
+#from io #import stdp
+fn main() -> int { var char c = "a"; return 0; }   // ERROR: AST006

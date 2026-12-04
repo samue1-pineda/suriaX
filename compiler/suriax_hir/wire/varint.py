@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 
-
-#: tipos de wire de protobuf (los tres que este esquema usa)
+#: tipos de wire de protobuf que usa este esquema
 _WIRE_VARINT = 0
 
 
@@ -22,17 +21,12 @@ _WIRE_DE = {"varint": _WIRE_VARINT, "f64": _WIRE_F64, "f32": _WIRE_F32,
 
 
 class DecodeError(RuntimeError):
-    """Bytes que no encajan con el esquema. Siempre dice el OFFSET."""
+    """Bytes que no encajan con el esquema; el mensaje dice el offset."""
 
-
-# --------------------------------------------------------------------------- #
-# codec de bajo nivel
-# --------------------------------------------------------------------------- #
 
 def _write_varint(salida: bytearray, valor: int) -> None:
     if valor < 0:
-        # proto3 codifica los negativos de int32/int64 como un varint de 64
-        # bits en complemento a dos (10 bytes), no en zigzag: eso es 'sint'.
+        # negativos de int32/int64: complemento a dos en 64 bits, no zigzag
         valor += 1 << 64
     while True:
         byte = valor & 0x7F

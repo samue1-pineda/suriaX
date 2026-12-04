@@ -1,20 +1,8 @@
-"""La vista de DESUGARING: lo que se escribió y lo que el compilador entiende.
+"""Vista de desugaring (``--emit-stage desugar``): el HIR legible con el azúcar que lo produjo.
 
-suriaX tiene azúcar en dos fases, y las dos lo deshacen en el árbol:
-
-- el PARSER: ``x += v`` y ``x++`` (``x = x + v``), ``with`` (un bloque con
-  sus declaraciones), ``.campo`` (el campo del receptor del ``with``),
-  ``int vec.Vector v[n]`` (la llamada a ``make``);
-- la SEMÁNTICA: ``throw r`` cede (el ``move`` implícito) y un literal que
-  cabe en un ``byte`` o en un ``dt.int8`` se convierte (el ``cast``).
-
-Cada nodo fabricado así lleva de qué azúcar salió (``azucar`` en
-``include/ast_nodes/``). Esa marca NO viaja al HIR —ningún consumidor la
-necesita—: esta vista la recoge del árbol y la pone sobre el HIR legible
-(``pretty.py``), con la línea del fuente como se escribió encima de cada
-sentencia. Lo demás que inserta el compilador y nadie escribe (los ``drop``,
-``⟨transfiere⟩``, ``⟨destruye el viejo⟩``, los temporales) ya lo muestra el
-HIR legible.
+Recoge del árbol la marca ``azucar`` que dejan el parser y la Semántica en
+los nodos que fabrican (no viaja en el HIR) y la imprime sobre
+``pretty.write_pretty``, citando la línea del fuente de cada sentencia.
 """
 
 from __future__ import annotations
@@ -25,7 +13,7 @@ from typing import List, Optional, Tuple
 from suriax_ast import ast_nodes as ast
 from suriax_ast.ast_walk import walk
 
-#: nodo del AST -> el nombre de su caso en el HIR (el 'oneof node')
+#: nodo del AST -> su caso en el 'oneof node' del HIR
 _HIR_NODE = {
     ast.Assignment: "assignment",
     ast.Block: "block",
@@ -37,7 +25,7 @@ _HIR_NODE = {
 
 
 def sugar_marks(program: ast.Program) -> dict:
-    """``(ln, col, nodo del HIR) -> azucar`` de todo lo que salio de uno."""
+    """``(ln, col, nodo del HIR) -> azúcar`` de todo nodo que salió de uno."""
     marcas = {}
     for nodo in walk(program):
         azucar = getattr(nodo, "azucar", "")
@@ -49,8 +37,9 @@ def sugar_marks(program: ast.Program) -> dict:
 
 def render(program: ast.Program, table, *, source_file: str = "",
            source: Optional[str] = None) -> Tuple[Optional[str], List]:
-    """El texto de la vista, o ``(None, errores)`` si el HIR no se pudo
-    construir. El programa tiene que haber pasado la Semantica sin errores."""
+    """``(texto, [])`` o ``(None, errores)`` si el HIR no se pudo construir.
+
+    El programa tiene que haber pasado la Semántica sin errores."""
     from .emmit_IR import build_module
     from .pretty import write_pretty
 

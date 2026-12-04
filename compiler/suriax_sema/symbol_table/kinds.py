@@ -9,14 +9,14 @@ class SymbolKind(Enum):
     FUNCTION = auto()
     STRUCT = auto()
     ENUM = auto()
-    TYPE = auto()    # tipo nominal OPACO declarado con 'type' (ver ast_nodes.TypeDecl)
+    TYPE = auto()    # tipo nominal opaco declarado con 'type' (ast_nodes.TypeDecl)
     ENUM_ITEM = auto()
     PARAM = auto()
     VAR = auto()
-    FIELD = auto()   # campo de un struct (vive en Symbol.members del struct)
+    FIELD = auto()   # vive en Symbol.members del struct
     IMPORT = auto()
-    HOOK = auto()    # metodo del set FIJO reconocido como hook de un tipo (ver hooks.py)
-    DUNDER = auto()  # metodo especial LIBRE del usuario ('dunder fn'), indexado por (tipo, nombre)
+    HOOK = auto()    # método del vocabulario de hooks de un tipo
+    DUNDER = auto()  # 'dunder fn' del usuario, indexado por (tipo, nombre)
 
 
 class ScopeKind(Enum):

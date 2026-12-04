@@ -1,19 +1,7 @@
-"""Adaptador del compilador: el frontend de verdad, dentro del proceso.
+"""Adaptador del compilador: el frontend, importado como librería.
 
-El compilador se importa como LIBRERÍA (``driver/artifacts``), igual que lo
-hará cualquier otra herramienta. Este módulo es el único del playground que lo
-nombra, y hace dos cosas que el compilador no tiene por qué hacer:
-
-* **Lo llama de uno en uno.** El frontend guarda estado global (la caché del
-  enlazador, entre otros) y el servidor atiende con hilos: dos compilaciones a
-  la vez se pisaban y un programa válido salía con ``SEM010``. Medido: 10 de
-  90 compilaciones en paralelo daban un resultado distinto al de la serie.
-* **No deja pasar una excepción.** Un fallo del compilador es un dato de la
-  respuesta (``error_interno``), no un 500 que deja a la página sin nada.
-
-Límite conocido: una compilación que no termine retiene el candado y nadie más
-compila. No hay forma de cortar un hilo de Python; lo acota el tamaño máximo
-del fuente y lo arreglaría aislar el compilador en un proceso.
+Lo llama de uno en uno (el frontend guarda estado global) y convierte
+cualquier excepción en el estado ``error_interno``.
 """
 
 from __future__ import annotations
@@ -55,11 +43,8 @@ def _solo_lexico(fuente: str) -> dict:
 
 
 def _anotar(exc: BaseException) -> str:
-    """Deja la traza en el registro del servidor y devuelve lo publicable.
-
-    La traza lleva rutas de la máquina; a quien llama le basta el tipo y el
-    mensaje para buscar el fallo.
-    """
+    """Deja la traza en el registro del servidor y devuelve lo publicable
+    (tipo y mensaje: la traza lleva rutas de la máquina)."""
     traceback.print_exception(type(exc), exc, exc.__traceback__,
                               file=sys.stderr)
     return f"{type(exc).__name__}: {exc}"
@@ -83,8 +68,7 @@ def compilar(fuente: str) -> tuple:
                 proveedor(ERROR_INTERNO, detalle))
 
     # el compilador nombra rutas de ESTA máquina en algunos mensajes ("rutas
-    # probadas: ..."): en la CLI ayudan, a un visitante solo le cuentan cómo
-    # está montado el servidor.
+    # probadas: ..."): no se publican.
     for diag in payload["diagnostics"]:
         diag["message"] = sin_rutas(diag["message"])
 
@@ -96,8 +80,7 @@ def compilar(fuente: str) -> tuple:
         # sin HIR y sin un error del programa: al entorno le falta algo
         propio = proveedor(NO_DISPONIBLE,
                            payload["phases"].get("hir", {}).get("reason", ""))
-    # cada fase dice su estado con el mismo vocabulario que los proveedores:
-    # la que no se produjo es por lo mismo por lo que el compilador no llegó.
+    # la fase que no se produjo lleva el mismo estado que el compilador.
     for fase in payload["phases"].values():
         fase["status"] = OK if fase.get("ok") else propio["status"]
     return payload, propio

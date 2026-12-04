@@ -73,7 +73,7 @@ _TEST_DIR = os.path.dirname(os.path.abspath(__file__))
 _REPO_ROOT = os.path.dirname(_TEST_DIR)
 _V0 = os.path.join(_REPO_ROOT, "compiler")
 
-CATEGORIES = ["unit", "grammar", "negative_tests", "snapshot", "e2e", "fuzz", "known_issues"]
+CATEGORIES = ["unit", "grammar", "negative_tests", "snapshot", "e2e", "fuzz", "known_issues", "regression"]
 
 #: Categorias que NO corren por defecto: comparan dos implementaciones entre
 #: si (la VM contra el interprete; el frontend en suriaX contra la V0) y son

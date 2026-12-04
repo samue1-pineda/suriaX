@@ -1,109 +1,59 @@
-/- mem — primitivas de MEMORIA de suriaX (base de los vectores).
-
- Filosofia: un hook NUEVO no deberia costar una implementacion dentro del
- compilador. Igual que '__write__' (el hook de salida) es solo un PROTOTIPO
- ligado a una primitiva del host, aqui se publican dos hooks de memoria por
- el mismo patron 'prototipo + intrinseco', SIN tocar la Semantica:
-
-   __reserve__(int n)            reserva un bloque de n celdas contiguas.
-   __copy__(dst, src, n)         copia n celdas de un bloque a otro.
-
- El host (runtime/interpreter/intrinsics.py) provee su implementacion bajo el
- target 'interp'; el backend nativo ligara los mismos nombres a su '#extern'.
- Sobre estas dos primitivas se construye un vector (reservar, indexar con
- buf[i], crecer = reservar mayor + __copy__ + liberar el viejo).
-
- GENERICO en el elemento: 'mem.reserve<int>(8)' y 'mem.reserve<str>(8)' son
- el mismo intrinseco. El del interprete siempre fue agnostico al tipo (reserva
- CELDAS, no enteros), asi que generalizar la firma fue todo el cambio: la
- implementacion del host no se toco.
-
-   #import mem;                       -> mem.reserve<T>(n), mem.copy<T>(d, s, n)
-   #from mem #import reserve, copy;   -> reserve<T>(n), copy<T>(d, s, n)
-
- UN BLOQUE POSEE SUS CELDAS NO VACIAS: soltarlo ('release') destruye lo que
- tienen (el '__free__' de cada una, si su tipo lo declara). Para sacar un
- valor sin destruirlo —devolverlo, pasarlo a otro bloque— estan 'take' (una
- celda) y 'transfer' (un tramo): las celdas quedan vacias y el valor tiene
- un solo dueño. 'copy' copia, y con un tipo que tiene destructor es SEM038:
- la copia y el original serian dos dueños.
--/
-
-// --- hooks nativos (prototipos ligados a un intrinseco del host) ---------- //
-
-// reserva cruda: n celdas contiguas y escribibles. Devuelve un puntero
-// MUTABLE al primer elemento (escribir por indice exige 'ptr mutable').
+// mem: las primitivas de memoria (reservar, copiar, soltar, sacar y mover celdas), base de los contenedores.
 //
-// GENERICO en el elemento: el intrinseco del host siempre fue agnostico al
-// tipo (reserva celdas, no enteros), asi que generalizar la FIRMA fue todo lo
-// que hizo falta para que un vector guarde cualquier cosa.
+// Un bloque posee sus celdas no vacías: 'release' las destruye. 'take' y
+// 'transfer' sacan valores sin destruirlos y dejan las celdas vacías.
+
+// --- llamadas al host ------------------------------------------------------ //
+
 private fn __reserve__<T>(int n) -> T ptr mutable;
-
-// copia n elementos de 'src' a 'dst' (por valor, celda a celda).
 private fn __copy__<T>(T ptr mutable dst, T ptr src, int n) -> void;
-
-// devuelve el bloque: deja de ser valido y cualquier acceso posterior falla.
-//
-// Es la tercera de la familia y la que faltaba para que un contenedor pueda
-// CRECER sin fugar: reservar mayor, copiar y soltar el viejo. Sin ella la
-// unica forma de crecer era abandonar el bloque anterior, que en un lenguaje
-// cuyo modelo es la PROPIEDAD habria sido la contradiccion mas visible de
-// todas.
-//
-// No es 'free x': 'free' opera sobre un puntero a una celda con nombre y
-// llama al '__free__' de su tipo; esto suelta un BLOQUE crudo, que no tiene
-// tipo propio ni destructor que ejecutar.
 private fn __release__<T>(T ptr mutable bloque) -> void;
-
-// SACA el valor de la celda 'i': la celda queda vacia y el valor es de quien
-// lo recibe. Es 'pop' de un vector de valores con destructor: devolver una
-// copia dejaria dos dueños.
 private fn __take__<T>(T ptr mutable bloque, int i) -> T;
-
-// MUEVE n celdas de 'src' a 'dst': las de origen quedan vacias. Es como crece
-// un contenedor de valores con destructor (reservar mayor, mover, soltar el
-// viejo, que ya no tiene nada que destruir).
 private fn __move__<T>(T ptr mutable dst, T ptr mutable src, int n) -> void;
-
-// los 64 bits de un 'float' como un 'int', y la vuelta: REINTERPRETAR la
-// misma memoria, no convertir el valor (el 'f64::to_bits' de Rust). Es como
-// se escribe un 'double' en un archivo binario (el '.phir' guarda los
-// literales 'float' asi).
 private fn __bits_de_float__(float x) -> int;
 private fn __float_de_bits__(int bits) -> float;
 
-// --- API publica (envoltorios finos, invocables entre modulos) ------------ //
+// --- API pública ----------------------------------------------------------- //
 
+// Reserva un bloque de 'n' celdas contiguas y vacías de 'T'. Devuelve un
+// puntero mutable a la primera.
 public fn reserve<T>(int n) -> T ptr mutable {
     return __reserve__<T>(n);
 }
 
+// Copia 'n' celdas de 'src' a 'dst', por valor. Con un 'T' con destructor es
+// SEM038 (la copia y el original serían dos dueños).
 public fn copy<T>(T ptr mutable dst, T ptr src, int n) -> void {
     __copy__<T>(dst, src, n);
 }
 
+// Suelta el bloque y destruye sus celdas no vacías; después, cualquier acceso
+// falla. No es 'free': el bloque no tiene tipo ni destructor propio.
 public fn release<T>(T ptr mutable bloque) -> void {
     __release__<T>(bloque);
 }
 
+// Saca el valor de la celda 'i' sin destruirlo: la celda queda vacía y el
+// valor es de quien lo recibe.
 public fn take<T>(T ptr mutable bloque, int i) -> T {
     return __take__<T>(bloque, i);
 }
 
-// los 64 bits IEEE-754 de 'x' (float_bits(1.0) == 0x3FF0000000000000)
+// Los 64 bits IEEE-754 de 'x', reinterpretados como 'int'
+// (float_bits(1.0) == 0x3FF0000000000000).
 public fn float_bits(float x) -> int {
     return __bits_de_float__(x);
 }
 
-// el 'float' cuyos 64 bits son 'bits' (la vuelta de 'float_bits')
+// El 'float' cuyos 64 bits son 'bits' (la vuelta de 'float_bits').
 public fn float_from_bits(int bits) -> float {
     return __float_de_bits__(bits);
 }
 
-// 'move' es una palabra reservada: el tramo se TRANSFIERE
+// Mueve 'n' celdas de 'src' a 'dst': las de origen quedan vacías. Se llama
+// 'transfer' porque 'move' es una palabra reservada.
 public fn transfer<T>(T ptr mutable dst, T ptr mutable src, int n) -> void {
     __move__<T>(dst, src, n);
 }
 
-// cierre del paquete: el alias 'mem' es el nombre del import.
 #export package as mem

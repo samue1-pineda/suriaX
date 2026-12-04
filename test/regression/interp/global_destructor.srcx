@@ -1,0 +1,14 @@
+// Una global duena de un objeto se destruye cuando main vuelve.
+// RUN: interp vm
+// REQUIRES: vm
+// XFAIL: vm=VM-8
+// CHECK: fin
+// CHECK-NEXT: libera 1
+#from io #import stdp
+struct { int x; } P;
+hook fn __free__(P ptr p) -> void { stdp.println(f"libera {p.x}"); }
+var P global = P{ x: 1 };
+fn main() -> int {
+    stdp.println("fin");
+    return 0;
+}

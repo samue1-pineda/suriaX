@@ -1,0 +1,3 @@
+// Regla: un const no se reasigna.
+#from io #import stdp
+fn main() -> int { const int a = 1; a = 2; return 0; }   // ERROR: SEM003

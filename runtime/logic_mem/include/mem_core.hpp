@@ -1,16 +1,7 @@
-// Core de memoria logica de suriaX — C++ PURO, sin pybind11 ni Python.
+// Núcleo de memoria lógica de suriaX en C++ puro: celdas con estado LIVE/MOVED/FREED.
 //
-// Es la pieza AGNOSTICA DEL TARGET y DESACOPLADA que pide el diseño: no
-// depende de nadie, asi que el interprete (via pybind11), la VM de bytecode y
-// el backend LLVM/WASM la pueden enlazar por igual SIN "depende de X y no se
-// encontro". Aqui vive la LOGICA: la maquina de estados de cada celda
-// (LIVE/MOVED/FREED), los punteros (una celda + permiso) y las move-semantics.
-// El valor concreto es un `Value` etiquetado (primitivos + un id EXTERN opaco
-// que el host —p. ej. el binding de Python— usa para lo que no es primitivo);
-// el core NUNCA toca objetos de Python.
-//
-// Regiones (RBMM) NO estan aqui todavia: primero se valida que punteros/&/move
-// funcionen de verdad desde este backend; las regiones se construyen ENCIMA.
+// No depende de pybind11 ni de Python: lo no primitivo llega como un id
+// EXTERN opaco que administra el host.
 #pragma once
 
 #include <cstddef>
@@ -19,7 +10,6 @@
 
 namespace suriax_mem {
 
-// etiqueta del valor almacenado en una celda.
 enum Tag : int32_t {
     T_NULL = 0,
     T_INT = 1,     // usa 'i'
@@ -28,16 +18,15 @@ enum Tag : int32_t {
     T_EXTERN = 4,  // usa 'i' como id opaco del host (str/struct/puntero/...)
 };
 
-// estado de una celda (mismas semanticas que memory/pointer.py::CellState).
+// Misma semántica que CellState de runtime/interpreter/memory/pointer.py.
 enum State : int32_t {
     S_LIVE = 0,   // legible / escribible
     S_MOVED = 1,  // su valor fue transferido con 'move'
     S_FREED = 2,  // liberada con 'free'
 };
 
-// codigo de resultado de una operacion. Se devuelve por VALOR (no excepciones)
-// para no acoplar el ABI: la VM/WASM chequean el codigo sin depender del
-// runtime de excepciones de C++.
+// Resultado de una operación. Por valor y no con excepciones, para no atar a
+// quien lo enlace al runtime de excepciones de C++.
 enum Status : int32_t {
     OK = 0,
     USE_AFTER_MOVE = 1,  // leer/mover una celda MOVED
@@ -63,12 +52,11 @@ struct Read {
     Value value;
 };
 
-// Handle = indice en el slab. Monotonico (no se reutiliza durante un run): un
-// run de tree-walk crea un numero ACOTADO de celdas y el proceso las libera al
-// terminar; 'reset()' recicla todo entre runs. Sin reuso -> imposible un
-// "stale handle". La reclamacion fina por celda llegara con las REGIONES (su
-// proposito es justo liberar en bloque), no antes.
+// Índice en el slab. Monotónico dentro de un run (sin reuso no hay "stale
+// handle"); 'reset()' recicla todo entre runs.
 using Handle = uint64_t;
+
+// Dueño de las celdas de un run; las operaciones informan con un Status.
 
 class Manager {
 public:
@@ -85,8 +73,8 @@ public:
         return {OK, c.value};
     }
 
-    // 'write' REVIVE una celda MOVED (un valor nuevo no esta movido — misma
-    // regla que memory_check aplica estaticamente al reasignar). FREED no.
+    // Revive una celda MOVED (como la reasignación en el análisis estático);
+    // una FREED no.
     int32_t write(Handle h, const Value& v) {
         if (h >= cells_.size()) return BAD_HANDLE;
         Cell& c = cells_[h];
@@ -116,8 +104,8 @@ public:
         return OK;
     }
 
-    // lectura CRUDA (ignora el estado): para reprs/trazas, no es una
-    // instruccion del lenguaje. Devuelve Null si el handle es invalido.
+    // Lectura cruda, sin mirar el estado: para reprs y trazas, no es una
+    // instrucción del lenguaje. Null si el handle no es válido.
     Value peek(Handle h) const {
         return h < cells_.size() ? cells_[h].value : Value{};
     }

@@ -8,10 +8,6 @@ from .containers import MapField, RepeatedMessage, RepeatedScalar
 from .serialization import SerializationMixin
 
 
-# --------------------------------------------------------------------------- #
-# el mensaje
-# --------------------------------------------------------------------------- #
-
 class Message(SerializationMixin):
     """Un mensaje del esquema, con la API que usa el proyecto."""
     __slots__ = ("_nombre", "_esquema", "_desc", "_valores", "_presentes",
@@ -28,7 +24,6 @@ class Message(SerializationMixin):
         # haya materializado; None cuando ya es suyo.
         self._dueno = dueno
 
-    # -- presencia perezosa ------------------------------------------------ #
     def _marcar(self) -> None:
         """Materializa este mensaje en su padre (y al padre en el suyo)."""
         if self._dueno is None:
@@ -46,19 +41,13 @@ class Message(SerializationMixin):
         padre._marcar()
 
     def SetInParent(self) -> None:
-        """Marca presente un mensaje que no escribe ningún campo.
-
-        Hace falta porque en proto3 un mensaje vacío y uno ausente se
-        codifican igual salvo por su etiqueta: ``return;`` y un bloque ``{}``
-        existen aunque no lleven nada dentro.
-        """
+        """Marca presente un mensaje que no escribe ningún campo (``return;``,
+        un bloque ``{}``)."""
         self._marcar()
 
-    # -- acceso por atributo ----------------------------------------------- #
     def __getattr__(self, nombre: str) -> Any:
         if nombre == "DESCRIPTOR":
-            # lo consultan las pruebas que preguntan QUE campos tiene un
-            # mensaje; se construye aqui para no cargarlo en cada instancia.
+            # se construye bajo demanda para no cargarlo en cada instancia
             from ..stubs import _Descriptor
             return _Descriptor(self._desc)
         desc = self._desc.fields.get(nombre)
@@ -69,8 +58,7 @@ class Message(SerializationMixin):
             return self._valores[nombre]
         valor = self._nuevo(desc)
         if desc.repeated or desc.is_map:
-            # las colecciones se guardan al vuelo: mutarlas es lo normal, y
-            # el 'add'/'__getitem__' se encarga de marcar al padre
+            # se guardan ya: al mutarlas, 'add'/'__getitem__' marcan al padre
             self._valores[nombre] = valor
         return valor
 
@@ -109,7 +97,6 @@ class Message(SerializationMixin):
             return 0
         return DEFAULTS[desc.type]
 
-    # -- consultas del stub ------------------------------------------------ #
     def HasField(self, nombre: str) -> bool:
         desc = self._desc.fields.get(nombre)
         if desc is None:
@@ -123,12 +110,7 @@ class Message(SerializationMixin):
         return None
 
     def ClearField(self, nombre: str) -> None:
-        """Deja el campo AUSENTE (el ``ClearField`` del stub de protobuf).
-
-        Lo usa la normalización del esquema 1 (``schema_v1.py``), que
-        reescribe un tipo inline como índice del pool y tiene que quitar el
-        inline: si quedara, el mensaje llevaría el mismo dato dos veces.
-        """
+        """Deja el campo ausente (el ``ClearField`` del stub)."""
         if nombre not in self._desc.fields:
             raise ValueError(f"'{self._nombre}' no tiene el campo '{nombre}'")
         self._valores.pop(nombre, None)
@@ -154,8 +136,8 @@ class Message(SerializationMixin):
                     self._valores.pop(hermano, None)
 
 
-# Nombres que archivos anteriores de este paquete usan al ejecutar y que
-# no podían importar al cargar sin formar un ciclo: se los da este archivo.
+# estos módulos necesitan Message al ejecutar y no pueden importarlo al
+# cargar sin formar un ciclo
 from . import containers as _containers_module  # noqa: E402
 _containers_module.Message = Message
 from . import scalars as _scalars_module  # noqa: E402

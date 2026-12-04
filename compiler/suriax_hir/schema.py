@@ -1,29 +1,9 @@
-"""El esquema del HIR, leído del propio ``proto/hir.proto``.
+"""El esquema del HIR, leído de ``proto/hir.proto`` sin ``protoc`` ni ``google.protobuf``.
 
-Espejo en Python de lo que ``web/src/hir/schema.ts`` es para el target web,
-con una diferencia: aquí el esquema **no se transcribe a mano**, se lee del
-``.proto``. Así ``hir.proto`` sigue siendo la fuente única —no hay un cuarto
-sitio que mantener sincronizado— y no hace falta ni ``protoc`` ni el runtime
-``google.protobuf`` para leerlo.
-
-Por qué esto existe (las mismas razones que da ``wire.ts``, más una):
-
- - **cero pasos de build**: generar los stubs exigía un ``protoc`` en el
-   sistema Y un ``google.protobuf`` de pip cuya versión fuera compatible con
-   él. Se instalan por vías distintas, así que nada garantizaba que
-   concordaran: un ``protoc`` 36 con un ``protobuf`` 7.35 rompe la
-   compilación en cuanto el ``.proto`` cambia, con un ``VersionError`` en
-   bruto. Sin la librería, el problema no existe.
- - **cero peso muerto**: el 90% de la superficie de un runtime genérico
-   (Any, extensiones, grupos, JSON, reflexión) no la usa este esquema.
- - **el frontend vuelve a no depender de nada**: ver ``PROTOBUF_BRIDGE.md``
-   secc. 2, que prometía justo eso y había dejado de ser cierto.
-
-El subconjunto de proto3 que se entiende es el que ``hir.proto`` usa, y
-nada más: mensajes (anidados incluidos), enums, ``oneof``, ``repeated``,
-``map<string, M>`` y los escalares ``uint32``/``int64``/``double``/``bool``/
-``string``. Cualquier otra cosa es un error explícito al cargar el esquema,
-nunca un campo ignorado en silencio.
+Entiende solo el subconjunto de proto3 que usa ``hir.proto``: mensajes
+(anidados incluidos), enums, ``oneof``, ``repeated``, ``map<string, M>`` y
+los escalares ``uint32``/``int64``/``double``/``bool``/``string``. Otra cosa
+es un error al cargar el esquema, nunca un campo ignorado.
 """
 
 from __future__ import annotations
@@ -32,10 +12,7 @@ import os
 import re
 from typing import Dict, List, Optional, Tuple
 
-#: tipos escalares y su forma en el wire (ver 'wire.py').
-#:  'varint'  -> enteros y bool
-#:  'f64'     -> double (64 bits fijos)
-#:  'bytes'   -> string (delimitado por longitud)
+#: tipos escalares y su forma en el wire (ver ``wire/``).
 SCALARS: Dict[str, str] = {
     "uint32": "varint",
     "int32": "varint",
@@ -64,7 +41,7 @@ class Field:
                  key_type: Optional[str] = None) -> None:
         self.name = name
         self.number = number
-        self.type = type_          # escalar, nombre de enum, o de mensaje
+        self.type = type_          # escalar, nombre de enum o de mensaje
         self.repeated = repeated
         self.oneof = oneof         # nombre del oneof al que pertenece, si alguno
         self.key_type = key_type   # 'string' si el campo es un map
@@ -120,11 +97,8 @@ class SchemaError(RuntimeError):
 
 
 # --------------------------------------------------------------------------- #
-# el lector del .proto
+# el lector del .proto (por líneas, sin AST: ver docs/source/internals/hir.md)
 # --------------------------------------------------------------------------- #
-# Deliberadamente literal: recorre líneas, no construye un AST. El '.proto'
-# de este proyecto es plano y estable, y un parser "de verdad" seria mas
-# codigo que mantener por una gramatica que no cambia.
 
 _CAMPO = re.compile(
     r"^(?:(repeated|optional)\s+)?"
@@ -152,10 +126,8 @@ def parse(texto: str) -> Schema:
     """
     esquema = Schema()
     pila: List[object] = []          # Message | Dict (enum) en curso
-    # Los valores de un enum son HERMANOS del enum, no hijos (ámbito de C++):
-    # dos enums del mismo ámbito (el paquete, o el mensaje que los contiene)
-    # no pueden repetir un nombre de valor. protoc lo rechaza; aquí también,
-    # para que la suite lo vea aunque protoc no esté instalado.
+    # los valores de un enum comparten el ámbito del enum (regla de C++):
+    # protoc rechaza repetirlos y aquí también, aunque protoc no esté
     valores_por_ambito: Dict[str, Dict[str, str]] = {}
     enum_actual: List[tuple] = []   # (ambito, enum) de cada enum abierto
     oneof_actual: List[Optional[str]] = [None]
@@ -177,7 +149,7 @@ def parse(texto: str) -> Schema:
         if m:
             msg = Message(m.group(1))
             esquema.messages[msg.name] = msg
-            # 'message X { ... }' en una sola linea: se procesa su cuerpo
+            # 'message X { ... }' en una sola línea
             cuerpo = linea[m.end():].rstrip()
             if cuerpo.endswith("}"):
                 for trozo in cuerpo[:-1].split(";"):

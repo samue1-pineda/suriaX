@@ -7,10 +7,6 @@ from ..schema import Schema, hir_schema
 from .versions import TYPE_FIELDS
 
 
-# --------------------------------------------------------------------------- #
-# el plan de recorrido, derivado del esquema
-# --------------------------------------------------------------------------- #
-
 # paso: ("type", campo_indice, campo_inline, repetido)
 #     | ("child", campo, "single" | "repeated" | "map")
 _Step = tuple
@@ -20,11 +16,10 @@ _plans: Optional[Dict[str, List[_Step]]] = None
 
 
 def _build_plans(esquema: Schema) -> Dict[str, List[_Step]]:
-    """Para cada mensaje que PUEDE contener un campo de tipo: qué visitar y en
-    qué orden. Los demás (``Type``, ``SymbolTable``, ``Literal``...) no tienen
-    plan y el recorrido no baja por ellos."""
-    # punto fijo: un mensaje es relevante si tiene campos de tipo o un hijo
-    # relevante
+    """Para cada mensaje que puede contener un campo de tipo: qué visitar y en
+    qué orden. El campo de tipo va en la posición del menor de sus dos tags,
+    para que el pool salga en el mismo orden que en el emisor."""
+    # punto fijo: relevante si tiene campos de tipo o un hijo relevante
     relevantes = set(TYPE_FIELDS)
     cambio = True
     while cambio:
@@ -65,8 +60,7 @@ def _plan(nombre: str) -> Optional[List[_Step]]:
 def _recorrer(msg, visitar_tipo) -> None:
     """Recorre ``msg`` en el orden del plan y llama a ``visitar_tipo(msg,
     campo_indice, campo_inline, repetido)`` en cada campo de tipo."""
-    # '_desc' es el descriptor del mensaje en 'wire.py' (mismo paquete): la
-    # clase de mensaje no expone su nombre de otra forma barata.
+    # '_desc' (de wire/) es la forma barata de saber el nombre del mensaje
     plan = _plan(msg._desc.name)
     if plan is None:
         return

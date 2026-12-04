@@ -1,26 +1,4 @@
-/**
- * Re-serializador del HIR: {@link Module} -> bytes `.phir`.
- *
- * Espejo exacto de `decode.ts`, campo por campo. Cierra el ciclo del puente:
- * hasta ahora el HIR solo se podía LEER en el web, así que cualquier
- * transformación (el DCE, y mañana el lowering) moría en memoria.
- *
- * Para qué sirve, en concreto:
- *  - **cachear** en `.web/` el HIR ya validado y optimizado, para no repetir
- *    trabajo entre recargas del playground;
- *  - **verificar** el propio lector: `decode(encode(m))` tiene que ser `m`, y
- *    el `protobuf` de Python tiene que aceptar lo que este escritor produce
- *    (lo comprueba `test/unit/test_web_backend.py`);
- *  - dejar la puerta abierta a que el web devuelva HIR a otra herramienta
- *    (un `.phir` recortado para un ejemplo, por ejemplo).
- *
- * Sobre la igualdad byte a byte con el emisor Python: se consigue en todo lo
- * que este escritor controla (orden ascendente de campos, omisión de
- * defectos, `oneof` siempre presentes). Lo único que puede diferir es el
- * orden de las entradas de un `map`, que protobuf no fija en NINGUNA
- * implementación; por eso las pruebas comparan el módulo decodificado —o el
- * texto canónico de protobuf— y no los bytes crudos.
- */
+// Re-serializador del HIR: `Module` -> bytes `.phir` (esquema 2), espejo campo a campo de `decode.ts`.
 
 import { Writer } from "./write.ts";
 import {
@@ -45,12 +23,9 @@ import {
 } from "./schema.ts";
 
 /**
- * Pool de tipos que se está construyendo (esquema v2).
- *
- * Los ids se asignan SOBRE LA MARCHA mientras se escriben los nodos, y el
- * pool se vuelca al final: funciona porque `Module.types` es el campo 6 y los
- * `items` el 4, así que escribirlo después mantiene el orden ascendente de
- * campos que este escritor garantiza.
+ * Pool de tipos que se está construyendo (esquema 2). Los ids se asignan al
+ * escribir los nodos y el pool se vuelca al final: es el campo 6 y los
+ * `items` el 4, así que el orden ascendente de campos se mantiene.
  */
 let POOL: { readonly ids: Map<string, number>; readonly types: Type[] } | null = null;
 
@@ -79,11 +54,8 @@ export function encodeModule(module: Module): Uint8Array {
 
 function encodeModuleBody(module: Module): Uint8Array {
   const w = new Writer(4096);
-  // Este escritor produce SIEMPRE el formato del esquema 2 (con pool, campo
-  // 6). Un módulo leído de un .phir del esquema 1 ya está normalizado en
-  // memoria (decode.ts), así que se re-escribe como lo que es ahora: un 2.
-  // Escribir su '1' junto a un pool daría un archivo que mezcla los dos
-  // esquemas, y los lectores lo rechazan.
+  // Siempre el esquema 2: un módulo leído del 1 ya está normalizado en
+  // memoria, y escribir su '1' junto a un pool mezclaría los dos esquemas.
   w.uint32(1, module.schemaVersion === 1 ? 2 : module.schemaVersion);
   w.string(2, module.sourceFile);
   if (hasSymbols(module.symbols)) {
@@ -97,9 +69,8 @@ function encodeModuleBody(module: Module): Uint8Array {
     });
   }
 
-  // POOL (campo 6), al final: para entonces 'typeId' ya lo ha llenado con
-  // todo lo que los nodos referenciaron. La entrada 0 es el tipo VACIO, que
-  // es lo que significa 'type_id = 0'.
+  // El pool (campo 6), al final, cuando 'typeId' ya lo llenó. La entrada 0 es
+  // el tipo vacío: lo que significa 'type_id = 0'.
   w.message(6, () => {});
   for (const type of POOL?.types ?? []) w.message(6, (t) => encodeType(type, t));
   return w.finish();
@@ -423,8 +394,7 @@ function encodeStmt(stmt: Stmt, w: Writer): void {
     case "try":
       w.message(25, (t) => {
         t.message(1, (b) => encodeBlock(node.tryBlock, b));
-        // los tags 2 y 3 quedaron 'reserved' al pasar de un catch unico a N
-        // ramas filtradas: las ramas van todas en el 4.
+        // los tags 2 y 3 son 'reserved': las ramas van todas en el 4.
         for (const rama of node.catches) {
           t.message(4, (c) => {
             c.string(1, rama.name);

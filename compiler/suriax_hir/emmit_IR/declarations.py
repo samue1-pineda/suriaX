@@ -8,20 +8,14 @@ from suriax_ast import ast_nodes as ast
 class DeclarationsEmitMixin:
     __slots__ = ()
 
-    # ------------------------------------------------------------------ #
-    # declaraciones top-level
-    # ------------------------------------------------------------------ #
     def _emit_decl(self, node, msg) -> None:
         msg.ln = node.ln
         msg.col = node.col
         cls = node.__class__
 
         if cls is ast.DecoratorDecl:
-            # el wrapper se aplana (PROTOBUF_BRIDGE.md secc. 1): el MIR no
-            # necesita la indireccion, solo el nombre del decorador. El target
-            # puede ser una funcion ('@inline fn') o un struct/enum
-            # ('@impl(trait) struct'): la conformidad del trait ya se verifico
-            # en Semantica; aqui se emite la declaracion decorada tal cual.
+            # el decorador se aplana: de una función viaja solo su nombre; un
+            # struct/enum decorado ('@impl(trait)') viaja tal cual
             if node.target.__class__ is ast.FunctionDecl:
                 self._emit_function(node.target, msg.function, decorator=node.name)
             else:
@@ -42,18 +36,15 @@ class DeclarationsEmitMixin:
                 entry.name = item.name
                 if item.value is not None:
                     self._emit_expr(item.value, entry.value)
-                # el PAYLOAD es lo que separa un entero con nombre de un
-                # constructor: sin el, el consumidor no sabria que 'Literal'
-                # hay que invocarlo.
+                # con payload el item es un constructor, no un entero con nombre
                 for t in item.payload_restypes:
                     entry.payload_type_ids.append(self._type_id(t))
-            # 'enum Res<T, E>': los parametros que nombra su payload ('T')
             msg.enum_decl.type_params.extend(node.type_params or [])
         elif cls is ast.TestDecl:
             msg.test_decl.name = node.name
             self._emit_block(node.body, msg.test_decl.body)
             if node.errfinally is not None:
-                msg.test_decl.errfinally.SetInParent()   # presente aunque este vacio
+                msg.test_decl.errfinally.SetInParent()   # presente aunque esté vacío
                 self._emit_block(node.errfinally, msg.test_decl.errfinally)
             if node.finally_block is not None:
                 msg.test_decl.finally_block.SetInParent()
@@ -65,9 +56,7 @@ class DeclarationsEmitMixin:
         elif cls is ast.ImportDirective:
             msg.import_directive.lib = node.lib
             msg.import_directive.alias = node.alias or ""
-            # 'unit'/'binding' los anoto la Semantica al resolver el import
-            # (collect.define_import): viajan para que el consumidor del HIR
-            # ligue el mismo nombre a la misma unidad sin re-resolver nada.
+            # los anota la Semántica: el consumidor no re-resuelve el import
             msg.import_directive.unit = node.unit or ""
             msg.import_directive.binding = node.binding or ""
         elif cls is ast.ExportDirective:
@@ -91,12 +80,8 @@ class DeclarationsEmitMixin:
             param.type_id = self._type_id(p.restype)
         msg.return_type_id = self._type_id(fn.return_restype)
         if fn.body is not None:  # ausente = prototipo (msg.body queda unset)
-            # SetInParent marca el campo como PRESENTE aunque el bloque quede
-            # vacio. Sin esto, 'fn f() -> void { }' emitia un 'body' que
-            # protobuf considera ausente —un submensaje sin campos escritos es
-            # indistinguible del default— y el lector lo tomaba por un
-            # PROTOTIPO: fallaba en ejecucion con 'no tiene intrinseco
-            # registrado', que no tiene nada que ver con lo que pasaba.
+            # un cuerpo vacío sin SetInParent sería indistinguible de un
+            # prototipo (submensaje ausente)
             msg.body.SetInParent()
             self._emit_block(fn.body, msg.body)
         if fn.dunder is not None:

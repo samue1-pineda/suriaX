@@ -1,0 +1,5 @@
+// Regla: un T que no se ordena no se compara con <.
+#from io #import stdp
+struct { int x; } P;
+fn menor<T>(T a, T b) -> bool { return a < b; }
+fn main() -> int { var bool b = menor(P{x: 1}, P{x: 2}); return 0; }   // ERROR: SEM039

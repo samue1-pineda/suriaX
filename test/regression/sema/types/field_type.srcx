@@ -1,0 +1,6 @@
+// Regla: el valor de un campo tiene el tipo del campo.
+#from io #import stdp
+struct { int x; } P;
+struct { int x; } Q;
+enum Color { ROJO, VERDE };
+fn main() -> int { var P p = P{ x: "a" }; return 0; }   // ERROR: AST006

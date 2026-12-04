@@ -1,0 +1,6 @@
+// Regla: dos structs con los mismos campos son tipos distintos.
+#from io #import stdp
+struct { int x; } P;
+struct { int x; } Q;
+enum Color { ROJO, VERDE };
+fn main() -> int { var P p = Q{ x: 1 }; return 0; }   // ERROR: AST006

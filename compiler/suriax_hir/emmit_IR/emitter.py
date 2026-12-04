@@ -26,18 +26,14 @@ class _Emitter(SymbolsEmitMixin, TypesEmitMixin, DeclarationsEmitMixin, Statemen
         self.pb = load_hir_pb2()
         self.errors: List = []
         self.source_file = source_file
-        # POOL DE TIPOS (ver _type_id). '_types' se liga al Module en
-        # emit_module; hasta entonces no hay donde escribir.
+        # '_types' se liga al Module en emit_module (ver _type_id)
         self._types = None
         self._pool_por_id: Dict[int, int] = {}
         self._pool_por_valor: Dict[Type, int] = {}
         self._anclas: List[Type] = []
 
-        # enums espejo: mismo NOMBRE en Python y en el .proto — el mapeo se
-        # construye una vez por emision consultando el descriptor (O(1) después).
-        # Unica excepcion al mismo nombre: 'FUNCTION' es 'FUNCTION_TYPE' en
-        # el .proto, porque alli 'SymbolKind.FUNCTION' ya ocupa el nombre en
-        # el ambito del paquete (ver hir.proto, enum TypeKind).
+        # los enums de Python y del .proto se llaman igual, salvo 'FUNCTION'
+        # (ver _PROTO_TYPE_KIND_NAMES)
         self._type_kind = {k: self.pb.TypeKind.Value(
                                _PROTO_TYPE_KIND_NAMES.get(k.name, k.name))
                            for k in _py_type_kinds()
@@ -45,8 +41,7 @@ class _Emitter(SymbolsEmitMixin, TypesEmitMixin, DeclarationsEmitMixin, Statemen
         self._symbol_kind = {k: self.pb.SymbolKind.Value(k.name)
                              for k in _py_symbol_kinds()
                              if k.name != "DUNDER"}
-        # DUNDER: hook del usuario, vive en 'SymbolTable.dunders'; nunca se
-        # emite como simbolo proto (su runtime esta diferido).
+        # DUNDER vive en 'SymbolTable.dunders' y no se emite como símbolo
         self._hook_kind = {k: self.pb.HookKind.Value(k.name)
                            for k in _py_hook_kinds()}
 
@@ -86,23 +81,16 @@ class _Emitter(SymbolsEmitMixin, TypesEmitMixin, DeclarationsEmitMixin, Statemen
             ast.TryStmt: self._stmt_try,
         }
 
-    # ------------------------------------------------------------------ #
-    # raiz
-    # ------------------------------------------------------------------ #
     def emit_module(self, program: ast.Program, table: SymbolTable):
         module = self.pb.Module(
             schema_version=SCHEMA_VERSION, source_file=self.source_file,
         )
-        # la entrada 0 del pool es el tipo VACIO: 'type_id = 0' significa "sin
-        # tipo anotado", que es exactamente el default de proto3 — asi la
-        # ausencia no necesita un campo de presencia y un nodo sin tipo no
-        # ocupa ningun byte.
+        # entrada 0 = "sin tipo": coincide con el default de proto3
         self._types = module.types
         module.types.add()
         self._emit_symbol_table(table, module.symbols)
         for item in program.items:
-            # un trait es un CONTRATO verificado en la Semantica; no tiene
-            # representacion en el HIR v1 (sin slot vacio que confunda al lector).
+            # un trait es un contrato de la Semántica: no viaja
             if item.__class__ is ast.TraitDecl:
                 continue
             self._emit_decl(item, module.items.add())

@@ -1,18 +1,5 @@
-/**
- * Índices y *module linker* del HIR — espejo de
- * `runtime/interpreter/loader/` (Unit/Image/load_image) y
- * `runtime/interpreter/hook/dispatch.py` (índices de hooks/casts/dunders).
- *
- * Cada `.srcx`/`.libsrx` compila a SU propio `.phir`; un programa es la
- * unidad principal más las que referencia (`Module.libraries`), ligadas por
- * alias. Esa forma no es negociable desde el web: es la que emite el
- * frontend. Lo que sí cambia es el ACCESO al disco — en un navegador no
- * hay: las unidades llegan por un {@link PhirResolver} que el hospedador
- * implementa (fetch, IndexedDB, un `Map` en memoria, `fs` en node).
- *
- * Nada aquí ejecuta código: el linker resuelve NOMBRES, igual que el del
- * intérprete.
- */
+// Linker del HIR: carga la unidad principal y sus librerías e indexa hooks, casts y dunders.
+// Espejo de `runtime/interpreter/loader/` y `runtime/interpreter/hook/dispatch.py`.
 
 import { loadModule } from "./decode.ts";
 import {
@@ -49,9 +36,8 @@ export class LinkError extends Error {
 }
 
 /**
- * Une la ruta de un `.phir` con la de otro relativo a él. No se apoya en
- * `path` de node: el backend web corre en el navegador. Solo maneja lo que
- * el frontend emite (nombres planos y, a lo sumo, `./` o `../`).
+ * Une la ruta de un `.phir` con otra relativa a él, sin `path` de node. Solo
+ * maneja lo que emite el frontend: nombres planos y `./` o `../`.
  */
 export function resolveRelative(fromPath: string, relative: string): string {
   if (relative.startsWith("/")) return relative;
@@ -66,10 +52,7 @@ export function resolveRelative(fromPath: string, relative: string): string {
   return parts.join("/");
 }
 
-/**
- * Una unidad HIR cargada, con los índices que el resto del backend
- * consulta en O(1). Se construyen UNA vez al cargar, no en cada consulta.
- */
+/** Una unidad HIR cargada, con los índices que el resto del backend consulta en O(1). */
 export class Unit {
   /** Alias público (`IO.stdp`); la unidad principal usa `""`. */
   readonly alias: string;
@@ -98,10 +81,9 @@ export class Unit {
       switch (decl.node.case) {
         case "function": {
           const fn = decl.node.fn;
-          // un METODO de '@impl' de nombre llano ('dunder' igual al nombre)
-          // no se llama por nombre: se despacha por (tipo, nombre), y aquí
-          // pisaría a una 'fn' homónima del módulo. Misma regla que
-          // 'runtime/interpreter/loader/' (Unit.functions).
+          // un método de '@impl' de nombre llano se despacha por (tipo,
+          // nombre): aquí pisaría a una 'fn' homónima del módulo. Misma regla
+          // que 'runtime/interpreter/loader/'.
           if (fn.dunder === "" || fn.dunder !== fn.name) functions.set(fn.name, fn);
           if (fn.dunder !== "") dunderDecls.set(`${fn.name}#${decl.ln}`, fn);
           break;
@@ -165,10 +147,8 @@ export class Image {
 }
 
 /**
- * `HookEntry` de todas las unidades -> índice combinado. El cuerpo vive en
- * los `items` de SU unidad y se resuelve por `(nombre, línea)`. La primera
- * unidad que registra un `(owner, kind)` gana: mismo orden determinista que
- * la fusión de la Semántica.
+ * `HookEntry` de todas las unidades -> índice combinado. La primera unidad
+ * que registra un `(owner, kind)` gana, como en la fusión de la Semántica.
  */
 export function indexHooks(units: readonly Unit[]): ReadonlyMap<string, BoundFunction> {
   const index = new Map<string, BoundFunction>();
@@ -184,9 +164,8 @@ export function indexHooks(units: readonly Unit[]): ReadonlyMap<string, BoundFun
 }
 
 /**
- * `SymbolTable.casts` -> índice `(origen, destino)`. El par es DERIVABLE de
- * la firma (`origen = paramTypes[0]`, `destino = type`): contrato del
- * esquema, no una convención de este lector.
+ * `SymbolTable.casts` -> índice `(origen, destino)`, con `origen =
+ * paramTypes[0]` y `destino = type` (contrato del esquema).
  */
 export function indexCasts(units: readonly Unit[]): ReadonlyMap<string, BoundFunction> {
   const index = new Map<string, BoundFunction>();

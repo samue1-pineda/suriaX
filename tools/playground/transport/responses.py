@@ -41,11 +41,10 @@ class ResponsesMixin:
 
     def _problem(self, status: int, titulo: str, detalle: str,
                   extra: dict | None = None) -> None:
-        """Un error HTTP: la petición no se pudo atender.
+        """Un error HTTP (RFC 9457): la petición no se pudo atender.
 
-        No es lo mismo que un programa que no compila —eso es una respuesta
-        200 con sus diagnósticos—. ``error`` repite el detalle para quien ya
-        leía ese campo antes de que el formato fuese el de la RFC 9457.
+        Un programa que no compila no es esto: es un 200 con diagnósticos.
+        ``error`` repite el detalle para los clientes que leen ese campo.
         """
         cuerpo = {"type": "about:blank", "title": titulo, "status": status,
                   "detail": detalle, "error": detalle}

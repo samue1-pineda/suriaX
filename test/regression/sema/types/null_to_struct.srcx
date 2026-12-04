@@ -1,0 +1,6 @@
+// Regla: null no es un P.
+#from io #import stdp
+struct { int x; } P;
+struct { int x; } Q;
+enum Color { ROJO, VERDE };
+fn main() -> int { var P p = null; return 0; }   // ERROR: AST006

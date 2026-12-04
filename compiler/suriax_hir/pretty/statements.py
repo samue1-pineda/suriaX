@@ -8,15 +8,9 @@ from .types import format_type
 class StatementsPrintMixin:
     __slots__ = ()
 
-    # -- sentencias ------------------------------------------------------ #
     def block(self, b, indent: int) -> None:
         for stmt in b.statements:
             self.stmt(stmt, indent)
-        # Los drops los INSERTA el compilador al cerrar el bloque: nadie los
-        # escribe. Verlos es la única forma de contestar "¿qué decidió el
-        # frontend que hay que destruir aquí?" sin leer el protobuf crudo —
-        # y en un lenguaje cuyo modelo de memoria es la característica
-        # principal, esa es justo la pregunta.
         for drop in b.drops:
             como = "  ⟨por su tipo⟩" if drop.by_type else self._hook(drop.hook)
             self.line(f"drop {'.'.join(drop.path)}{como}", indent=indent)
@@ -43,9 +37,6 @@ class StatementsPrintMixin:
         elif which == "return_stmt":
             valor = (f" {self.expr(s.return_stmt.value)}"
                      if s.return_stmt.HasField("value") else "")
-            # 'transfers': la propiedad pasa al llamador y el ámbito que lo
-            # tenía NO debe destruirlo. Es una decisión del frontend, y sin
-            # verla los drops de arriba parecen incompletos.
             marca = "  ⟨transfiere⟩" if s.return_stmt.transfers else ""
             self.line(f"return{valor}{marca}", ln=ln, col=col, indent=indent)
         elif which == "if_stmt":
@@ -86,9 +77,7 @@ class StatementsPrintMixin:
         elif which == "try_stmt":
             self.line("try", ln=ln, col=col, indent=indent)
             self.block(s.try_stmt.try_block, indent + 1)
-            # las ramas se prueban EN ORDEN y el filtro es opcional: una rama
-            # sin 'type' atrapa cualquier valor. Imprimir el tipo importa
-            # porque es lo que decide cuál rama gana.
+            # las ramas se prueban en orden; sin 'type' atrapa cualquier valor
             for rama in s.try_stmt.catches:
                 filtro = (f"{format_type(rama.type, self.pb)} "
                           if rama.HasField("type") else "")

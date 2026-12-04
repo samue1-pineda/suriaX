@@ -15,22 +15,12 @@ _MODULE_PREFIX = "extern_cpp"
 
 
 def definidos_coff(contenido: bytes) -> List[str]:
-    """Los símbolos EXTERNOS que un objeto COFF (``.obj`` de Windows) define.
+    """Los símbolos externos que define un objeto COFF (``.obj`` de Windows).
 
-    Con la ABI de MSVC una DLL no exporta nada que no se marque
-    (``__declspec(dllexport)``), y un ``extern "C"`` corriente no lo está: la
-    biblioteca se construía y no traía ni un símbolo. Se exporta lo que el
-    programa declara como prototipo y el objeto de verdad define; saber qué
-    define exige leer su tabla de símbolos, que en COFF es simple:
-
-    * cabecera normal (20 bytes) o ``/bigobj`` (56), y los símbolos de 18 o 20
-      bytes a partir de ``PointerToSymbolTable``;
-    * un símbolo está DEFINIDO si su sección es > 0, y es EXTERNO si su clase
-      de almacenamiento es 2; su nombre va en línea (8 bytes) o en la tabla
-      de cadenas que sigue a los símbolos;
-    * en 32 bits el nombre de C lleva un ``_`` delante, que se quita.
-
-    Es la misma lectura que hace ``backend/src/externo.cpp`` para la VM.
+    Cabecera de 20 bytes (56 con ``/bigobj``) y símbolos de 18 (20); un
+    símbolo está definido si su sección es > 0 y es externo si su clase es 2;
+    el nombre va en línea o en la tabla de cadenas; en 32 bits se le quita el
+    ``_`` de C. Misma lectura que ``backend/src/externo.cpp``.
     """
     if len(contenido) < 20:
         return []
@@ -72,10 +62,10 @@ def definidos_coff(contenido: bytes) -> List[str]:
 def _build(fuente: str, destino_dir: str, flags: List[str],
                compilador: Optional[str],
                nombres: Optional[List[str]] = None) -> Report:
-    """Escribe el ``.cpp`` y lo compila a una biblioteca compartida.
+    """Escribe el ``.cpp`` y lo compila a una biblioteca compartida, salvo que no haya cambiado.
 
-    ``nombres`` son los prototipos del programa: con un toolchain de ABI de
-    MSVC son lo que se exporta (ver :func:`definidos_coff`).
+    ``nombres`` son los prototipos del programa: con la ABI de MSVC son lo que
+    se exporta (ver :func:`definidos_coff`).
     """
     report = Report()
     if compilador is None:
@@ -98,22 +88,16 @@ def _build(fuente: str, destino_dir: str, flags: List[str],
         with open(cpp, "w", encoding="utf-8") as fh:
             fh.write(fuente)
     elif os.path.isfile(so) and os.path.getmtime(so) >= os.path.getmtime(cpp):
-        # nada cambio: invocar al compilador de C++ en cada ejecucion
-        # convertiria un programa de milisegundos en uno de segundos.
         report.biblioteca = so
         return report
 
-    # el MISMO estándar que el resto del proyecto (version.py): un bloque en
-    # otro estándar que el backend que lo enlace es un conflicto esperando
     estandar = f"-std=c++{_cpp_standard()}"
     objetivo = _target_path(compilador)
     banderas = _settings(objetivo, flags) + list(flags)
 
     def correr(orden: List[str]) -> Optional[str]:
         try:
-            # los mensajes del compilador de C++ pueden no venir en UTF-8
-            # (MSVC escribe en la página de códigos de la consola): lo que no
-            # se decodifica se reemplaza en vez de tumbar la compilación
+            # MSVC escribe en la página de códigos de la consola, no en UTF-8
             proceso = subprocess.run(orden, capture_output=True, text=True,
                                      encoding="utf-8", errors="replace", timeout=300)
         except (OSError, subprocess.SubprocessError) as exc:
@@ -123,9 +107,8 @@ def _build(fuente: str, destino_dir: str, flags: List[str],
         return None
 
     if "msvc" in objetivo:
-        # ABI de MSVC: primero el objeto, para saber que define, y despues la
-        # DLL exportando justo eso ('/EXPORT' de un simbolo que no existe
-        # rompe el enlazado, por eso no se exportan todos los prototipos)
+        # primero el objeto, para saber qué define: '/EXPORT' de un símbolo
+        # que no existe rompe el enlazado
         obj = os.path.join(destino_dir, _MODULE_PREFIX + ".obj")
         error = correr([compilador, "-c", estandar, "-O1", cpp, "-o", obj, *banderas])
         if error is None:
@@ -134,8 +117,7 @@ def _build(fuente: str, destino_dir: str, flags: List[str],
             exportar = [f"-Wl,/EXPORT:{n}" for n in (nombres or []) if n in definidos]
             error = correr([compilador, "-shared", obj, "-o", so, *banderas, *exportar])
     else:
-        # '-fPIC' es de ELF: en Windows (MinGW) el codigo ya es reubicable y
-        # un clang de Windows lo rechaza
+        # '-fPIC' es de ELF: el clang de Windows lo rechaza
         pic = [] if os.name == "nt" else ["-fPIC"]
         error = correr([compilador, "-shared", *pic, estandar, "-O1", cpp, "-o", so,
                         *banderas])

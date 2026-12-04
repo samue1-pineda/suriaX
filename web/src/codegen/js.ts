@@ -1,24 +1,4 @@
-/**
- * Backend JS: WIR -> módulo ES ejecutable, sin WebAssembly.
- *
- * Dos motivos para tenerlo, y ninguno es "por si acaso":
- *
- *  1. **es el oráculo del backend WASM**. Los dos salen del MISMO WIR, así
- *     que tienen que dar exactamente el mismo resultado; la suite ejecuta
- *     ambos y compara. Cuando difieren, el culpable es el emisor, no el
- *     lowering — que es justo lo que un puente bien puesto permite deducir.
- *  2. **cubre lo que WASM aún no**: el día que el subconjunto crezca con
- *     cadenas o structs, el backend JS los tendrá antes (JS ya trae GC y
- *     strings), y el playground podrá ejecutar programas que el WASM todavía
- *     rechace.
- *
- * ### Fidelidad de los enteros
- * El `int` de suriaX es de 64 bits: en JS eso es `BigInt`, no `number`. Y
- * como WASM envuelve al desbordar, cada operación entera se cierra con
- * `BigInt.asIntN(64, …)`. Sin eso, `int` daría resultados distintos en los
- * dos backends en cuanto un programa desbordara — el bug clásico de los
- * transpiladores a JS.
- */
+// Backend JS: WIR -> módulo ES ejecutable sin WebAssembly; es el oráculo del backend WASM.
 
 import {
   WirBinOp,
@@ -38,12 +18,8 @@ function jsName(name: string): string {
 }
 
 /**
- * Nombre JS de una función, desambiguado por su índice — igual que un local.
- *
- * El WIR ya cualifica las funciones de librería (`math.basic.add`), pero
- * `jsName` colapsa los puntos a `_`, así que dos nombres distintos podrían
- * sanearse al mismo. El índice es la identidad real de una función en el WIR
- * y no depende de que esa colisión no ocurra nunca.
+ * Nombre JS de una función, desambiguado por su índice: `jsName` puede sanear
+ * dos nombres distintos al mismo.
  */
 function funcName(index: number, fn: WirFunc): string {
   return `${jsName(fn.name)}$${index}`;
@@ -64,9 +40,8 @@ export function emitJs(module: WirModule): string {
     "// int de suriaX = 64 bits: BigInt con envoltura explícita, como en WASM.",
     "",
     "const wrap = (v) => BigInt.asIntN(64, v);",
-    // 'i64.trunc_sat_f64_s' de WASM, en JS: trunca hacia cero y satura en los
-    // extremos del rango de i64. Sin la saturación, 'BigInt(Infinity)' lanza y
-    // el programa moriría donde el WASM habría seguido con INT64_MAX.
+    // 'i64.trunc_sat_f64_s' de WASM: trunca hacia cero y satura en los
+    // extremos de i64 ('BigInt(Infinity)' lanzaría).
     "const __I64_MIN = -(2n ** 63n), __I64_MAX = 2n ** 63n - 1n;",
     "const __truncSat = (v) => {",
     "  if (Number.isNaN(v)) return 0n;",
@@ -76,9 +51,8 @@ export function emitJs(module: WirModule): string {
     "  return BigInt(t);",
     "};",
     "const __io = { write: (text) => console.log(text) };",
-    // Las globales del módulo: en JS son variables de módulo, que es
-    // exactamente lo que son en WASM. 'const' se emite como 'let' igual: el
-    // que impide reasignarlas es el compilador, y ya lo hizo.
+    // Las globales: un 'const' sale como 'let', porque la reasignación ya la
+    // rechazó el compilador.
     ...module.globals.map(
       (g) => `let ${jsName(g.name)} = ${g.type === WirType.I64 || g.type === WirType.I32
         ? (g.type === WirType.I64 ? `${g.init}n` : String(g.init))
@@ -115,12 +89,9 @@ export function emitJs(module: WirModule): string {
     "export default run;",
   );
 
-  // Las funciones del programa se exportan por su nombre, igual que hace el
-  // WASM: los dos backends salen del MISMO WIR y exponer lo mismo es lo que
-  // permite compararlos función a función. El nombre interno lleva el índice
-  // (dos unidades pueden declarar 'max'); el export usa el nombre saneado, y
-  // si dos se sanean igual gana el primero — no se exporta un nombre
-  // ambiguo, se omite.
+  // Se exporta por el nombre saneado, como el WASM, para poder comparar los
+  // dos backends función a función. Si dos funciones se sanean igual, solo
+  // se exporta la primera.
   const exported = new Map<string, string>();
   module.funcs.forEach((fn, i) => {
     const name = jsName(fn.name);
@@ -265,9 +236,8 @@ function emitExpr(expr: WirExpr, fn: WirFunc, module: WirModule): string {
 
     case "call.host": {
       const primitive = module.imports[expr.host];
-      // '__write__(ptr, len)': en JS no hay memoria lineal, así que la cadena
-      // se resuelve en tiempo de GENERACIÓN mirando el data segment. Es el
-      // camino de todo texto constante, y el más barato de los dos.
+      // '__write__(ptr, len)': en JS no hay memoria lineal, así que el texto se
+      // resuelve al generar, mirando el data segment.
       if (primitive === undefined || primitive.name === "__write__") {
         return `__io.write(${JSON.stringify(hostText(expr, module))})`;
       }
@@ -300,12 +270,10 @@ function emitExpr(expr: WirExpr, fn: WirFunc, module: WirModule): string {
       return jsName(module.globals[expr.index]?.name ?? `global${expr.index}`);
 
     case "convert": {
-      // Las mismas reglas que emite WASM, porque los dos backends tienen que
-      // dar el MISMO resultado (este es el oráculo del otro):
-      //   int -> float   BigInt a Number
-      //   float -> int   trunca hacia cero y SATURA (i64.trunc_sat_f64_s):
-      //                  ni NaN ni un infinito pueden abortar el programa
-      //   int <-> char/bool   los anchos de la máquina de pila (i64 <-> i32)
+      // Las mismas reglas que el WASM:
+      //   int -> float        BigInt a Number
+      //   float -> int        trunca hacia cero y satura (i64.trunc_sat_f64_s)
+      //   int <-> char/bool   i64 <-> i32
       const valor = emitExpr(expr.value, fn, module);
       if (expr.from === WirType.I64 && expr.type === WirType.F64) {
         return `Number(${valor})`;

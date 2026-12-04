@@ -1,19 +1,4 @@
-"""Lexer de suriaX: modulo padre que orquesta los scanners.
-
-Diseño (rendimiento + modularidad):
-
- - **estado compartido**: el ``Lexer`` mantiene ``source`` (ya decodificado a
-   Unicode por ``source_reader``), ``pos``, ``ln`` y el inicio de la linea
-   actual. La columna se calcula bajo demanda (``col``), evitando actualizarla
-   en cada caracter.
- - **dispatch por tabla**: el primer code point de cada token decide, en O(1),
-   que scanner se invoca. Los scanners reciben este objeto y avanzan sobre el
-   mediante :meth:`jump_to`.
- - **comentarios en el mismo paso**: ``//`` y ``/- -/`` se saltan dentro del
-   bucle principal, sin segunda pasada ni copia del texto.
- - **salida**: ``tokenize()`` devuelve una ``list[Token]`` terminada en un
-   token ``EOF``. Es lo unico que el parser recibe.
-"""
+"""Lexer de suriaX: orquesta los scanners y produce la ``list[Token]`` terminada en ``EOF``."""
 
 from __future__ import annotations
 
@@ -32,6 +17,8 @@ from .scanners import c_dir, ident, number, operators, strings
 
 
 class Lexer:
+    """Estado compartido del análisis léxico; los scanners avanzan sobre él con ``jump_to``."""
+
     __slots__ = (
         "source",
         "file",
@@ -51,7 +38,7 @@ class Lexer:
         self.ln = 1
         self._line_start = 0
         self.tokens: List[Token] = []
-        # erroes recuperables acumulados; se reportan al final.
+        # errores recuperables: se reportan al final, no cortan el análisis
         self.errors: List[CompilerError] = []
 
     @property
@@ -60,11 +47,10 @@ class Lexer:
         return self.pos - self._line_start + 1
 
     def jump_to(self, new_pos: int) -> None:
-        """Avanza la posicion a ``new_pos`` actualizando linea/columna.
+        """Avanza a ``new_pos`` actualizando la línea.
 
-        Recorre solo el tramo saltado en busca de ``\\n``. Como cada caracter
-        del fuente se cruza a lo sumo una vez en total, el coste global del
-        lexer se mantiene lineal.
+        Solo recorre el tramo saltado: cada carácter se cruza una vez, así que
+        el lexer sigue siendo lineal.
         """
         src = self.source
         i = self.pos
@@ -79,9 +65,6 @@ class Lexer:
         self.ln = ln
         self._line_start = line_start
 
-    # ------------------------------------------------------------------ #
-    # bucle principal
-    # ------------------------------------------------------------------ #
     def tokenize(self) -> List[Token]:
         """Tokeniza todo el fuente y devuelve la lista terminada en EOF."""
         src = self.source
@@ -90,12 +73,11 @@ class Lexer:
         while self.pos < n:
             ch = src[self.pos]
 
-            # 1. espacios en blanco (incluye '\n')
             if ch.isspace():
                 self.jump_to(self._skip_whitespace())
                 continue
 
-            # 2. comentarios: '//' y '/- -/'
+            # comentarios '//' y '/- -/', en el mismo paso
             if ch == "/" and self.pos + 1 < n:
                 nxt = src[self.pos + 1]
                 if nxt == "/":
@@ -105,14 +87,11 @@ class Lexer:
                     self._guard(c_dir.skip_block_comment)
                     continue
 
-            # 3. dispatch por clase de caracter
             tok = self._dispatch(ch)
             if tok is not None:
-                # Dos literales de cadena ADYACENTES son uno solo (como en C,
-                # C++ y Python). Se funden aqui, en O(1) por token y sin
-                # relectura: entre dos tokens solo hubo espacios o comentarios,
-                # que el bucle ya se saltó, así que ser vecinos en la lista es
-                # exactamente ser adyacentes en el fuente.
+                # Dos literales de cadena adyacentes son uno solo (como en C y
+                # Python): ser vecinos en la lista es ser adyacentes en el
+                # fuente, porque entre ellos solo hubo espacios o comentarios.
                 if (tok.type is TokenType.STRING_LIT and self.tokens
                         and self.tokens[-1].type is TokenType.STRING_LIT):
                     self.tokens[-1] = strings.join_adjacent(self.tokens[-1], tok)
@@ -124,42 +103,34 @@ class Lexer:
         return self.tokens
 
     def _dispatch(self, ch: str) -> Optional[Token]:
-        # f-string: prefijo 'f' pegado a '"' (la interpolacion es OPT-IN;
-        # una cadena plana no interpola, ver scanners/strings/). El costo
-        # es una comparacion extra SOLO cuando el token empieza por 'f'.
+        # la interpolación es opt-in: solo con el prefijo 'f' pegado a '"'
         if (
             ch == "f"
             and self.pos + 1 < self.length
             and self.source[self.pos + 1] == '"'
         ):
             return self._guard(strings.scan_fstring)
-        # identificadores / palabras reservadas
         if ch == "_" or ch.isidentifier():
             return self._guard(ident.scan)
-        # numeros: SOLO dígitos ASCII. 'str.isdigit' también acepta '²' o
-        # '٣', que 'int()' no convierte (o convierte a otro número): el
-        # lexer reventaba con un ValueError (ICE000). Esos caracteres son
-        # ahora un carácter inesperado (LEX001), como cualquier otro símbolo.
+        # solo dígitos ASCII: 'str.isdigit' acepta '²' o '٣', que 'int()' no
+        # convierte; esos caracteres son LEX001 como cualquier otro símbolo
         if "0" <= ch <= "9":
             return self._guard(number.scan)
-        # cadenas / caracteres
         if ch == '"':
             return self._guard(strings.scan_string)
         if ch == "'":
             return self._guard(strings.scan_char)
-        # directivas
         if ch == "#":
             return self._guard(c_dir.scan_directive)
-        # decoradores
         if ch == "@":
             return self._guard(c_dir.scan_decorator)
-        # operadores y delimitadores
         return self._guard(operators.scan)
 
     def _guard(self, fn):
-        start = self.pos #posicion inicial
-        start_col = self.col #columna inicial
-        start_ln = self.ln #linea inicial
+        """Corre un scanner; un ``LexError`` se acumula y deja un token ``ERROR``."""
+        start = self.pos
+        start_col = self.col
+        start_ln = self.ln
         try:
             return fn(self)
         except lex_error.LexError as exc:
@@ -170,9 +141,9 @@ class Lexer:
             return Token(TokenType.ERROR, lexeme, exc.code, start_ln, start_col)
 
     def _skip_whitespace(self) -> int:
-        src = self.source #codigo fuente
-        n = self.length #largo del codigo 
-        pos = self.pos #posicion 
+        src = self.source
+        n = self.length
+        pos = self.pos
         while pos < n and src[pos].isspace():
             pos += 1
         return pos

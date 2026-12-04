@@ -1,34 +1,12 @@
-"""Lector y emisor del *wire format* de protobuf — cero dependencias.
+"""Lector y emisor del *wire format* de protobuf para el HIR, sin dependencias.
 
-Contraparte en Python de ``web/src/hir/wire.ts`` + ``encode.ts``, y por las
-mismas razones (ver la cabecera de :mod:`schema`): el ``.phir`` es un formato
-de bytes estable y bien documentado, y leerlo no debería costar ni un
-``protoc`` en el sistema ni un ``google.protobuf`` de pip cuya versión tenga
-que concordar con él.
-
-Lo que se implementa es el subconjunto que usa ``hir.proto`` y nada más:
-varints, campos delimitados por longitud, ``double``, ``repeated`` (con el
-empaquetado por defecto de proto3 para los escalares), ``oneof`` y
-``map<string, M>``. Los grupos, las extensiones, ``Any`` y la reflexión no
-existen aquí — son el 90% de un runtime genérico y este esquema no los toca.
-
-La API de los mensajes imita la del stub generado en lo que el proyecto
-realmente usa (``HasField``, ``WhichOneof``, ``SetInParent``, ``add``,
-``extend``, ``ParseFromString``, ``SerializeToString`` y el acceso por
-atributo), para que sustituirlo no obligue a tocar ni el emisor ni ningún
-lector.
-
-**PRESENCIA**: en proto3 solo la tienen los mensajes y los miembros de un
-``oneof``; un escalar ausente y uno con su valor por defecto son
-indistinguibles. Por eso ``msg.sub`` devuelve un submensaje VACÍO sin
-marcarlo presente, y solo escribir en él (o llamar a ``SetInParent``) lo
-marca — exactamente como el stub. Sin esa pereza, leer un campo opcional lo
-crearía, y el ``.phir`` engordaría con mensajes vacíos que nadie escribió.
+Implementa solo lo que usa ``hir.proto`` (varints, campos delimitados,
+``double``, ``repeated`` empaquetado, ``oneof``, ``map<string, M>``) con la
+API del stub generado que usa el proyecto (``HasField``, ``WhichOneof``,
+``SetInParent``, ``add``, ``ParseFromString``, ``SerializeToString``...).
+La presencia es perezosa: leer ``msg.sub`` no lo marca presente; escribir en
+él o ``SetInParent`` sí. Ver ``docs/source/internals/hir.md``.
 """
-
-# Este paquete reemplaza al modulo wire.py de un solo archivo:
-# cada responsabilidad vive en su propio archivo y aqui se reexporta todo,
-# asi que un 'import' de este paquete sigue funcionando igual.
 
 from __future__ import annotations
 

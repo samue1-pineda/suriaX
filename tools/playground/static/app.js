@@ -1,26 +1,8 @@
 /**
- * suriaX — playground.
+ * suriaX — playground: dibuja las fases que produce el compilador.
  *
- * Todas las fases las produce el COMPILADOR (`POST /api/compile`); aquí no se
- * analiza nada. Esta capa solo decide cómo se ve cada artefacto, que es la
- * misma frontera que el proyecto mantiene entre `driver/` y `cli/`.
- *
- * Cada fase se dibuja con la forma que mejor la explica, y no todas quieren
- * la misma:
- *
- *   - tokens        una lista, donde pasar el ratón SUBRAYA su línea en el
- *                   fuente — que es la pregunta que uno le hace al análisis
- *                   léxico: "¿de dónde salió este token?";
- *   - AST / tipado  un GRAFO de cajas conectadas (`grafo.js`): un árbol
- *                   indentado esconde justo lo que uno mira en un AST, que
- *                   es su forma — cuánto se ramifica y dónde está el peso;
- *   - símbolos      un diagrama de clases (Mermaid), que es como se dibuja
- *                   una tabla de tipos con sus miembros y sus relaciones;
- *   - HIR y wasm    DOS vistas cada uno: la legible, para leer el programa,
- *                   y la cruda, para depurar el formato. Son preguntas
- *                   distintas y un solo volcado no responde bien a las dos.
- *
- * Sin dependencias ni build: un módulo ES que el navegador carga tal cual.
+ * Aquí no se analiza nada: todas las fases vienen de `POST /api/compile`.
+ * Módulo ES sin dependencias ni build.
  */
 
 import { dibujarGrafo } from "/grafo.js";
@@ -40,11 +22,8 @@ const girando = $("girando");
 const estadoTexto = $("estado-texto");
 
 /**
- * Fases en el orden del pipeline: es el orden en el que se explican.
- *
- * Varias tienen DOS vistas, y la distinción es siempre la misma: una para
- * LEER el programa y otra para depurar el formato. Son preguntas distintas y
- * mezclarlas en un solo volcado no responde bien a ninguna.
+ * Fases en el orden del pipeline. Las que tienen dos vistas separan leer el
+ * programa de depurar el formato.
  */
 const FASES = [
   { id: "tokens", titulo: "Léxico", dibuja: verTokens },
@@ -178,32 +157,13 @@ let faseActiva = "tokens";
 // editor: numeración y resaltado de línea
 // --------------------------------------------------------------------------- //
 
-/**
- * Redibuja la numeración y la capa de resaltado.
- *
- * Las TRES capas (números, resaltado y textarea) llevan siempre las mismas
- * líneas y la misma métrica, y el tamaño lo fija la capa de resaltado, que va
- * en flujo. Antes el textarea se estiraba a mano con su `scrollHeight` y los
- * números se desalineaban en cuanto aparecía un scroll: dos alturas
- * calculadas por caminos distintos no coinciden mucho tiempo.
- */
-/**
- * Los tokens de la última pasada del lexer, para colorear el editor.
- *
- * Vienen del lexer DE VERDAD (`/api/lex`), no de un resaltador propio. Un
- * resaltador propio vuelve a decidir qué es cada palabra, y entonces hay dos
- * respuestas para la misma pregunta: el editor pinta `move` como un
- * identificador y el compilador lo lee como una transferencia.
- */
+/** Los tokens de la última pasada del lexer (`/api/lex`), para colorear el editor. */
 let tokensDelEditor = [];
 
 /**
- * Colorea UNA línea partiéndola por los tokens que caen en ella.
- *
- * Los tokens traen `ln`/`col`, así que no hay que buscar el lexema en el
- * texto —que se equivocaría donde aparece dos veces—. Lo que queda entre dos
- * tokens es espacio o comentario: se pinta como comentario, que es lo único
- * que el lexer no emite.
+ * Colorea UNA línea partiéndola por los tokens que caen en ella: por
+ * `ln`/`col`, no buscando el lexema, que puede aparecer dos veces. Lo que
+ * queda entre dos tokens es espacio o comentario.
  */
 function colorearLinea(texto, numero) {
   const enLinea = tokensDelEditor.filter(
@@ -236,6 +196,11 @@ function colorearLinea(texto, numero) {
   return salida || " ";
 }
 
+/**
+ * Redibuja la numeración y la capa de resaltado. Las tres capas (números,
+ * resaltado y textarea) comparten líneas y métrica; la altura la fija la de
+ * resaltado, que va en flujo.
+ */
 function pintarLineas(activa = 0) {
   const lineas = codigo.value.split("\n");
   numeros.textContent = lineas.map((_, i) => i + 1).join("\n");
@@ -247,11 +212,7 @@ function pintarLineas(activa = 0) {
     .join("");
 }
 
-/**
- * Pide los tokens y repinta. Va con retardo: se dispara cuando quien escribe
- * hace una pausa, no en cada tecla — el lexer tarda menos de un milisegundo,
- * pero una petición por pulsación es tráfico que no compra nada.
- */
+/** Pide los tokens y repinta, con retardo: cuando quien escribe hace una pausa. */
 let pendienteLex = null;
 function relexar() {
   clearTimeout(pendienteLex);
@@ -272,12 +233,9 @@ function relexar() {
 }
 
 /**
- * Subraya UNA línea del fuente: la del token (o el nodo, o el diagnóstico)
- * sobre el que está el ratón.
- *
- * Se pinta en la capa de resaltado, que va debajo del textarea transparente:
- * el cursor, la selección y el teclado siguen siendo los del navegador.
- * Reimplementar un editor para poder resaltar habría costado perder todo eso.
+ * Subraya UNA línea del fuente en la capa de resaltado, que va debajo del
+ * textarea transparente: cursor, selección y teclado siguen siendo del
+ * navegador.
  */
 const resaltarLinea = (ln) => pintarLineas(ln);
 
@@ -289,13 +247,8 @@ const escapar = (t) => t.replace(/[&<>]/g,
 // --------------------------------------------------------------------------- //
 
 /**
- * El contrato del lenguaje, tal como lo publica el compilador.
- *
- * Contiene la categoría de CADA token y el catálogo de errores con su
- * explicación. La página no clasifica ni explica nada por su cuenta: aquí
- * hubo una heurística con expresiones regulares que decidía si `INT` era un
- * tipo o un literal, y se equivocaba — `lang_info` existe precisamente para
- * que un editor no tenga que reimplementar la gramática.
+ * El contrato del lenguaje que publica el compilador: la categoría de cada
+ * token y el catálogo de errores. La página no clasifica nada por su cuenta.
  */
 let LENGUAJE = { token_categories: {}, errors: [] };
 
@@ -317,19 +270,8 @@ const explicacionDe = (codigo) =>
   (LENGUAJE.errors ?? []).find((e) => e.code === codigo) ?? null;
 
 /**
- * Los tokens, UNO POR LÍNEA y con su información al lado.
- *
- * Antes iban en fila, como fichas, y lo demás —posición, valor— vivía en el
- * tooltip: había que pasar el ratón por cada uno para leer lo que el lexer
- * había decidido. Un token no es una etiqueta: es una fila de datos
- * (dónde empieza, qué clase le tocó, qué texto ocupó, qué valor produjo), y
- * eso se lee comparando filas, que es justo lo que una lista permite y una
- * nube de fichas no. En columnas alineadas se ve además la corrida del
- * programa: la posición sube monótona y los saltos de línea saltan a la vista.
- *
- * `valor` solo aparece cuando NO es el lexema: es la otra mitad del trabajo
- * del análisis léxico —`"a\nb"` son seis caracteres de fuente y tres de
- * texto— y repetirlo cuando coincide sería ruido en todas las filas.
+ * Los tokens, uno por fila: posición, clase, lexema y valor. El valor solo
+ * aparece cuando no es el lexema.
  */
 function verTokens(datos) {
   const caja = document.createElement("div");
@@ -362,13 +304,6 @@ function verTokens(datos) {
   return caja;
 }
 
-/**
- * La tabla de símbolos como diagrama de clases.
- *
- * El compilador ya la entrega en Mermaid (`include/symbols_uml.py`), así que
- * aquí solo se pinta. Si la librería no está disponible se muestra el texto
- * del diagrama, que se lee igual y no deja el panel vacío.
- */
 // --------------------------------------------------------------------------- //
 // tabla de símbolos: árbol de scopes + tabla + inspector
 // --------------------------------------------------------------------------- //
@@ -390,20 +325,7 @@ function claseDe(sym) {
   return CLASE[sym.kind] ?? sym.kind;
 }
 
-/**
- * La tabla de símbolos como la usa quien la escribe: un ÁRBOL de scopes, la
- * tabla de entradas y el detalle de una.
- *
- * El diagrama de clases (la otra vista) contesta *qué tipos hay y cómo se
- * relacionan*. Esta contesta la otra mitad —*qué nombres conoce el compilador,
- * dónde nació cada uno y dónde se usa*—, y esa mitad no cabe en un diagrama:
- * son datos por símbolo, y lo que se hace con ellos es buscarlos y compararlos.
- *
- * Las tres zonas se miran juntas a propósito: el árbol acota, la tabla
- * enumera y el inspector explica. Un panel con solo la tabla obliga a
- * adivinar a qué scope pertenece cada fila, que es justo lo que el símbolo
- * ya sabe.
- */
+/** La tabla de símbolos: árbol de scopes, tabla de entradas e inspector de una. */
 function verTablaSimbolos(datos) {
   const scopes = datos.scopes ?? [];
   const simbolos = datos.symbols ?? [];
@@ -494,13 +416,8 @@ function vacio(texto) {
 }
 
 /**
- * El detalle de UN símbolo: lo que el compilador averiguó de él.
- *
- * No enseña un 'offset' ni un 'tamaño': el frontend de suriaX no decide el
- * layout —eso es del backend— e inventar un número aquí sería enseñar algo
- * que el compilador no ha calculado. Enseña, en cambio, lo que este lenguaje
- * sí sabe y otro no tendría: si el valor se TRANSFIRIÓ y en qué línea, de qué
- * tipo es hook, el rango que declara, sus parámetros de tipo.
+ * El detalle de UN símbolo. No enseña offset ni tamaño: el layout lo decide
+ * el backend, no el frontend.
  */
 function inspector(sym) {
   const caja = document.createElement("div");
@@ -545,8 +462,7 @@ function inspector(sym) {
   }
   caja.appendChild(lista);
 
-  // los USOS, uno por uno y clicables: es la mitad de la tabla de símbolos
-  // que ningún volcado enseñaba, y la que contesta '¿quién toca esto?'.
+  // los USOS, uno por uno y clicables: '¿quién toca esto?'
   const usos = document.createElement("div");
   usos.className = "usos";
   const cabecera = document.createElement("dt");
@@ -574,6 +490,10 @@ function inspector(sym) {
 
 const SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
+/**
+ * La tabla de símbolos como diagrama de clases (Mermaid, generado por el
+ * compilador). Sin la librería se muestra el texto del diagrama.
+ */
 function verSimbolos(datos) {
   const caja = document.createElement("div");
   // Se devuelve YA, con un aviso: dibujar el diagrama exige traer Mermaid, y
@@ -586,17 +506,12 @@ function verSimbolos(datos) {
   (async () => {
     try {
       // La versión EXACTA, no '@11': con un rango, el código de un tercero
-      // que entra en la página cambia el día que publican otra, sin que
-      // nadie aquí lo haya visto. Subirla es editar esta línea a propósito.
+      // cambiaría sin que nadie lo haya revisado.
       const mermaid = (await import(
         "https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.esm.min.mjs")).default;
-      // La fuente es la SANS de la página, no la monoespaciada del editor, y
-      // no por gusto: Mermaid decide el ancho de cada etiqueta midiéndola con
-      // SU tipografía y la dibuja con la que se le pase. Una pila monoespaciada
-      // sale más ancha que esa medida, así que las líneas largas se partían en
-      // dos dentro de una fila calculada para una — y se montaban unas sobre
-      // otras. Con la sans el texto cabe siempre dentro de lo medido.
-      // (El diagrama no es código: es la tabla de símbolos.)
+      // La SANS de la página, no la monoespaciada: Mermaid mide cada etiqueta
+      // con su tipografía, y una monoespaciada sale más ancha que lo medido
+      // (las líneas largas se partían y se montaban unas sobre otras).
       mermaid.initialize({ startOnLoad: false, theme: "dark",
                            themeVariables: { fontFamily: SANS } });
       // Se mide con la fuente DEFINITIVA: si Mermaid midiera con la de
@@ -604,10 +519,8 @@ function verSimbolos(datos) {
       if (document.fonts && document.fonts.ready) await document.fonts.ready;
       const { svg } = await mermaid.render("uml-" + Date.now(), datos.mermaid);
       caja.innerHTML = svg;
-      // A TAMAÑO NATURAL. Mermaid entrega el SVG con 'max-width', así que un
-      // diagrama grande se encoge hasta caber en el panel y su texto queda
-      // ilegible. El panel ya tiene barras de desplazamiento: es mejor mover
-      // un diagrama que se lee que ver entero uno que no.
+      // A TAMAÑO NATURAL: Mermaid entrega el SVG con 'max-width' y un
+      // diagrama grande se encogería hasta ser ilegible.
       const dibujo = caja.querySelector("svg");
       if (dibujo && dibujo.viewBox && dibujo.viewBox.baseVal) {
         const vb = dibujo.viewBox.baseVal;
@@ -616,8 +529,7 @@ function verSimbolos(datos) {
         dibujo.setAttribute("height", String(vb.height));
       }
     } catch (exc) {
-      // Sin Mermaid el panel NO se queda vacío: el texto del diagrama se lee
-      // igual, y además dice por qué no se dibujó.
+      // Sin Mermaid el panel enseña el texto del diagrama y por qué no se dibujó.
       caja.replaceChildren();
       const p = document.createElement("p");
       p.className = "motivo";
@@ -630,12 +542,8 @@ function verSimbolos(datos) {
 }
 
 /**
- * Un diagnóstico, con las CUATRO cosas que el proyecto exige de un error.
- *
- * Qué falló (el mensaje), dónde (la línea del fuente con una marca bajo la
- * columna), por qué y qué hacer — esto último sale del catálogo del
- * compilador, que publica el docstring de cada clase de error: el sitio donde
- * el proyecto ya explicaba por qué existe cada uno.
+ * Un diagnóstico: qué falló, dónde (la línea con una marca bajo la columna),
+ * y por qué y qué hacer, del catálogo del compilador.
  */
 function verError(diag) {
   const el = document.createElement("div");
@@ -735,11 +643,8 @@ function verFallo(datos, fase) {
 }
 
 /**
- * Los diagnósticos que pertenecen a una fase.
- *
- * Los del frontend vienen etiquetados con su fase; los del target web viajan
- * dentro de su propio panel. Enseñarlos DONDE ocurrieron es lo que convierte
- * "la compilación falló" en algo que se puede arreglar.
+ * Los diagnósticos de una fase: los del frontend vienen etiquetados con su
+ * fase; los del target web viajan dentro de su propio panel.
  */
 function diagnosticosDe(faseId, datos) {
   if (Array.isArray(datos?.diagnostics)) return datos.diagnostics;
@@ -753,12 +658,8 @@ function diagnosticosDe(faseId, datos) {
 }
 
 /**
- * La imagen ligada: **qué trajo** el compilador de cada librería.
- *
- * Decir "se resolvió el import de IO" no explica nada. Lo que explica es ver
- * lo que llegó: que `IO.stdp` aporta `println`, que por debajo hay un
- * prototipo `__write__` cuyo cuerpo pone quien ejecuta, y que un hook viaja
- * con su dueño para que `print(x)` sepa a quién llamar.
+ * La imagen ligada: qué trajo el compilador de cada librería (símbolos,
+ * prototipos cuyo cuerpo pone quien ejecuta, y hooks que viajan con su dueño).
  */
 function verEnlace(datos) {
   const caja = document.createElement("div");
@@ -964,8 +865,7 @@ async function pintar() {
     return;
   }
   if (!datos || !datos.ok) {
-    // "no produjo nada" no dice nada: se enseña el motivo Y los diagnósticos
-    // que lo causaron, con la línea del fuente señalada.
+    // el motivo Y los diagnósticos que lo causaron, no un panel vacío
     contenido.appendChild(verFallo(datos, fase.id));
     return;
   }
@@ -1018,13 +918,7 @@ function pintarDiagnosticos(diags) {
 // compilar
 // --------------------------------------------------------------------------- //
 
-/**
- * Compila y redibuja.
- *
- * Compilar no es instantáneo con un programa largo —el frontend entero corre
- * en el servidor—, así que mientras trabaja se dice: un botón que no responde
- * parece roto.
- */
+/** Compila y redibuja; mientras trabaja, el estado lo dice. */
 async function compilar({ debug = false } = {}) {
   const botones = [$("compilar"), $("depurar")];
   for (const b of botones) b.disabled = true;
@@ -1055,10 +949,8 @@ async function compilar({ debug = false } = {}) {
     tokensDelEditor = datos.phases?.tokens?.tokens ?? tokensDelEditor;
     pintarLineas();
 
-    // El programa va DIRECTO al backend web: si el target no soporta algo, el
-    // programa NO compila para ese target. Se cuenta aparte porque la causa
-    // es distinta —no es un error del programa, es el alcance del target— y
-    // porque la acción que sugiere también lo es.
+    // Los errores del target web se cuentan aparte: no son errores del
+    // programa sino el alcance del target.
     const delTarget = datos.diagnostics.filter((d) => d.phase === "web");
     const propios = datos.diagnostics.filter((d) => d.phase !== "web");
     const errores = propios.filter(

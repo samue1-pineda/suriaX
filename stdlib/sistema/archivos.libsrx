@@ -1,19 +1,8 @@
-/- sistema.archivos: leer, escribir, listar, borrar y renombrar.
+// sistema.archivos: leer, escribir, listar, borrar y renombrar archivos (texto UTF-8 o bytes).
 
- Reglas que valen igual en el intérprete y en la VM:
- - Un archivo se lee y se escribe como texto UTF-8, sin traducir los fines
-   de línea: un '\r\n' llega como '\r\n'.
- - Todo fallo lanza 'excepciones.ErrorDeArchivo' (EXC003), con un mensaje
-   que nombra la ruta y es el mismo en todas las máquinas.
- - 'listar' devuelve los nombres (no las rutas) ORDENADOS: el orden del
-   sistema de archivos no está definido.
- - Un archivo BINARIO se lee y se escribe como bytes, sin interpretarlos:
-   'read_bytes' y 'write_bytes', con un 'vec.Vector<byte>'.
--/
 #import array.vector as vec
 #import mem
 
-// llamadas al host
 internal fn __leer_archivo__(str ruta) -> str;
 internal fn __escribir_archivo__(str ruta, str texto) -> void;
 internal fn __existe__(str ruta) -> bool;
@@ -23,12 +12,13 @@ internal fn __renombrar__(str origen, str destino) -> void;
 internal fn __modificado__(str ruta) -> int;
 internal fn __entradas__(str ruta) -> int;
 internal fn __entrada__(str ruta, int i) -> str;
-// binario: la memoria la reserva el lenguaje; el host solo copia bytes
+// La memoria la reserva el lenguaje; el host solo copia bytes.
 internal fn __tamano__(str ruta) -> int;
 internal fn __leer_bytes__(str ruta, byte ptr mutable destino, int n) -> void;
 internal fn __escribir_bytes__(str ruta, byte ptr datos, int n) -> void;
 
-// El contenido entero de un archivo de texto UTF-8.
+// El contenido entero de un archivo de texto UTF-8, sin traducir los fines de
+// línea. Lanza ErrorDeArchivo (EXC003) si no se puede leer.
 public fn leer(str ruta) -> str {
     return __leer_archivo__(ruta);
 }
@@ -38,8 +28,8 @@ public fn escribir(str ruta, str texto) -> void {
     __escribir_archivo__(ruta, texto);
 }
 
-// Los bytes de un archivo, tal cual (sin decodificar). En la VM ocupan un
-// byte cada uno.
+// Los bytes de un archivo, tal cual (sin decodificar). Lanza ErrorDeArchivo
+// si no se puede leer.
 public fn read_bytes(str path) -> vec.Vector<byte> {
     var int n = __tamano__(path);
     var int espacios = n;
@@ -48,7 +38,7 @@ public fn read_bytes(str path) -> vec.Vector<byte> {
     try {
         __leer_bytes__(path, bloque, n);
     } catch (exc.ErrorDeArchivo e) {
-        // el bloque todavía no tiene dueño: se suelta antes de seguir
+        // el bloque todavía no tiene dueño
         mem.release<byte>(bloque);
         throw e;
     };
@@ -91,7 +81,8 @@ public fn modificado(str ruta) -> int {
     return __modificado__(ruta);
 }
 
-// Los nombres de lo que hay en una carpeta, ordenados.
+// Los nombres (no las rutas) de lo que hay en una carpeta, ordenados: el
+// orden del sistema de archivos no está definido.
 public fn listar(str carpeta) -> vec.Vector<str> {
     var int n = __entradas__(carpeta);
     var vec.Vector<str> nombres = vec.dynamic<str>(n + 1);
@@ -106,30 +97,18 @@ public fn listar(str carpeta) -> vec.Vector<str> {
 // --------------------------------------------------------------------------- //
 // File: un archivo abierto, para usarlo con 'with'
 // --------------------------------------------------------------------------- //
-//
-//     with open(var File f, "notas.txt", "w") {
-//         f.write("hola\n");
-//     };                          // aqui se cierra: su '__free__'
-//
-// Los modos son los de Python: "r" (leer), "w" (escribir desde cero) y "a"
-// (agregar al final). Debajo estan las mismas llamadas al host de arriba, que
-// son de archivo ENTERO: "r" lee todo al abrir y "w"/"a" escriben todo al
-// cerrar. Para un archivo de texto es lo mismo; no sirve para uno que no cabe
-// en memoria.
-//
-// Cerrar puede fallar (el disco se lleno, la carpeta no existe). 'close()'
-// lanza 'excepciones.ErrorDeArchivo' como todo lo de arriba; el cierre
-// automatico del '__free__' no puede lanzar —un destructor nunca lanza
-// (RT021)—, asi que un fallo ahi se escribe en la salida de errores en vez
-// de perderse. Para atraparlo, cierra con 'f.close()' dentro del 'with'.
 
 #import excepciones as exc
 
 internal fn __escribir_error__(str texto) -> void;
 
+// Un archivo abierto. Se lee entero al abrir ("r") y se escribe entero al
+// cerrar ("w", "a"); el '__free__' del final de un 'with' lo cierra.
 public struct { str path; str mode; str content; bool open; } File;
 
-// Abre 'path' en 'mode' ("r", "w" o "a").
+// Abre 'path' en 'mode': "r" (leer), "w" (escribir desde cero) o "a"
+// (agregar al final). Lanza ValorInvalido con otro modo y ErrorDeArchivo si
+// no puede leerlo.
 public fn open(str path, str mode) -> File {
     if (mode == "r") {
         return File{ path: path, mode: mode, content: __leer_archivo__(path), open: true };
@@ -165,6 +144,7 @@ public fn open(str path, str mode) -> File {
     }
 
     // Cierra: escribe lo pendiente. Lanza 'ErrorDeArchivo' si no puede.
+    // Llamarlo dentro del 'with' es la forma de atrapar ese fallo.
     fn close(File ptr mutable self) -> void {
         if (not self.open) { return; };
         self.open = false;
@@ -172,6 +152,7 @@ public fn open(str path, str mode) -> File {
     }
 }
 
+// Un destructor no lanza (RT021): un fallo al cerrar va a la salida de errores.
 hook fn __free__(File ptr f) -> void {
     if (not f.open or f.mode == "r") { return; };
     try {

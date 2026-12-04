@@ -1,1 +1,1 @@
-"""Paquete ``runtime``: componentes de ejecución de suriaX (intérprete, linker)."""
+"""Componentes de ejecución de suriaX: el intérprete, ``#extern cpp`` y el puente a módulos nativos."""

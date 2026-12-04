@@ -1,14 +1,5 @@
-/* suriaX — playground.
- *
- * Colores PLANOS: ni un degradado, ni una sombra decorativa, ni un icono
- * dibujado. Lo que separa una zona de otra es una línea y un fondo sólido,
- * que es como se ven las herramientas que uno usa ocho horas seguidas. La
- * jerarquía la marcan el tamaño y el peso del texto, no el color.
- *
- * El color se reserva para lo que SIGNIFICA algo: la severidad de un
- * diagnóstico y la clase de un token. Si todo tuviera color, el color no
- * diría nada.
- */
+/* suriaX — playground. Colores planos; el color se reserva para lo que
+ * significa algo: la severidad de un diagnóstico y la clase de un token. */
 
 :root {
   --fondo:        #16181d;
@@ -48,10 +39,8 @@
 
 * { box-sizing: border-box; }
 
-/* El atributo 'hidden' lo aplica el navegador con 'display: none', y CUALQUIER
-   regla de clase que fije 'display' lo anula — por eso el anillo de carga
-   giraba siempre y la barra del grafo salía en pestañas que no lo usan. Se
-   declara una vez, arriba, para que ocultar algo signifique ocultarlo. */
+/* 'hidden' es 'display: none', y CUALQUIER regla de clase que fije 'display'
+   lo anula: se declara una vez, arriba, para que ocultar algo lo oculte. */
 [hidden] { display: none !important; }
 
 body {
@@ -163,8 +152,7 @@ select:focus-visible, button:focus-visible, textarea:focus-visible {
 
 /* --- editor -------------------------------------------------------------- */
 
-/* UN solo scroller para el gutter y el código: mantener dos sincronizados a
-   mano era el origen de que los números se desalinearan al desplazar. */
+/* UN solo scroller para el gutter y el código: nada que sincronizar a mano. */
 .editor {
   flex: 1;
   min-height: 0;
@@ -213,12 +201,9 @@ select:focus-visible, button:focus-visible, textarea:focus-visible {
 }
 #codigo, .resalte { padding: 12px; }
 
-/* La capa de resaltado va EN FLUJO: es la que fija el tamaño del contenido
-   (incluido el ancho de la línea más larga), y por eso el scroller sabe
-   cuánto tiene que desplazarse. */
-/* La capa de resaltado PINTA el código; el textarea de encima es
-   transparente. Los colores son los del lexer de verdad, las mismas
-   categorías que colorea la extensión. */
+/* La capa de resaltado va EN FLUJO y fija el tamaño del contenido (también el
+   ancho de la línea más larga); pinta el código con los colores del lexer, y
+   el textarea de encima es transparente. */
 .resalte {
   width: max-content;
   min-width: 100%;
@@ -262,9 +247,7 @@ select:focus-visible, button:focus-visible, textarea:focus-visible {
 }
 #codigo::selection { background: #2c4a6e; }
 
-/* El indicador de trabajo: un anillo que gira. Es la ÚNICA animación de la
-   página, y está porque comunica algo que no se puede decir sin ella —que el
-   compilador sigue trabajando—. El resto del sitio no se mueve. */
+/* El indicador de trabajo: la ÚNICA animación de la página. */
 .girando {
   display: inline-block;
   width: 11px;
@@ -368,9 +351,7 @@ pre.volcado {
 
 /* --- tokens -------------------------------------------------------------- */
 
-/* Un token por FILA: dónde empieza, qué clase le tocó, qué texto ocupó y qué
-   valor produjo. Cuatro columnas alineadas se comparan de un vistazo; en fila
-   había que pasar el ratón por cada ficha para saber lo mismo. */
+/* Un token por FILA: posición, clase, lexema y valor, en columnas. */
 .tokens { display: flex; flex-direction: column; }
 .token, .token-cab {
   display: grid;
@@ -405,10 +386,7 @@ pre.volcado {
 }
 .token .valor { color: var(--texto-tenue); }
 /* Una clase por CATEGORÍA declarada por el compilador
-   (`lang_info.token_categories`). La página no decide qué es cada token: lo
-   pregunta. Las categorías son las del LENGUAJE —'memory', 'error_handling'—
-   y no las genéricas de un resaltador cualquiera, así que el color enseña
-   algo de suriaX y no solo de sintaxis. */
+   (`lang_info.token_categories`): la página no decide qué es cada token. */
 .token.declaration    .lexema { color: var(--tok-keyword); }
 .token.control        .lexema { color: var(--tok-control); }
 .token.storage        .lexema { color: var(--tok-keyword); }
@@ -427,10 +405,8 @@ pre.volcado {
 .token.meta           .lexema { color: var(--texto-tenue); }
 
 /* --- grafo de nodos (AST / AST-tipado) ----------------------------------- */
-/* Un árbol indentado esconde la FORMA: en un grafo de cajas conectadas se ve
-   de un vistazo qué cuelga de qué y cuánto se ramifica cada nodo. Las cajas
-   son HTML (texto seleccionable, se miden solas) y las aristas un SVG detrás:
-   dibujar el texto dentro del SVG habría costado poder copiarlo. */
+/* Las cajas son HTML (texto seleccionable, se miden solas) y las aristas un
+   SVG detrás. */
 
 .grafo {
   position: relative;
@@ -548,10 +524,8 @@ pre.volcado {
 .arbol .pos { color: var(--texto-tenue); font-size: 11px; margin-left: 6px; }
 
 /* --- diagnósticos dentro de una fase ------------------------------------- */
-/* "La compilación falló" no dice nada. Un diagnóstico útil trae las cuatro
-   cosas que el proyecto exige: qué falló, DÓNDE (con la línea del fuente y
-   una marca bajo la columna), por qué y qué hacer — esto último sale del
-   catálogo del compilador, que publica el docstring de cada clase de error. */
+/* Un diagnóstico: qué falló, DÓNDE (línea y marca bajo la columna), por qué y
+   qué hacer (del catálogo del compilador). */
 
 .panel-errores { display: flex; flex-direction: column; gap: 10px; }
 /* Un fallo interno no es un error del programa: lleva su propio rótulo. */
@@ -727,8 +701,7 @@ pre.volcado {
 /* --------------------------------------------------------------------------- */
 /* tabla de símbolos: árbol de scopes + tabla + inspector                       */
 /* --------------------------------------------------------------------------- */
-/* Tres zonas fijas y una sola caja: el árbol acota, la tabla enumera y el
-   inspector explica. Separadas por LÍNEAS, no por sombras ni tarjetas. */
+/* Tres zonas fijas en una sola caja, separadas por líneas. */
 .simbolos {
   display: grid;
   grid-template-columns: minmax(170px, 220px) 1fr;

@@ -11,19 +11,11 @@ from .varint import _WIRE_BYTES, _WIRE_VARINT, _read_varint, _write_varint
 class SerializationMixin:
     __slots__ = ()
 
-    # -- serializacion ----------------------------------------------------- #
     def SerializeToString(self, deterministic: bool = True) -> bytes:
-        """Los bytes del mensaje.
-
-        ``deterministic`` se acepta por compatibilidad con el stub y se
-        ignora: aquí la salida es determinista SIEMPRE. Los campos se
-        escriben por número y las entradas de un ``map`` por clave, así que
-        no hay un modo "rápido pero desordenado" del que haga falta salir.
-        """
+        """Los bytes del mensaje, siempre deterministas: campos por número y
+        entradas de un ``map`` por clave. ``deterministic`` se acepta por
+        compatibilidad con el stub y se ignora."""
         salida = bytearray()
-        # en ORDEN DE NUMERO DE CAMPO: es lo que hace el runtime de protobuf,
-        # y es lo que hace que dos emisiones del mismo programa den los mismos
-        # bytes (ver 'test_hir_reproducible').
         for numero in sorted(self._desc.by_number):
             desc = self._desc.by_number[numero]
             if desc.name not in self._valores:
@@ -34,9 +26,7 @@ class SerializationMixin:
     def _write_field(self, salida: bytearray, desc: Field, valor: Any) -> None:
         esq = self._esquema
         if desc.is_map:
-            # un map es 'repeated Entry { key = 1; value = 2; }'. Se ordena
-            # por clave: el orden de un diccionario no es parte del dato, y
-            # sin fijarlo el .phir dejaria de ser reproducible.
+            # un map es 'repeated Entry { key = 1; value = 2; }', por clave
             for clave in sorted(valor):
                 entrada = bytearray()
                 _bytes_field(entrada, 1, clave.encode("utf-8"))
@@ -51,8 +41,7 @@ class SerializationMixin:
                     _bytes_field(salida, desc.number, hijo.SerializeToString())
                 return
             if clase == "enum" or SCALARS[desc.type] == "varint":
-                # EMPAQUETADO: proto3 empaqueta los escalares repetidos por
-                # defecto, y el lector C++ y el web esperan justo eso.
+                # proto3 empaqueta los escalares repetidos por defecto
                 if not valor:
                     return
                 cuerpo = bytearray()
@@ -67,11 +56,8 @@ class SerializationMixin:
         if clase == "message":
             _bytes_field(salida, desc.number, valor.SerializeToString())
             return
-        # PRESENCIA: proto3 no serializa un escalar que valga su default...
-        # salvo si es miembro de un 'oneof', que SIEMPRE tiene presencia
-        # explicita. Sin esa excepcion un literal '0' se escribia como
-        # "ningun campo del oneof presente", que en este esquema significa
-        # 'null' — el programa cambiaba de sentido al serializarse.
+        # un escalar con su default no se escribe, salvo en un 'oneof': un
+        # literal '0' se leería como "ningún caso presente", que es 'null'
         obligatorio = desc.oneof is not None
         if clase == "enum":
             if valor or obligatorio:
@@ -82,7 +68,6 @@ class SerializationMixin:
             return
         _write_scalar(salida, desc, valor)
 
-    # -- deserializacion --------------------------------------------------- #
     def ParseFromString(self, datos: bytes) -> None:
         self._valores.clear()
         self._presentes.clear()

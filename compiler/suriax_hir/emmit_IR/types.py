@@ -10,25 +10,11 @@ from typing import Optional
 class TypesEmitMixin:
     __slots__ = ()
 
-    # ------------------------------------------------------------------ #
-    # tipos y hooks
-    # ------------------------------------------------------------------ #
     def _type_id(self, t: Optional[Type]) -> int:
-        """Indice de ``t`` en ``Module.types``; 0 si no hay tipo.
+        """Índice de ``t`` en ``Module.types``; 0 si no hay tipo.
 
-        INDICE DOBLE, y el porque importa. La clave natural seria el VALOR
-        (``Type`` es frozen, hashea recursivo), pero medido cuesta 472 ns por
-        aparicion frente a 115 ns de ``id()`` — y el frontend REUTILIZA sus
-        objetos ``Type``: 19 666 apariciones sobre 805 instancias que colapsan
-        a 43 formas. Asi que la ruta caliente va por identidad y solo el
-        primer encuentro de cada objeto paga el hash estructural, que es lo
-        que garantiza el dedupe por valor (dos ``int`` construidos por
-        separado comparten entrada).
-
-        ``_anclas`` mantiene VIVOS los objetos que llegaron por la ruta de
-        valor. Sin eso, uno podria recolectarse, su ``id()`` reutilizarse para
-        un ``Type`` nuevo de otra forma, y ``_pool_por_id`` devolveria el
-        indice equivocado: un artefacto con un tipo mentido y ningun error.
+        Busca primero por ``id(t)`` y, la primera vez que ve un objeto, por
+        valor (ver «El pool de tipos» en ``docs/source/internals/hir.md``).
         """
         if t is None:
             return 0
@@ -42,6 +28,8 @@ class TypesEmitMixin:
             self._emit_type(t, self._types.add())
             self._pool_por_valor[t] = tid
         else:
+            # mantiene vivo 't': si se recolectara, su id() podría reutilizarse
+            # para otro Type y _pool_por_id daría un índice equivocado
             self._anclas.append(t)
         self._pool_por_id[clave] = tid
         return tid
@@ -58,13 +46,8 @@ class TypesEmitMixin:
             self._emit_type(arg, msg.args.add())
 
     def _emit_hook_ref(self, hook: Optional[Symbol], msg) -> None:
-        """Anotación ``.hook`` de la Semántica -> referencia (owner, kind, name).
-
-        El ``Symbol`` completo ya viaja en ``SymbolTable.hooks``; aquí solo
-        la CLAVE para el lookup O(1) del lector (PROTOBUF_BRIDGE.md secc. 1).
-        El ``hook_name`` es lo que distingue a dos hooks de usuario del mismo
-        tipo: sin él serían la misma referencia.
-        """
+        """Anotación ``.hook`` -> ``HookRef`` (la clave; el ``Symbol`` viaja en
+        ``SymbolTable.hooks``)."""
         if hook is None:
             return
         msg.owner_type = hook.hook_owner or ""

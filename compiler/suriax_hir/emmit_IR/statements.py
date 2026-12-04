@@ -8,9 +8,6 @@ from suriax_ast import ast_nodes as ast
 class StatementsEmitMixin:
     __slots__ = ()
 
-    # ------------------------------------------------------------------ #
-    # sentencias
-    # ------------------------------------------------------------------ #
     def _emit_stmt(self, node, msg) -> None:
         msg.ln = node.ln
         msg.col = node.col
@@ -21,16 +18,11 @@ class StatementsEmitMixin:
         handler(node, msg)
 
     def _emit_block(self, block: ast.Block, msg) -> None:
-        # Un bloque VACIO no asigna ningún campo, y en protobuf eso deja el
-        # 'oneof' sin marcar: el lector recibe una sentencia sin nodo y no
-        # sabe que era un bloque. Es la misma razón por la que 'return;'
-        # llama a 'SetInParent()' — un caso legítimo que no escribe nada
-        # tiene que decir igualmente cuál es.
+        # un bloque vacío no escribe campos: sin esto el 'oneof' queda sin marcar
         msg.SetInParent()
         for stmt in block.statements:
             self._emit_stmt(stmt, msg.statements.add())
-        # destrucciones al cerrar: las decidio la Semantica (ver
-        # resolution/drops.py: _annotate_drops); aqui solo viajan.
+        # los drops los decide la Semántica (resolution/drops.py)
         for drop in block.drops:
             out = msg.drops.add()
             out.path.extend(drop.path)
@@ -68,8 +60,7 @@ class StatementsEmitMixin:
             self._emit_block(branch, out.else_block)
 
     def _stmt_if_into(self, node: ast.IfStmt, out) -> None:
-        """``else if`` encadenado: mismo cuerpo que ``_stmt_if`` pero sobre un
-        message ``IfStmt`` directo (sin contenedor ``Stmt``)."""
+        """``else if`` encadenado: escribe sobre un ``IfStmt`` sin contenedor ``Stmt``."""
         self._emit_expr(node.condition, out.condition)
         self._emit_block(node.then_block, out.then_block)
         branch = node.else_branch
@@ -102,7 +93,7 @@ class StatementsEmitMixin:
             msg.return_stmt.transfers = True
 
     def _stmt_break(self, node: ast.BreakStmt, msg) -> None:
-        msg.break_stmt.SetInParent()  # marca la variante del oneof (sin campos)
+        msg.break_stmt.SetInParent()
 
     def _stmt_continue(self, node: ast.ContinueStmt, msg) -> None:
         msg.continue_stmt.SetInParent()
@@ -125,7 +116,7 @@ class StatementsEmitMixin:
         self._emit_expr(node.condition, out.condition)
         out.text = node.text
         if node.body is not None:
-            out.body.SetInParent()   # presente aunque este vacio
+            out.body.SetInParent()   # presente aunque esté vacío
             self._emit_block(node.body, out.body)
 
     def _stmt_try(self, node: ast.TryStmt, msg) -> None:
@@ -138,7 +129,7 @@ class StatementsEmitMixin:
             if clausula.restype is not None:
                 self._emit_type(clausula.restype, rama.type)
         if node.finally_block is not None:
-            out.finally_block.SetInParent()   # presente aunque este vacio
+            out.finally_block.SetInParent()   # presente aunque esté vacío
             self._emit_block(node.finally_block, out.finally_block)
 
     def _stmt_import_binding(self, node: ast.ImportBinding, msg) -> None:

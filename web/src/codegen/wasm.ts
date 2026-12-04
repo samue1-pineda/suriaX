@@ -1,30 +1,4 @@
-/**
- * Backend WASM: WIR -> binario `.wasm`.
- *
- * Escribe el módulo a mano, sección por sección. Es el mismo criterio que
- * llevó al lector de protobuf propio: un ensamblador de WebAssembly de
- * terceros pesa más que todo este backend y su superficie útil aquí cabe en
- * un archivo. El formato está fijado por la especificación y no cambia.
- *
- * ### El binario que se produce
- * ```
- *   magic "\0asm" · versión 1
- *   1 type    · las firmas (deduplicadas)
- *   2 import  · env.__write__(i32 ptr, i32 len) -> ()
- *   3 function· qué firma tiene cada función
- *   5 memory  · 1 página (64 KiB) si el programa usa cadenas
- *   7 export  · "memory" y cada función
- *  10 code    · los cuerpos
- *  11 data    · las constantes de cadena
- * ```
- *
- * ### Por qué emitir es un post-orden
- * WASM es una máquina de PILA: el resultado de cada instrucción queda encima
- * y la siguiente lo consume. Traducir `a + b * 2` es recorrer el árbol del
- * WIR en post-orden y escribir un opcode por nodo — sin registros, sin
- * temporales y sin decidir nada. Ese es justo el trabajo que el WIR ya dejó
- * hecho (ver `wir/wir.ts`).
- */
+// Backend WASM: WIR -> binario `.wasm`, escrito a mano sección por sección.
 
 import {
   WirBinOp,
@@ -87,10 +61,8 @@ const OP = {
   I32_WRAP_I64: 0xa7,
   I64_EXTEND_I32_S: 0xac,
   F64_CONVERT_I64_S: 0xb9,
-  // 'trunc_sat' y no 'trunc': el que TRAPPEA aborta el módulo entero ante un
-  // NaN o un valor fuera de rango, y un cast no debería poder matar al
-  // programa. El saturante entrega el extremo del rango. (Es la propuesta
-  // 'nontrapping-float-to-int', en todos los motores desde 2020.)
+  // 'trunc_sat' y no 'trunc': el que trapea aborta el módulo entero ante un
+  // NaN o un valor fuera de rango, y un cast no debería matar al programa.
   I64_TRUNC_SAT_F64_S_PREFIX: 0xfc,
   I64_TRUNC_SAT_F64_S_OPCODE: 0x06,
 } as const;
@@ -114,12 +86,8 @@ const PAGE_SIZE = 65536;
 const BLOCK_EMPTY = 0x40;
 
 /**
- * Etiquetas abiertas, de fuera hacia dentro. WASM no salta a nombres sino a
- * PROFUNDIDADES RELATIVAS: `br 0` sale de la construcción más interna, `br 1`
- * de la siguiente. Como `break` y `continue` pueden estar dentro de varios
- * `if` anidados, la profundidad no se puede escribir a mano: se calcula
- * contando cuántas etiquetas hay entre el salto y su destino. Esta pila es
- * ese contador.
+ * Etiquetas abiertas, de fuera hacia dentro. `br` salta por profundidad
+ * relativa, no por nombre: esta pila la calcula.
  */
 type Label = "if" | "while-exit" | "while-body";
 
@@ -285,10 +253,8 @@ export function emitWasm(module: WirModule): Uint8Array {
     });
   }
 
-  // 6) global — las variables de nivel de módulo. Su inicializador es una
-  //    EXPRESIÓN CONSTANTE terminada en 'end': WASM no admite otra cosa ahí,
-  //    y por eso el lowering deja a cero las que hay que calcular y les
-  //    asigna el valor en '__module_init'.
+  // 6) global — su inicializador tiene que ser una expresión constante; las
+  //    que hay que calcular arrancan a cero y las asigna '__module_init'.
   if (module.globals.length > 0) {
     section(out, SECTION.GLOBAL, (s) => {
       s.vector(module.globals, (g, sink) => {
@@ -370,10 +336,8 @@ function emitFunctionBody(fn: WirFunc, importCount: number): Uint8Array {
   const labels: Label[] = [];
   for (const stmt of fn.body) emitStmt(stmt, sink, importCount, labels);
 
-  // Toda función tiene que dejar en la pila exactamente su tipo de retorno.
-  // Si el cuerpo no termina en 'return', se añade el valor por defecto: es el
-  // caso de 'fn f() -> int { }' que la semántica permite y el intérprete
-  // resuelve con 0.
+  // Toda función deja en la pila su tipo de retorno: si el cuerpo no termina
+  // en 'return' ('fn f() -> int { }'), se añade el cero, como el intérprete.
   if (fn.result !== WirType.VOID && !endsWithReturn(fn.body)) {
     emitDefault(fn.result, sink);
   }
@@ -556,17 +520,13 @@ function emitExpr(
       return;
 
     case "seq":
-      // En una máquina de pila una secuencia ES la concatenación de sus
-      // partes: cada una deja su resultado (o nada, si es void) y la última
-      // manda. No hace falta ningún bloque.
+      // Una secuencia es la concatenación de sus partes; no hace falta bloque.
       for (const item of expr.exprs) emitExpr(item, sink, importCount, labels);
       return;
 
     case "logical": {
-      // Cortocircuito: en una máquina de pila no existe un operador que lo
-      // haga, hay que RAMIFICAR. 'a and b' es "si a, vale b; si no, 0";
-      // 'a or b' es "si a, 1; si no, vale b". El bloque deja un i32, así que
-      // su blocktype es i32 y no el vacío.
+      // Cortocircuito: 'a and b' es "si a, b; si no, 0" y 'a or b' es
+      // "si a, 1; si no, b", en un 'if' cuyo blocktype es i32.
       emitExpr(expr.left, sink, importCount, labels);
       sink.byte(OP.IF).byte(valtype(WirType.I32));
       labels.push("if");
@@ -595,10 +555,7 @@ function emitExpr(
       return;
 
     default:
-      // Guarda de exhaustividad: si el WIR gana una variante, ESTO no
-      // compila. Sin ella, un `switch` de casos `void` la ignora en
-      // silencio y el binario sale mal formado — que es exactamente lo que
-      // pasó al añadir 'logical'.
+      // Guarda de exhaustividad: una variante nueva del WIR hace que esto no compile.
       throw new WasmEmitError(
         `expresión del WIR sin traducción a WASM: ${(expr satisfies never as { kind: string }).kind}`,
       );
@@ -606,12 +563,8 @@ function emitExpr(
 }
 
 /**
- * La instrucción que convierte `from` en `to`.
- *
- * Solo hay tres anchos en el WIR (i32 para bool/char, i64 para int, f64 para
- * float), así que la tabla cabe entera aquí y no hace falta un mapa: lo que
- * NO esté es un error del lowering, no una conversión que falte emitir — por
- * eso lanza en vez de callar.
+ * La instrucción que convierte `from` en `to`. Un par no previsto es un error
+ * del lowering, y lanza.
  */
 function emitConversion(from: WirType, to: WirType, sink: ByteSink): void {
   if (from === to) return;   // el lowering ya no debería pedirla, pero es idempotente

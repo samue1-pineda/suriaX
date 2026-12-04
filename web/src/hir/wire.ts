@@ -1,27 +1,4 @@
-/**
- * Lector del *wire format* de protobuf — cero dependencias.
- *
- * El backend web NO usa `protobufjs` ni stubs generados: el `.phir` llega al
- * navegador como bytes y se decodifica con este lector de ~200 líneas. Las
- * razones son las mismas que llevaron al frontend a un emisor explícito
- * (`emmit_IR.py`) en vez de reflexión:
- *
- *  - **cero pasos de build**: no hay que correr `protoc` ni publicar stubs
- *    JS para compilar en el navegador; el esquema vive en `schema.ts` y se
- *    revisa contra `proto/hir.proto` como cualquier otro espejo del
- *    proyecto (igual que `include/types_ast.py` ↔ `message Type`);
- *  - **cero peso muerto**: un runtime genérico de protobuf pesa más que
- *    todo este backend, y el 90% de su superficie (Any, extensiones,
- *    grupos, JSON, reflexión) no la usa este esquema;
- *  - **fail-fast real**: cada error de bytes trae el OFFSET donde ocurrió.
- *
- * El lector es de un solo sentido y sin copias: los mensajes anidados se
- * leen moviendo un límite (`#limit`) sobre el MISMO buffer, no cortando
- * sub-arrays. Solo las cadenas materializan memoria nueva.
- *
- * Referencia del formato: cada campo va precedido de un *tag* varint
- * `(field_number << 3) | wire_type`.
- */
+// Lector del wire format de protobuf, sin dependencias y sin copias.
 
 /** Tipos de *wire* de proto3 (los grupos 3/4 están retirados del formato). */
 export const WireType = {
@@ -33,16 +10,9 @@ export const WireType = {
 export type WireType = (typeof WireType)[keyof typeof WireType];
 
 /**
- * Profundidad máxima de mensajes anidados. Un `.phir` puede venir de un
- * archivo que el usuario soltó en el navegador: sin este tope, un buffer
- * hecho a mano con 100.000 mensajes anidados desborda la pila de JS.
- *
- * El valor sale del límite del LENGUAJE: el parser rechaza (`PAR025`) lo que
- * anide más de 500 niveles (`MAX_NESTING`, en `grammar/program.py`), y cada
- * nivel del árbol son como mucho DOS mensajes en el HIR (el envoltorio y su
- * variante): 1000 medidos en el peor caso. Si el frontend sube su límite,
- * este sube con él — antes valía 200 "porque el frontend no produce árboles
- * tan profundos", y sí los producía: una suma de 100 términos ya no se leía.
+ * Profundidad máxima de mensajes anidados: el parser rechaza más de 500
+ * niveles (`PAR025`) y cada nivel son como mucho dos mensajes. Sin tope, un
+ * `.phir` hecho a mano desbordaría la pila de JS.
  */
 export const MAX_NESTING_DEPTH = 1024;
 
@@ -66,11 +36,8 @@ interface Utf8Decoder {
 }
 
 /**
- * `TextDecoder` del entorno si existe (navegador, node, deno). No se
- * declara como dependencia de tipos (`types: []` en el tsconfig): se
- * consulta en `globalThis` con su forma mínima, y si no está, el decodificador
- * manual de abajo cubre el caso. Así el paquete compila y corre igual en un
- * runtime pelado.
+ * `TextDecoder` del entorno, si existe. Se busca en `globalThis` para no
+ * declararlo como dependencia de tipos; si no está, se usa el decodificador manual.
  */
 const nativeDecoder: Utf8Decoder | null = (() => {
   const ctor = (globalThis as { TextDecoder?: new (label?: string) => Utf8Decoder })
@@ -82,9 +49,8 @@ const nativeDecoder: Utf8Decoder | null = (() => {
 const NATIVE_DECODE_THRESHOLD = 32;
 
 /**
- * `Uint8Array[start, end)` -> string. Los nombres del HIR (identificadores,
- * claves de `map`) son cortos y casi siempre ASCII: esa ruta se resuelve sin
- * tocar `TextDecoder`, que en cadenas de pocos bytes cuesta más que el bucle.
+ * `Uint8Array[start, end)` -> string. Las cadenas cortas y ASCII (casi todos
+ * los nombres del HIR) no pasan por `TextDecoder`, que ahí cuesta más que el bucle.
  */
 export function decodeUtf8(buf: Uint8Array, start: number, end: number): string {
   const length = end - start;
@@ -145,8 +111,7 @@ function decodeUtf8Slow(buf: Uint8Array, start: number, end: number): string {
  * Lector posicional sobre un `Uint8Array`.
  *
  * Invariante: `#pos <= #limit <= buf.length`. `#limit` es el final del
- * mensaje que se está leyendo AHORA (no el del buffer): así `eof` significa
- * "se acabó este mensaje", que es la condición del bucle de cada decoder.
+ * mensaje que se está leyendo, así que `eof` significa "se acabó este mensaje".
  */
 export class Reader {
   readonly #buf: Uint8Array;
@@ -184,12 +149,8 @@ export class Reader {
   }
 
   /**
-   * Varint -> mitades de 32 bits (`lo` = bits 0-31, `hi` = bits 32-63).
-   *
-   * JS no tiene enteros de 64 bits nativos y `BigInt` por byte sería un
-   * orden de magnitud más lento: se acumula en dos enteros de 32 bits y solo
-   * los campos que REALMENTE son de 64 bits (`Literal.int_value`) pagan la
-   * conversión a `BigInt`.
+   * Varint -> mitades de 32 bits (`lo` = bits 0-31, `hi` = bits 32-63): solo
+   * los campos de 64 bits pagan la conversión a `BigInt`.
    */
   #varint(): { lo: number; hi: number } {
     let lo = 0;
@@ -255,11 +216,8 @@ export class Reader {
   }
 
   /**
-   * Como {@link readBytes}, pero SIN avanzar: la vista del campo delimitado
-   * que viene a continuación. La usa el esquema 1 (`decode.ts`) para mirar
-   * el retorno de una lambda antes de leer su cuerpo, que en el wire va
-   * antes; el campo se lee después con {@link readMessage}, con el control
-   * de profundidad de siempre.
+   * Como {@link readBytes}, pero sin avanzar. El esquema 1 la usa para mirar
+   * el retorno de una lambda antes de leer su cuerpo, que va antes en el wire.
    */
   peekBytes(): Uint8Array {
     const start = this.#pos;
@@ -271,10 +229,8 @@ export class Reader {
   }
 
   /**
-   * Lee un mensaje anidado: acota `#limit` a su longitud, ejecuta `decode`
-   * y restaura. `decode` puede dejar campos sin consumir (desconocidos que
-   * ya saltó, o basura al final): el cursor se reposiciona al final exacto
-   * del submensaje pase lo que pase.
+   * Lee un mensaje anidado: acota `#limit` a su longitud, ejecuta `decode` y
+   * deja el cursor al final exacto del submensaje aunque `decode` no lo consuma.
    */
   readMessage<T>(decode: (r: Reader) => T): T {
     const length = this.readUint32();
@@ -299,10 +255,8 @@ export class Reader {
   }
 
   /**
-   * Salta un campo cuyo número no conocemos (esquema más nuevo) o cuyo tipo
-   * de wire no es el esperado. Es lo que hace que un `.phir` con campos
-   * añadidos en una v2 compatible siga leyéndose: se ignora lo que sobra,
-   * nunca se malinterpreta.
+   * Salta un campo desconocido (esquema más nuevo) o de tipo de wire
+   * inesperado: se ignora, nunca se malinterpreta.
    */
   skip(tag: number): void {
     switch (tag & 7) {

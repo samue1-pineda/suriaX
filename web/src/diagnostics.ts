@@ -1,19 +1,4 @@
-/**
- * Diagnósticos del backend web — códigos `WEBxxx`.
- *
- * Misma disciplina que `compiler/suriax_errors/`: cada regla tiene un CÓDIGO
- * estable, un mensaje accionable y una posición. Ninguna fase del backend
- * web lanza por construcciones del programa: **acumula** diagnósticos y
- * devuelve `(resultado | null, diagnósticos)`, igual que
- * `semantic.analyze` / `emmit_IR.build_module`. Solo los bytes corruptos
- * (un `.phir` que no es un `.phir`) lanzan, porque ahí no hay programa del
- * que hablar.
- *
- * La forma del objeto es la MISMA que `CompilerError.to_dict()` del
- * frontend Python, así el canal en vivo del LSP (`--emit-diagnostics`)
- * puede mezclar diagnósticos del compilador y del target web sin traducir
- * nada en medio.
- */
+// Diagnósticos del backend web (`WEBxxx`), con la forma de `CompilerError.to_dict()` del frontend.
 
 /** Severidades del proyecto (espejo de `error_handler/error.py`). */
 export const Severity = {
@@ -24,9 +9,8 @@ export const Severity = {
 export type Severity = (typeof Severity)[keyof typeof Severity];
 
 /**
- * Códigos del target web. El rango `WEB0xx` es de CONTENCIÓN (una
- * capacidad que el target no puede ejecutar todavía); `WEB9xx` es del
- * lector (bytes/esquema).
+ * Códigos del target web: `WEB0xx` contención (lo que el target no ejecuta),
+ * `WEB1xx` alcance del codegen (lo que aún no traduce), `WEB9xx` lector.
  */
 export const WebCode = {
   /** `.phir` ilegible o `schema_version` no soportada. */
@@ -52,9 +36,6 @@ export const WebCode = {
   SIZEOF: "WEB008",
 
   // --- WEB1xx: alcance del codegen (WIR -> wasm/js) ---------------------- //
-  // Distintos de los WEB0xx a propósito: un WEB0xx dice "el target web no
-  // puede ejecutar esto"; un WEB1xx dice "todavía no lo TRADUZCO". El primero
-  // es una decisión de diseño, el segundo es trabajo pendiente.
 
   /** Construcción fuera del subconjunto que el codegen v1 traduce. */
   CODEGEN_UNSUPPORTED: "WEB100",
@@ -64,30 +45,18 @@ export const WebCode = {
    */
   CODEGEN_TYPE: "WEB101",
   /**
-   * Cadena CALCULADA (`a + b`, `cast<str>(x)`) donde hace falta su valor.
-   *
-   * Las CONSTANTES sí son valores de pleno derecho: se guardan en variables,
-   * se pasan, se devuelven y se comparan con `==`, porque cada una viaja como
-   * el índice de su constante en el módulo. Lo que falta es *fabricar* una
-   * —concatenar, formatear—, que necesita un runtime con memoria dinámica; y
-   * con ello el orden (`a < b`), que sobre índices contestaría por orden de
-   * aparición en el fuente en vez de alfabético.
+   * Cadena CALCULADA (`a + b`, `cast<str>(x)`) donde hace falta su valor, o
+   * comparación de orden entre cadenas. Las constantes sí son valores.
    */
   CODEGEN_STRING: "WEB102",
   /**
-   * Función usada como VALOR (tipo `fn(A) -> R`): guardarla en una variable,
-   * pasarla, devolverla o llamar a través de ella. Hoy solo la ejecuta el
-   * intérprete. Se reporta en la CONTENCIÓN (antes del DCE) y sin depender
-   * de la política: ni `--unrestricted` la deja pasar, porque el codegen no
-   * sabe traducirla y lo que haría con ella no sería lo que el programa dice.
+   * Función usada como VALOR (tipo `fn(A) -> R`). Se reporta en la contención
+   * con cualquier política: ni `--unrestricted` la deja pasar.
    */
   FUNCTION_VALUE: "WEB103",
   /**
-   * `lambda (A a) -> R: ...`: una función sin nombre que lee su entorno (sus
-   * capturas). Hoy solo la ejecuta el intérprete. Como `WEB103`, se reporta
-   * en la CONTENCIÓN y sin depender de la política: ni `--unrestricted` la
-   * deja pasar. Va en lugar de `WEB103` en la posición de la lambda (lo que
-   * falta no es solo el valor función, también el marco que lee).
+   * `lambda (A a) -> R: ...`. Como `WEB103`, con cualquier política; va en
+   * lugar de `WEB103` en la posición de la lambda.
    */
   LAMBDA: "WEB104",
 } as const;
@@ -114,16 +83,13 @@ export interface HasPos {
   readonly col: number;
 }
 
-/**
- * Acumulador de diagnósticos. Existe para que ninguna pasada tenga que
- * decidir *cómo* se reporta: solo *qué* está mal y *dónde*.
- */
+/** Acumulador de diagnósticos: las pasadas dicen qué está mal y dónde, no cómo se reporta. */
 export class DiagnosticBag {
   readonly #items: Diagnostic[] = [];
   readonly #file: string;
 
-  // sin 'parameter properties' (`constructor(private x)`) en TODO el paquete:
-  // node ejecuta estos .ts BORRANDO tipos, y esa forma exige generar código.
+  // sin 'parameter properties' (`constructor(private x)`) en el paquete: no
+  // son sintaxis borrable.
   constructor(file: string) {
     this.#file = file;
   }

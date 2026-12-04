@@ -8,12 +8,7 @@ from ..ident import is_ident_continue, is_ident_start
 
 
 def scan_decorator(lx) -> Token:
-    """Reconoce ``@nombre`` y emite un token DECORATOR.
-
-    A diferencia de OWNER/ADDRESS, el decorador exige un identificador valido
-    justo despues del ``@``. Si falta, produce
-    :class:`InvalidDecoratorError` (LEX013).
-    """
+    """Reconoce ``@nombre`` y emite ``DECORATOR``; sin identificador tras ``@`` es ``LEX013``."""
     src = lx.source
     n = lx.length
     start = lx.pos

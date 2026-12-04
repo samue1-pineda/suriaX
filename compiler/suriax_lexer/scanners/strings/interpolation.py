@@ -16,23 +16,12 @@ def _opens_fstring(src: str, j: int, lower: int) -> bool:
 
 
 def find_interpolation_end(src: str, n: int, start: int) -> tuple:
-    """Donde cierra la interpolacion que empieza en ``start`` (tras su ``{``).
+    """Dónde cierra la interpolación que empieza en ``start`` (tras su ``{``).
 
-    Devuelve ``(cierre, barra)``: ``cierre`` es la posicion de su ``}`` (o -1
-    si la linea termina antes) y ``barra``, la de un ``\\`` escrito FUERA de
-    un literal (o -1).
-
-    La regla (la de Python 3.12 y C#): lo que va entre ``{`` y ``}`` es
-    CODIGO, y un literal dentro es un literal entero. Su contenido no cuenta:
-    en ``f"{'}'}"`` la llave del caracter no cierra nada, y en
-    ``f"{len("ab")}"`` la comilla de ``"ab"`` no cierra la cadena de fuera.
-    Por eso las comillas de dentro se escriben SIN escapar; un ``\\`` fuera
-    de un literal no significa nada ahi (la expresion no es texto de la
-    cadena) y se informa aparte, con lo que hay que escribir.
-
-    Una f-string dentro de la interpolacion tiene a su vez interpolaciones:
-    se recorren con una pila explicita (sin recursion de Python), y nada de
-    esto cruza un salto de linea.
+    Devuelve ``(cierre, barra)``: la posición de su ``}`` (o -1 si la línea
+    termina antes) y la de un ``\\`` escrito fuera de un literal (o -1). Lo de
+    dentro es código: sus literales no cierran nada. Las f-strings anidadas se
+    recorren con una pila explícita, sin cruzar un salto de línea.
     """
     # cada entrada: [clase, profundidad de llaves]; clase "hole" (codigo),
     # "str" (cadena plana) o "fstr" (f-string anidada)
@@ -85,21 +74,9 @@ def find_interpolation_end(src: str, n: int, start: int) -> tuple:
 def join_adjacent(left: Token, right: Token) -> Token:
     """Funde dos ``STRING_LIT`` adyacentes en uno solo.
 
-    Dos literales pegados forman uno, como en C, C++ y Python: es la forma
-    natural de partir un mensaje largo en varias lineas, y hacerlo aqui no
-    cuesta nada — con ``+`` costaba una concatenacion en EJECUCION para algo
-    que se sabe al leer el archivo.
-
-    La regla que decide el caso dudoso —pegar una ``f""`` con una ``""``— es
-    que **cada literal conserva la suya**: la interpolacion ya se resolvio al
-    escanear cada uno por separado, asi que ``f"a{x}" "b"`` interpola ``{x}``
-    y ``f"a" "{x}"`` NO interpola nada (en una cadena plana ``{`` es un
-    caracter). El prefijo gobierna su propio literal, no la union. Cualquier
-    otra regla obligaria a mirar los vecinos para saber que significa un
-    literal.
-
-    Los segmentos de texto contiguos se funden: la union tiene la MISMA forma
-    que habria tenido un solo literal escrito de una vez.
+    Cada literal conserva su prefijo: ``f"a{x}" "b"`` interpola ``{x}`` y
+    ``f"a" "{x}"`` no interpola nada. Los segmentos de texto contiguos se
+    funden, así que la unión tiene la forma de un solo literal.
     """
     parts = list(left.value.parts)
     for part in right.value.parts:
@@ -107,7 +84,7 @@ def join_adjacent(left: Token, right: Token) -> Token:
             parts[-1] += part
         else:
             parts.append(part)
-    # posicion y linea: las del PRIMER literal, que es donde empieza el valor.
+    # la posición es la del primer literal, donde empieza el valor
     return Token(
         TokenType.STRING_LIT,
         f"{left.lexeme} {right.lexeme}",

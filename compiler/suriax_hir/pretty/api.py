@@ -7,17 +7,13 @@ from .printer import _Printer
 from .types import format_type
 
 
-# --------------------------------------------------------------------------- #
-# API
-# --------------------------------------------------------------------------- #
 def write_pretty(module, out: TextIO, *, marcas: Optional[dict] = None,
                  lineas: Optional[List[str]] = None) -> None:
     """Escribe la vista legible de ``module`` en ``out``, en streaming.
 
-    Con ``marcas`` (``(ln, col, nodo) -> azucar``) y las ``lineas`` del
-    fuente es la vista de DESUGARING: antes de cada sentencia que salio de un
-    azucar, la linea como se escribio, y cada nodo fabricado marcado con de
-    que azucar viene."""
+    Con ``marcas`` (``(ln, col, nodo) -> azúcar``) y las ``lineas`` del
+    fuente es la vista de desugaring: cita la línea escrita antes de cada
+    sentencia que salió de un azúcar y marca cada nodo fabricado."""
     p = _Printer(module, out, marcas, lineas)
     pb = p.pb
 
@@ -29,7 +25,6 @@ def write_pretty(module, out: TextIO, *, marcas: Optional[dict] = None,
         out.write(f" · {len(module.libraries)} librerías")
     out.write("\n\n")
 
-    # el POOL de tipos, que es lo que hace legible todo lo de abajo
     if len(module.types) > 1:
         out.write("types\n")
         for i, texto in enumerate(p.types):
@@ -62,8 +57,7 @@ def write_pretty(module, out: TextIO, *, marcas: Optional[dict] = None,
 
 
 def pretty(module) -> str:
-    """La vista legible como cadena. Para tests y para quien la quiera en
-    memoria; el camino normal (``--hir-pretty``) escribe a archivo."""
+    """La vista legible como cadena (``--hir-pretty`` usa :func:`write_pretty`)."""
     import io
     buffer = io.StringIO()
     write_pretty(module, buffer)

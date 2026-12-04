@@ -1,26 +1,4 @@
-/**
- * Lowering HIR -> WIR: la única fase del target web que TOMA DECISIONES.
- *
- * Resuelve nombres a índices, tipos nominales a tipos de máquina, y las
- * llamadas a la librería permitida a primitivas del host. Lo que no cabe en
- * el alcance v1 no se traduce "como se pueda": se rechaza con un diagnóstico
- * `WEB1xx` en su línea y columna, y el módulo no se genera. Misma disciplina
- * que la contención (`target/restrictions.ts`) y que el emisor del frontend.
- *
- * ### Sobre la librería `IO`
- * `stdp.println("hola")` no se compila bajando el cuerpo de `println` (esa
- * unidad es del host, ver `target/policy.ts`): se traduce al intrínseco
- * correspondiente. La tabla {@link IO_INTRINSICS} es la fuente única de esa
- * correspondencia — añadir `printf` fue una línea, y quitar `print` sería
- * otra.
- *
- * ### Sobre las sentencias de nivel de módulo
- * suriaX permite código suelto fuera de `main` (`a.srcx` es exactamente eso).
- * El intérprete lo ejecuta antes de la entrada; aquí se agrupa en una función
- * sintética `__module_init` que el host llama primero. Así el orden de
- * ejecución del web es el MISMO que el del intérprete, que es lo único que
- * hace comparables los dos.
- */
+// Lowering HIR -> WIR: resuelve nombres, tipos y llamadas a `IO`; lo que no cabe da `WEB1xx`.
 
 import { Severity, WebCode, DiagnosticBag, type Diagnostic } from "../diagnostics.ts";
 import {
@@ -55,21 +33,8 @@ import {
 export const MODULE_INIT = "__module_init";
 
 /**
- * Primitivas que aporta el host.
- *
- * `__write__` escribe `len` bytes de la memoria lineal; las demás escriben un
- * VALOR y **es el host quien lo formatea**. Esa es la decisión: formatear en
- * WASM exigiría escribir a mano la conversión de `float` a texto con las
- * mismas reglas que el intérprete (representación más corta que hace
- * round-trip, punto decimal siempre, exponente de dos dígitos), y una
- * divergencia de un dígito rompe el diferencial. Con el formateo en el host
- * hay UN solo sitio que decide cómo se ve un valor, y los dos backends del
- * web lo comparten.
- *
- * Se declaran solo las que el programa USA, en orden de primer uso: un
- * programa que solo imprime literales importa una sola función, igual que
- * antes de que las demás existieran. El objeto de imports del host va por
- * NOMBRE, así que el orden no le afecta.
+ * Primitivas que aporta el host. Las que escriben un valor lo formatean en el
+ * host, no en WASM; se declaran solo las que el programa usa.
  */
 const HOST_IMPORTS: readonly WirHostImport[] = [
   { module: "env", name: "__write__", params: [WirType.I32, WirType.I32], result: WirType.VOID },
@@ -77,10 +42,8 @@ const HOST_IMPORTS: readonly WirHostImport[] = [
   { module: "env", name: "__write_float__", params: [WirType.F64], result: WirType.VOID },
   { module: "env", name: "__write_bool__", params: [WirType.I32], result: WirType.VOID },
   { module: "env", name: "__write_char__", params: [WirType.I32], result: WirType.VOID },
-  // Escribe una cadena por su ÍNDICE en la tabla de constantes del módulo.
-  // No toma (puntero, longitud) como '__write__' porque el que la escribe es
-  // el que la tiene guardada en una variable, y una variable no puede llevar
-  // dos números; ver 'str' en `#valueType`.
+  // Por ÍNDICE en la tabla de constantes, no (puntero, longitud): una
+  // variable 'str' guarda un solo número.
   { module: "env", name: "__write_str__", params: [WirType.I32], result: WirType.VOID },
 ];
 
@@ -114,40 +77,25 @@ export interface LowerResult {
   readonly diagnostics: readonly Diagnostic[];
 }
 
-/** Operadores de suriaX -> operadores del WIR. */
 const BINARY_OPS: ReadonlyMap<string, WirBinOp> = new Map([
   ["+", WirBinOp.ADD], ["-", WirBinOp.SUB], ["*", WirBinOp.MUL],
   ["/", WirBinOp.DIV], ["%", WirBinOp.REM],
   ["==", WirBinOp.EQ], ["!=", WirBinOp.NE],
   ["<", WirBinOp.LT], ["<=", WirBinOp.LE],
   [">", WirBinOp.GT], [">=", WirBinOp.GE],
-  // 'and'/'or' NO están: son de cortocircuito, y traducirlos a i32.and/i32.or
-  // evaluaría siempre los dos lados. Un programa con 'a() and b()' se
-  // comportaría distinto que en el intérprete. Entran cuando el WIR tenga
-  // 'if' estructurado, no antes: mientras tanto dan WEB100.
+  // 'and'/'or' no están: cortocircuitan, y bajan a WirExpr.logical.
 ]);
 
 /**
- * Baja una imagen ya contenida y optimizada: la unidad principal Y las
- * librerías que la acompañan.
- *
- * Antes esto devolvía `lowerModule(image.main.module)` — las librerías se
- * tiraban. Por eso la única librería ejecutable era `IO`, y no porque el web
- * no pudiera traducirla: la sustituía el host. Una librería de funciones
- * corrientes (`math`) no tenía forma de llegar al WIR aunque no usara nada
- * que el target prohíba.
- *
- * Las unidades CONFIABLES (`policy.trustedUnits`, hoy el paquete `IO`) siguen
- * sin traducirse: su implementación la aporta el host, y sus cuerpos usan
- * punteros que el web no representa. `trusted` dice cuáles son.
+ * Baja una imagen ya contenida y optimizada: la unidad principal y sus
+ * librerías. Las unidades para las que `trusted` es verdadero las aporta el
+ * host y no se traducen.
  */
 export function lowerImage(image: Image,
                            trusted: (alias: string) => boolean = () => false)
     : LowerResult {
-  // Orden: librerías primero y el main al final, el MISMO que sigue el
-  // intérprete al ejecutar el nivel de módulo (runtime/interpreter/
-  // interpreter.run). Que los dos consumidores inicialicen en el mismo orden
-  // es lo que hace comparables sus salidas.
+  // Librerías primero y el main al final: el mismo orden en que el intérprete
+  // ejecuta el nivel de módulo.
   const units = [...image.units.values(), image.main]
     .filter((unit) => !trusted(unit.alias));
   return new Lowering(units, image.main.alias).run();
@@ -165,13 +113,8 @@ interface LowerUnit {
 }
 
 /**
- * Cómo un nombre local de una unidad llega a otra unidad o a una función.
- *
- * Es la resolución que la Semántica YA hizo y que viaja en el HIR
- * (`ImportDirective.binding`/`unit`, `FromDirective`): aquí no se re-decide
- * nada, se lee. Es la misma regla que aplica `interpreter._run_module_level`,
- * y tiene que serlo — dos consumidores que ligan nombres distintos ejecutan
- * programas distintos.
+ * Cómo un nombre local de una unidad llega a otra unidad o a una función: la
+ * resolución que la Semántica dejó en el HIR, leída tal cual.
  */
 interface Bindings {
   /** nombre local -> alias de la unidad que nombra (`basic` -> `math.basic`). */
@@ -211,15 +154,7 @@ class Lowering {
   /** primitiva canónica -> su índice en `#hostImports` (orden de primer uso). */
   readonly #hostUsed = new Map<number, number>();
   readonly #hostImports: WirHostImport[] = [];
-  /**
-   * `Enum.ITEM` -> su entero, por nombre de enum.
-   *
-   * Un enum SIN payload es un entero con nombre: `Color.VERDE` no lleva datos,
-   * así que en el WIR es una constante y `match` es una cadena de
-   * comparaciones. El que SÍ lleva payload (`Numero(int)`) es otra cosa —un
-   * tipo suma— y no se traduce: se rechaza con su posición, porque
-   * representarlo como entero perdería el dato que transporta.
-   */
+  /** `Enum.ITEM` -> su entero, por nombre de enum (solo enums sin payload). */
   readonly #enums = new Map<string, Map<string, bigint>>();
   /** clave `unidad::nombre` -> índice en `#globals`. */
   readonly #globalIndex = new Map<string, number>();
@@ -229,12 +164,7 @@ class Lowering {
   #dataSize = 0;
 
   // --- estado de la función que se está bajando ---
-  /**
-   * Marco de la función: parámetros PRIMERO y variables después, en un solo
-   * espacio de índices — que es exactamente como los numera WebAssembly
-   * (`local.get 0` es el primer parámetro). Tener una sola lista evita el
-   * clásico desajuste de mantener dos y sumarles el offset a mano.
-   */
+  /** Parámetros primero y variables después, en un solo espacio de índices, como WASM. */
   #frame: WirLocal[] = [];
   #paramCount = 0;
   #scope: Scope | null = null;
@@ -249,14 +179,7 @@ class Lowering {
     this.#bag = new DiagnosticBag(main?.module.sourceFile || "<módulo>");
   }
 
-  /**
-   * Índice de import de una primitiva del host, reservándolo al primer uso.
-   *
-   * Declarar las cinco siempre habría obligado a todo embebedor a aportar
-   * cinco funciones para ejecutar un `println("hola")`. Reservar al usar
-   * mantiene el contrato mínimo y no cuesta nada: el emisor pregunta por la
-   * primitiva, no por su número.
-   */
+  /** Índice de import de una primitiva del host, reservándolo al primer uso. */
   #hostIndex(primitive: number): number {
     const existing = this.#hostUsed.get(primitive);
     if (existing !== undefined) return existing;
@@ -266,18 +189,13 @@ class Lowering {
     return index;
   }
 
-  /** Clave del índice global de funciones. Un solo sitio la construye. */
   #key(unit: string, name: string): string {
     return `${unit}::${name}`;
   }
 
   /**
-   * Lee del HIR cómo cada unidad ligó los nombres que importó.
-   *
-   * Espejo exacto de `interpreter._run_module_level`: el nombre local sale de
-   * `binding || alias || lib` y la unidad de `unit || lib`; un `#from` cuyo
-   * miembro es a su vez una unidad (`#from math #import basic` -> `math.basic`)
-   * liga el SUBMÓDULO, que es la regla que hace funcionar los paquetes.
+   * Lee del HIR cómo cada unidad ligó los nombres que importó; espejo de
+   * `interpreter._run_module_level`.
    */
   #collectBindings(): void {
     const known = new Set(this.#units.map((u) => u.alias));
@@ -304,13 +222,8 @@ class Lowering {
   }
 
   /**
-   * Los enums de todas las unidades, con el entero de cada item.
-   *
-   * El valor lo fija el HIR cuando es explícito (`ROJO = 10`) y, cuando no,
-   * es el ordinal — la misma regla del intérprete: el siguiente al anterior
-   * empezando en cero. Recalcularla aquí es inevitable (el HIR guarda el
-   * `Expr` solo del explícito) pero no es reinventarla: es la de C, la que
-   * el lenguaje ya documenta.
+   * Los enums de todas las unidades, con el entero de cada item: el explícito
+   * o, si no hay, el siguiente al anterior empezando en cero.
    */
   #collectEnums(): void {
     for (const unit of this.#units) {
@@ -348,17 +261,8 @@ class Lowering {
   }
 
   /**
-   * Las variables de nivel de módulo -> globales del WIR.
-   *
-   * Antes se bajaban como LOCALES de `__module_init`, y por eso una función
-   * no las veía: un local muere con su función. Son globales de verdad —las
-   * ve todo el módulo y viven lo que él—, así que van a la sección de
-   * globales, que es donde WebAssembly las guarda.
-   *
-   * El valor inicial de una global de WASM tiene que ser una CONSTANTE. Si
-   * lo es, se pone ahí y no cuesta nada; si es una expresión (`LIMITE * 2`),
-   * la global arranca a cero y `__module_init` le asigna el valor calculado,
-   * que es lo mismo que hace el intérprete al ejecutar esa sentencia.
+   * Las variables de nivel de módulo -> globales del WIR. Si el valor inicial
+   * no es una constante, la global arranca a cero y `__module_init` se lo asigna.
    */
   #collectGlobals(): void {
     for (const unit of this.#units) {
@@ -410,9 +314,8 @@ class Lowering {
     this.#collectEnums();
     this.#collectGlobals();
 
-    // 1) índice de funciones de TODAS las unidades ANTES de bajar ningún
-    //    cuerpo: una función puede llamar a otra declarada más abajo, o de
-    //    otra unidad (el frontend ya lo validó).
+    // 1) índice de funciones de TODAS las unidades antes de bajar ningún
+    //    cuerpo: una función puede llamar a otra declarada más abajo.
     const declared: { unit: string; fn: FunctionDecl }[] = [];
     for (const unit of this.#units) {
       const funcs = new Map<string, FunctionDecl>();
@@ -436,10 +339,8 @@ class Lowering {
       }
     }
 
-    // 2) sentencias de nivel de módulo -> UN `__module_init` que las corre
-    //    todas, librerías primero y el main al final: el mismo orden que el
-    //    intérprete. El índice se reserva ANTES de bajar, por si alguna de
-    //    ellas llama a una función.
+    // 2) sentencias de nivel de módulo -> un `__module_init`, en el orden del
+    //    intérprete. Su índice se reserva antes, por si alguna llama a una función.
     const withStmts = this.#units
       .map((unit) => ({
         unit,
@@ -509,8 +410,6 @@ class Lowering {
       module: {
         source: this.#units.find((u) => u.alias === this.#mainAlias)
                     ?.module.sourceFile ?? "",
-        // solo las primitivas que el programa usa: un 'println("hola")'
-        // importa una función, no cinco.
         imports: this.#hostImports,
         funcs,
         strings: this.#strings,
@@ -591,13 +490,9 @@ class Lowering {
   // ------------------------------------------------------------------ //
 
   /**
-   * Nombre de la función en el WIR.
-   *
-   * Las de una librería van CUALIFICADAS con su unidad (`math.basic.add`).
-   * No es cosmético: dos unidades pueden declarar `max`, y el nombre acaba
-   * siendo el del export de WebAssembly, donde repetirlo produce un módulo
-   * inválido. Un identificador de suriaX no puede contener `.`, así que
-   * cualificar es suficiente para que nunca choque con un nombre del usuario.
+   * Nombre de la función en el WIR. Las de una librería van cualificadas
+   * (`math.basic.add`): el nombre acaba siendo un export de WASM y no puede
+   * repetirse.
    */
   #wirName(unit: string, name: string): string {
     return unit === this.#mainAlias ? name : `${unit}.${name}`;
@@ -640,9 +535,8 @@ class Lowering {
   }
 
   /**
-   * Declara un local NUEVO aunque el nombre ya exista: dos `var x` en bloques
-   * distintos son dos locales distintos, y el scope decide cuál ve cada uso.
-   * WASM no tiene scopes, así que aquí es donde se resuelve el sombreado.
+   * Declara un local NUEVO aunque el nombre ya exista: WASM no tiene scopes,
+   * así que el sombreado se resuelve aquí.
    */
   #declareLocal(name: string, type: WirType): number {
     const index = this.#frame.length;
@@ -672,10 +566,8 @@ class Lowering {
               : zeroOf(type))
           : this.#lowerExpr(node.value, type);
         const index = this.#declareLocal(node.name, type);
-        // Sin inicializador se emite el cero EXPLÍCITO. WASM solo pone a cero
-        // los locales al ENTRAR en la función, y un 'var' dentro de un bucle
-        // se declara en cada vuelta: sin este local.set conservaría el valor
-        // de la iteración anterior.
+        // Sin inicializador se emite el cero explícito: un 'var' dentro de un
+        // bucle conservaría si no el valor de la iteración anterior.
         out.push({ kind: "local.set", pos: stmt, index, value });
         return;
       }
@@ -750,9 +642,8 @@ class Lowering {
       case "break":
       case "continue":
         if (this.#loopDepth === 0) {
-          // la Semántica ya lo habría rechazado; aquí es defensa en
-          // profundidad: sin bucle no hay etiqueta a la que saltar y el
-          // binario saldría mal formado.
+          // la Semántica ya lo rechaza; sin bucle no hay etiqueta a la que
+          // saltar y el binario saldría mal formado.
           this.#unsupported(`'${node.case}' fuera de un bucle`, stmt);
           return;
         }
@@ -772,13 +663,7 @@ class Lowering {
     }
   }
 
-  /**
-   * El entero de `Enum.ITEM`, o `null` si eso no es un item de enum.
-   *
-   * `obj` tiene que ser el NOMBRE del enum: `Color.VERDE` sí, `p.campo` no.
-   * Que un local se llame igual que un enum no puede confundirlos, porque un
-   * local se resuelve como `identifier` antes de llegar aquí.
-   */
+  /** El entero de `Enum.ITEM`, o `null` si `obj` no es el nombre de un enum. */
   #enumMember(obj: Expr, member: string): bigint | null {
     if (obj.node.case !== "identifier") return null;
     const items = this.#enums.get(obj.node.name);
@@ -789,22 +674,9 @@ class Lowering {
   /**
    * `match` -> el sujeto en un local y una cadena de `if / else if`.
    *
-   * WebAssembly no tiene una tabla de saltos que sirva aquí: `br_table` es
-   dense —una entrada por cada valor entre el mínimo y el máximo— y un enum
-   * con valores explícitos (`ROJO = 1, AZUL = 400`) generaría cuatrocientas
-   * entradas para tres casos. La cadena de comparaciones no tiene ese
-   * problema y es lo que el `if/else` ya sabe emitir.
-   *
-   * El sujeto se evalúa UNA vez y se guarda: `match (siguiente())` no puede
-   * llamar a `siguiente` una vez por caso. Ese local es el único que este
-   * lowering inventa, y lleva un nombre que no puede chocar con uno del
-   * programa (`match` es palabra reservada, así que `match$N` no es
-   * escribible en suriaX).
-   *
-   * No inserta ningún caso por defecto: la exhaustividad la comprueba la
-   * Semántica (SEM030), y añadir aquí una rama vacía sería taparle el
-   * trabajo. Un `match` no exhaustivo simplemente no hace nada — que es lo
-   * mismo que hace el intérprete.
+   * El sujeto se evalúa una vez y se guarda en `match$N` (no escribible en
+   * suriaX). No se añade caso por defecto: la exhaustividad es de la
+   * Semántica (SEM030).
    */
   #lowerMatch(subject: Expr, cases: readonly CaseArm[],
               pos: { ln: number; col: number }): WirStmt[] {
@@ -850,16 +722,8 @@ class Lowering {
   }
 
   /**
-   * `if` con su cadena de `else if`. El HIR la trae anidada
-   * (`elseBranch.case === "if"`) y aquí se conserva anidada: en WASM un
-   * `else if` ES un `if` dentro del `else`, no hay forma más plana.
-   */
-  /**
-   * Condición de un `if`/`while`. WebAssembly exige **i32** ahí: si llegara
-   * un `i64` o un `f64`, el binario no validaría. La Semántica ya obliga a
-   * que sea `bool`, así que esto es defensa en profundidad — pero un
-   * diagnóstico con posición es infinitamente mejor que un módulo que el
-   * navegador rechaza con un offset de bytes.
+   * Condición de un `if`/`while`. Tiene que ser i32 o el binario no valida;
+   * la Semántica ya exige `bool`, esto es defensa en profundidad.
    */
   #condition(expr: Expr, what: string): WirExpr {
     const lowered = this.#lowerExpr(expr, WirType.I32);
@@ -963,14 +827,10 @@ class Lowering {
           this.#unsupported(`el operador '${node.op}'`, expr);
           return { kind: "const", type: WirType.I64, value: 0n };
         }
-        // Sobre CADENAS solo valen '=='/'!='. Una cadena es el índice de una
-        // constante, y sobre índices la igualdad SÍ da la respuesta correcta
-        // (dos literales de igual texto comparten índice: se interna por
-        // texto) pero el orden no: los índices van por orden de APARICIÓN en
-        // el programa, no alfabético, y 'a < b' contestaría que sí según
-        // dónde se escribió cada literal. Y '+' es concatenar, que necesita
-        // memoria dinámica. Emitir una suma de índices habría dado un número
-        // que parece una cadena y no lo es — un error mudo, el peor de todos.
+        // Sobre cadenas solo valen '=='/'!=': una cadena es el índice de una
+        // constante internada por texto, así que la igualdad es correcta pero
+        // el orden no (los índices van por aparición), y '+' necesita memoria
+        // dinámica.
         if (node.left.restype?.kind === TypeKind.STR ||
             node.right.restype?.kind === TypeKind.STR) {
           if (op !== WirBinOp.EQ && op !== WirBinOp.NE) {
@@ -1020,10 +880,8 @@ class Lowering {
         return { kind: "const", type: WirType.I64, value: 0n };
 
       case "member": {
-        // 'Color.VERDE': el único acceso a miembro que el codegen traduce.
-        // Un enum sin payload es un entero con nombre, así que su item ES una
-        // constante; el acceso a un campo de struct es otra cosa (una lectura
-        // de memoria) y sigue sin traducirse.
+        // 'Color.VERDE': el único acceso a miembro que se traduce; el item de
+        // un enum sin payload es una constante.
         const valor = this.#enumMember(node.obj, node.member);
         if (valor !== null) {
           return { kind: "const", type: WirType.I64, value: valor };
@@ -1045,10 +903,8 @@ class Lowering {
         }
         if (node.type?.kind === TypeKind.STR ||
             node.value.restype?.kind === TypeKind.STR) {
-          // 'cast<str>(7)' FABRICA una cadena: no cambia de representación,
-          // la construye. Sin runtime de cadenas no hay dónde ponerla — y
-          // como aquí 'str' es un índice, convertir el 7 daría el índice 7,
-          // que apunta a una constante cualquiera del programa.
+          // 'cast<str>(7)' fabrica una cadena, y sin runtime de cadenas no hay
+          // dónde ponerla.
           this.#bag.add(
             WebCode.CODEGEN_STRING,
             "un 'cast' de o hacia 'str': el target web v1 solo maneja " +
@@ -1059,7 +915,7 @@ class Lowering {
           return { kind: "const", type: destino, value: 0n };
         }
         const value = this.#lowerExpr(node.value, origen);
-        if (origen === destino) return value;   // 'cast<int>(int)': nada que hacer
+        if (origen === destino) return value;
         return { kind: "convert", type: destino, from: origen, value };
       }
 
@@ -1097,12 +953,9 @@ class Lowering {
     if (callee.node.case === "member") {
       const member = callee.node.member;
       const base = callee.node.obj;
-      // Una VARIABLE le gana al import que se llame igual: 'var int stdp = 3;
-      // stdp.println(...)' no es una llamada al módulo, es un acceso a miembro
-      // sobre un entero — y el intérprete lo rechaza con RT011. Sin esta
-      // comprobación el web resolvía el módulo igual y ejecutaba el println,
-      // así que el mismo programa hacía cosas distintas según quién lo
-      // corriera.
+      // Una variable le gana al import homónimo: 'var int stdp = 3;
+      // stdp.println(...)' es un acceso a miembro sobre un entero, y el
+      // intérprete lo rechaza con RT011.
       const sombreado = base.node.case === "identifier" &&
         lookup(this.#scope, base.node.name) !== null;
       const unit = base.node.case === "identifier" && !sombreado
@@ -1132,9 +985,7 @@ class Lowering {
 
     const name = callee.node.name;
     // Un nombre pelado se busca en ESTA unidad primero: una función propia
-    // gana siempre sobre lo que se importó, que es la misma regla del
-    // frontend (una función del usuario con el nombre de una de librería
-    // gana).
+    // gana sobre lo importado, como en el frontend.
     const own = this.#funcIndex.get(this.#key(this.#unit, name));
     if (own !== undefined) return this.#call(own, expr, args);
 
@@ -1163,25 +1014,11 @@ class Lowering {
   }
 
   /**
-   * `print`/`println`/`printf` de un literal de cadena. El texto va a la
-   * memoria lineal y la llamada pasa `(offset, longitud)` al host — el mismo
-   * contrato que `__write__` en `stdlib/io/stdp.libsrx`.
-   */
-  /**
    * `print` / `println` / `printf`: escribe el argumento y, si toca, el salto.
    *
-   * No construye una cadena: ESCRIBE en orden. Un f-string se convierte en
-   * una secuencia —texto literal, valor, texto literal…— y cada valor va a la
-   * primitiva del host que corresponde a su tipo, que es quien lo formatea.
-   * Sin runtime de cadenas (memoria dinámica, concatenación y formateo de
-   * `float` a mano en WASM) esta es la forma honesta de imprimir un valor
-   * calculado, y de paso ahorra la reserva que ese runtime haría solo para
-   * tirarla al terminar la sentencia.
-   *
-   * Una cadena guardada en una variable SÍ viaja: es el índice de su
-   * constante y el host la escribe mirando la tabla (`__write_str__`). Lo que
-   * sigue sin soporte es la cadena CALCULADA (`a + b`, `cast<str>(x)`): esa
-   * hay que fabricarla, y fabricarla necesita el runtime. Da `WEB102`.
+   * No construye una cadena: un f-string se convierte en una secuencia de
+   * escrituras (texto constante o valor que formatea el host). La cadena
+   * CALCULADA (`a + b`, `cast<str>(x)`) da `WEB102`.
    */
   #lowerPrint(expr: Expr, args: readonly Expr[], newline: boolean): WirExpr {
     const items: PrintItem[] = [];
@@ -1189,10 +1026,8 @@ class Lowering {
     if (first !== undefined) this.#printItems(first, items);
     if (newline) items.push({ text: "\n" });
 
-    // Los textos CONTIGUOS se funden en uno: 'println("hola")' sigue siendo
-    // una sola escritura de "hola\n" —exactamente lo que hacía antes— y un
-    // f-string no paga una llamada por segmento. La fusión va aquí y no en
-    // los emisores porque es una propiedad del programa, no del target.
+    // Los textos contiguos se funden: 'println("hola")' es una sola escritura
+    // de "hola\n". Va aquí y no en los emisores porque es del programa.
     const writes: WirExpr[] = [];
     let pending = "";
     const flush = () => {
@@ -1321,9 +1156,8 @@ export function wirTypeOf(type: Type | null): WirType | null {
     case TypeKind.INT: return WirType.I64;
     case TypeKind.FLOAT: return WirType.F64;
     case TypeKind.BOOL: return WirType.I32;
-    // 'char' es UN code point: un i32 lo representa entero (Unicode llega a
-    // 0x10FFFF). Que comparta tipo del WIR con 'bool' no los confunde — el
-    // tipo de suriaX es el que decide cómo se escribe, no el del WIR.
+    // 'char' es un code point y cabe en un i32; comparte tipo con 'bool', y
+    // lo que decide cómo se escribe es el tipo de suriaX.
     case TypeKind.CHAR: return WirType.I32;
     // 'str' es el ÍNDICE de una constante (ver `#valueType`): un i32 más.
     case TypeKind.STR: return WirType.I32;

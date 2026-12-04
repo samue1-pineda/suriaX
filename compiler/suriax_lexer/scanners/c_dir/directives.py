@@ -9,12 +9,10 @@ from .extern_block import _peek_extern_cpp, _scan_extern_block
 
 
 def scan_directive(lx):
-    """Reconoce ``#nombre`` y emite un token DIRECTIVE.
+    """Reconoce ``#nombre`` y emite ``DIRECTIVE``; un nombre fuera de ``DIRECTIVES`` es ``LEX010``.
 
-    Caso especial: ``#extern cpp{ ... }`` captura el cuerpo como ``RAW_BLOCK``
-    (ver :func:`_scan_extern_block`). En ese caso, este scanner agrega los tres
-    tokens en orden (``DIRECTIVE('extern')``, ``IDENTIFIER('cpp')``,
-    ``RAW_BLOCK``) directamente a ``lx.tokens`` y devuelve ``None``.
+    Con ``#extern cpp{ ... }`` agrega él mismo ``DIRECTIVE('extern')``,
+    ``IDENTIFIER('cpp')`` y ``RAW_BLOCK`` a ``lx.tokens`` y devuelve ``None``.
     """
     src = lx.source
     n = lx.length
@@ -42,7 +40,6 @@ def scan_directive(lx):
 
     directive_tok = Token(TokenType.DIRECTIVE, lexeme, name, lx.ln, start_col)
 
-    # '#extern cpp{ ... }': bloque crudo de interoperabilidad C++.
     if name == "extern" and _peek_extern_cpp(src, n, pos):
         lx.jump_to(pos)
         lx.tokens.append(directive_tok)   # DIRECTIVE('extern') va primero

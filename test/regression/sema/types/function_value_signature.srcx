@@ -1,0 +1,4 @@
+// Regla: un valor funcion tiene la firma de su tipo.
+#from io #import stdp
+fn f(int n) -> int { return n; }
+fn main() -> int { var fn(str) -> int g = f; return 0; }   // ERROR: AST006

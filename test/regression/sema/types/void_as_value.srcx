@@ -1,0 +1,4 @@
+// Regla: una funcion void no da un valor.
+#from io #import stdp
+fn f() -> void { }
+fn main() -> int { var int x = f(); return 0; }   // ERROR: AST006

@@ -6,6 +6,8 @@ from enum import Enum
 
 
 class TokenType(Enum):
+    """Tipo de cada token; el nombre es el que muestran ``--emit-tokens`` y ``#test lexer``."""
+
     # --- literales / identificadores ---
     IDENTIFIER = 1
     CHAR_LIT = 2       # 'x'   (literal de caracter)
@@ -19,7 +21,7 @@ class TokenType(Enum):
     # --- tipos primitivos (palabras clave de tipo, NO literales) ---
     VOID = 10
     BOOL = 11
-    TYPE = 12          # 'type' se construye del struct
+    TYPE = 12          # 'type'
     INT = 13           # 'int'   (tipo; el literal entero es INT_LIT)
     FLOAT = 14         # 'float' (tipo; el literal flotante es FLOAT_LIT)
     CHAR = 22          # 'char'  (tipo; el literal de caracter es CHAR_LIT)
@@ -41,7 +43,7 @@ class TokenType(Enum):
     PRIVATE = 35
     INTERNAL = 36
 
-    # --- especificador de metodo especial (antes se ADIVINABA por la forma __x__) ---
+    # --- especificador de metodo especial ---
     HOOK = 37          # 'hook': metodo del set fijo del compilador (free/sizeof/print/len/cast)
     DUNDER_KW = 38     # 'dunder': metodo especial LIBRE del usuario ('dunder fn __xxx__()')
 
@@ -57,10 +59,8 @@ class TokenType(Enum):
     TEST = 33          # funcion nativa 'test' (NO la directiva #test)
 
     # --- memoria: ownership + move-semantics ---
-    # Los valores 40-42, 44-45, 47-48 y 57-58 quedaron LIBRES al retirar el
-    # modelo por regiones en v0.2.0 (REGION/IN/AT/SHRD/NA/alloc/MAKE/NEW/
-    # DELETE). No se reutilizan: un volcado de tokens viejo mostraria un
-    # nombre distinto para el mismo numero y no habria como notarlo.
+    # Los valores 40-42, 44-45, 47-48 y 57-58 están libres y no se reutilizan:
+    # un volcado de tokens viejo mostraría otro nombre para el mismo número.
     MOVE = 43          # 'move', transferencia de propiedad (move-semantics)
     FREE = 46          # 'free', destruccion anticipada de un valor con dueno
     POINTER = 49       # 'ptr'
@@ -84,8 +84,8 @@ class TokenType(Enum):
     MODULO = 72        # %  (resto de la division entera)
 
     # --- asignacion compuesta e incremento ---
-    # AZUCAR: el parser los desazucara ('n += 2' -> 'n = n + 2'), asi que no
-    # llegan al AST ni al HIR. Solo existen como tokens.
+    # azúcar: el parser los desazucara ('n += 2' -> 'n = n + 2'); no llegan
+    # al AST
     PLUS_ASSIGN = 73     # +=
     MINUS_ASSIGN = 74    # -=
     STAR_ASSIGN = 78     # *=
@@ -123,7 +123,7 @@ class TokenType(Enum):
     COLON = 89         # :
 
     # --- especiales ---
-    DECORATOR = 95     # '@', sobre la funcion como en python
+    DECORATOR = 95     # '@nombre'
     DIRECTIVE = 96     # '#', la directiva se identifica en el parser
     RAW_BLOCK = 97     # contenido crudo de '#extern cpp{ ... }' (sin tokenizar)
 
@@ -138,9 +138,9 @@ class TokenType(Enum):
     CARET = 103        # ^   o exclusivo de bits
     TILDE = 104        # ~   complemento de bits (prefijo)
     SHIFT_LEFT = 105   # <<
-    # '>>' NO lo emite el lexer: son dos GREATER, y el parser los junta si van
-    # PEGADOS y estan en posicion de operador. Asi 'Vector<Vector<int>>'
-    # cierra dos genericos sin que nadie parta un token (el problema de C++98).
+    # '>>' no lo emite el lexer: son dos GREATER que el parser junta si van
+    # pegados y en posición de operador, así 'Vector<Vector<int>>' cierra dos
+    # genéricos sin partir un token
     SHIFT_RIGHT = 106
     AMP_ASSIGN = 107          # &=
     PIPE_ASSIGN = 108         # |=
@@ -153,25 +153,14 @@ class TokenType(Enum):
     EXPECT = 113       # 'expect (cond) [bloque]': la comprobacion de un 'test'
     ERRFINALLY = 114   # 'errfinally': clausula de un 'test', corre solo si fallo
 
-    # '??' (desenvolver un 'T?' con un valor por defecto: 'x ?? 0'). Como
-    # '>>', NO lo emite el lexer: son dos NULLABLE ('?') PEGADOS, y el parser
-    # los junta solo en posicion de operador. Asi 'int??' sigue siendo un tipo
-    # con dos sufijos y ningun token se parte.
+    # '??' ('x ?? 0'): como '>>', el parser junta dos NULLABLE pegados solo en
+    # posición de operador, así 'int??' sigue siendo un tipo con dos sufijos
     NULL_COALESCE = 115
 
-    # 'lambda': una funcion SIN nombre escrita donde se usa, con sus tipos
-    # escritos ('lambda (int x) -> bool: x > 3'). Solo vale como ARGUMENTO
-    # de una llamada, en un parametro de tipo funcion: no escapa (ver
-    # docs/source/type_system.rst, "Lambdas").
-    LAMBDA = 116
+    LAMBDA = 116       # 'lambda (int x) -> bool: x > 3'
 
 
-# --- tablas de busqueda O(1) usadas por los scanners ---
-#
-# se construyen una sola vez al importar el modulo. evitar diccionarios por
-# token en caliente es clave para el rendimiento del lexer: el scanner de
-# identificadores hace un unico KEYWORDS.get(lexema) en lugar de comparar
-# string por string.
+# Tablas O(1) que los scanners consultan; se construyen una vez al importar.
 
 KEYWORDS: dict[str, TokenType] = {
     # tipos / literales
@@ -199,7 +188,7 @@ KEYWORDS: dict[str, TokenType] = {
     "public": TokenType.PUBLIC,
     "private": TokenType.PRIVATE,
     "internal": TokenType.INTERNAL,
-    # especificador de metodo especial (ya no se adivina por la forma __x__)
+    # especificador de metodo especial
     "hook": TokenType.HOOK,
     "dunder": TokenType.DUNDER_KW,
     # manejo de errores (excepciones)
@@ -226,11 +215,8 @@ KEYWORDS: dict[str, TokenType] = {
     # memoria: ownership + move-semantics
     "move": TokenType.MOVE,
     "free": TokenType.FREE,
-    # 'region', 'shrd', 'na', 'in', 'at', 'new', 'delete' y 'make' NO son
-    # palabras clave: pertenecian al modelo por regiones, retirado en v0.2.0
-    # (ver docs/source/memory_decision.rst). Al dejar de reservarlas
-    # quedan disponibles como nombres corrientes — justo los nombres naturales
-    # de una libreria de memoria ('fn new(int n) -> ptr int', 'arena.delete').
+    # 'new', 'delete', 'make' o 'region' no están reservadas: son los nombres
+    # naturales de una librería de memoria ('arena.delete')
     "ptr": TokenType.POINTER,
     "cast": TokenType.CAST,
     # operadores logicos (son palabras, no simbolos)
@@ -240,8 +226,7 @@ KEYWORDS: dict[str, TokenType] = {
 }
 
 
-# directivas nativas reconocidas tras un '#'. el lexer solo valida que el
-# nombre exista; la semantica de cada directiva vive en el parser.
+# el lexer solo valida que el nombre exista; cada directiva la analiza el parser
 DIRECTIVES: frozenset[str] = frozenset(
     {"import", "export", "extern", "test", "from"}
 )

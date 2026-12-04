@@ -1,26 +1,8 @@
 /**
- * Grafo de nodos: el AST como cajas conectadas, no como una lista indentada.
+ * Grafo de nodos: el AST como cajas HTML conectadas por un SVG detrás.
  *
- * Un árbol indentado esconde justo lo que uno quiere ver de un AST: la
- * FORMA. En un grafo se lee de un vistazo qué cuelga de qué, cuánto se
- * ramifica cada nodo y dónde está el peso del programa.
- *
- * ### Cómo está hecho
- * Las cajas son **HTML** y las aristas un **SVG detrás**. Dibujar el texto
- * dentro del SVG habría costado poder seleccionarlo y copiarlo, y habría
- * obligado a medir cada cadena a mano; así el navegador mide las cajas y este
- * módulo solo las coloca.
- *
- * ### El reparto
- * Un JSON es un árbol, así que basta un *tidy tree* clásico y no hace falta
- * un algoritmo de grafos generales:
- *
- *  - la **columna** de un nodo es su profundidad;
- *  - una **hoja** ocupa la siguiente altura libre de su columna;
- *  - un nodo **interno** se centra sobre sus hijos, y si eso lo solapa con
- *    algo ya colocado en su columna, baja lo justo (y arrastra su subárbol).
- *
- * Sin dependencias: ni librería de grafos ni build.
+ * Reparto de *tidy tree*: la columna es la profundidad, una hoja ocupa la
+ * siguiente altura libre y un nodo interno se centra sobre sus hijos.
  */
 
 /** Campos que ya se muestran en el título y no se repiten como fila. */
@@ -49,10 +31,8 @@ function comoTexto(valor) {
 
 /**
  * Construye el árbol de nodos a dibujar a partir del JSON del compilador.
- *
- * Un array de nodos NO produce una caja intermedia: sus elementos cuelgan
- * directamente del padre con la etiqueta `campo[i]`. Una caja "items" que
- * solo contiene otras cajas sería una fila de ruido en cada nivel.
+ * Un array no produce caja intermedia: sus elementos cuelgan del padre con la
+ * etiqueta `campo[i]`.
  */
 function construir(valor, etiqueta, padre) {
   const nodo = {
@@ -145,9 +125,8 @@ function repartir(raiz) {
   };
 
   (function colocar(nodo) {
-    // La columna se fija SIEMPRE y lo primero: el camino en el que un nodo se
-    // desplazaba salía antes de asignarla, y ese nodo acababa dibujado en la
-    // columna 0 —encima de otro— con un `left` sin valor.
+    // La columna se fija SIEMPRE y lo primero: el camino que desplaza un nodo
+    // la necesita ya asignada.
     nodo.x = x[nodo.prof];
     const hijos = nodo.plegado ? [] : nodo.hijos;
     if (hijos.length === 0) {
@@ -187,9 +166,8 @@ export function dibujarGrafo(datos) {
 
   const raiz = construir(datos, null, null);
 
-  // Un AST grande no se lee entero: se pliega a partir de cierta profundidad
-  // y quien quiera baja. Mostrarlo todo de golpe da una maraña ilegible y
-  // tarda en repartirse.
+  // Un AST grande se pliega a partir de cierta profundidad: entero es una
+  // maraña ilegible y tarda en repartirse.
   const total = (function contar(n) {
     return 1 + n.hijos.reduce((s, h) => s + contar(h), 0);
   })(raiz);
@@ -203,8 +181,7 @@ export function dibujarGrafo(datos) {
   let escala = 1, dx = 0, dy = 0;
 
   function pintar() {
-    // las cajas se crean y se MIDEN antes de repartir: el navegador sabe
-    // cuánto ocupa cada texto mejor que cualquier estimación.
+    // las cajas se crean y se MIDEN antes de repartir
     for (const el of lona.querySelectorAll(".caja")) el.remove();
     const visibles = [];
     (function recoger(nodo, esRaiz) {
@@ -287,10 +264,8 @@ export function dibujarGrafo(datos) {
   function ajustar() {
     const caja = marco.getBoundingClientRect();
     if (!caja.width || !medidas.ancho) return;
-    // Encuadrar no puede significar "hazlo ilegible": un AST es ancho por
-    // naturaleza y forzarlo entero en el panel lo deja en letra que nadie
-    // lee. Se encoge hasta un mínimo y a partir de ahí se navega —para eso
-    // están el arrastre y la rueda.
+    // Encuadrar encoge solo hasta un mínimo legible; a partir de ahí se
+    // navega con arrastre y rueda.
     const cabe = Math.min((caja.width - 24) / medidas.ancho,
                           (caja.height - 24) / Math.max(medidas.alto, 1));
     escala = Math.min(1, Math.max(ESCALA_MINIMA, cabe));
@@ -311,24 +286,16 @@ export function dibujarGrafo(datos) {
   return {
     elemento: marco,
     /**
-     * Reparte y encuadra, YA con el grafo dentro del documento.
-     *
-     * Es un paso aparte porque el reparto depende de cuánto ocupa cada caja,
-     * y eso solo lo sabe el navegador cuando el elemento está montado: hasta
-     * entonces todas miden 0x0 y el resultado es una pila en el origen. Se
-     * notaba en que el grafo salía revuelto y se ordenaba solo al plegar —
-     * que era la primera vez que se repartía con medidas de verdad.
+     * Reparte y encuadra, YA con el grafo dentro del documento: antes de
+     * montarse todas las cajas miden 0x0 y el reparto saldría apilado.
      */
     montar() {
       Object.assign(medidas, pintar());
-      // Se abre a TAMAÑO NATURAL, arriba a la izquierda, que es por donde se
-      // empieza a leer un árbol. Encuadrarlo entero de entrada dejaba la
-      // letra tan pequeña que el grafo no se podía leer, y un grafo que no
-      // se lee no explica nada: para la vista general está 'Ajustar'.
+      // Se abre a TAMAÑO NATURAL, arriba a la izquierda; la vista general
+      // está en 'Ajustar'.
       escala = 1;
-      // ...y encuadrada EN LA RAÍZ, no en el origen del lienzo: un nodo se
-      // centra sobre sus hijos, así que con un subárbol alto la raíz cae muy
-      // abajo y la vista arrancaba en un hueco vacío.
+      // ...y encuadrada EN LA RAÍZ, que con un subárbol alto cae muy abajo
+      // del origen del lienzo.
       const caja = marco.getBoundingClientRect();
       dx = 12 - raiz.x;
       dy = Math.round((caja.height || 400) / 2 - (raiz.y + raiz.h / 2));

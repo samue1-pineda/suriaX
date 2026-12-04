@@ -8,10 +8,6 @@ from ..schema import Field, SCALARS, Schema
 from .varint import DecodeError, _WIRE_BYTES, _WIRE_F32, _WIRE_F64, _WIRE_VARINT, _read_varint, _signed, _write_varint
 
 
-# --------------------------------------------------------------------------- #
-# auxiliares de bajo nivel
-# --------------------------------------------------------------------------- #
-
 def _tag(salida: bytearray, numero: int, tipo_wire: int) -> None:
     _write_varint(salida, (numero << 3) | tipo_wire)
 
@@ -75,7 +71,7 @@ def _read_map_entry(datos: bytes, pos: int, fin: int, tipo: str,
 
 
 def _skip(datos: bytes, pos: int, tipo_wire: int) -> int:
-    """Un campo que el esquema no conoce: se salta, no se inventa."""
+    """Salta un campo que el esquema no conoce."""
     if tipo_wire == _WIRE_VARINT:
         _, pos = _read_varint(datos, pos)
         return pos

@@ -1,23 +1,8 @@
-"""Semántica de suriaX: orquestador.
+"""Orquestador de la fase Semántica: corre ``collect``, ``scope_resolver`` y ``memory_check``.
 
-La fase ejecuta TRES pasadas sobre el mismo contexto compartido:
-
-    1. ``collect``         registra símbolos, hooks e imports de librerías
-    2. ``scope_resolver``  alcance, tipos nominales, mutabilidad, aridad,
-                           miembros y enlace de hooks
-    3. ``memory_check``    reglas de memoria y movimiento de valores
-
-Eran cuatro. ``type_resolver`` era un recorrido PLANO que validaba los tipos
-nominales antes de que nadie abriera un scope, y por eso un ``type``
-declarado dentro de una función no lo veía nadie: su primer uso salía como
-``AST005``. Su lógica no se duplicó ni se tiró — vive en
-``type_resolver.TypeBinder`` y la invoca ``scope_resolver`` en el punto donde
-cada anotación entra en juego, que es el único sitio que conoce el scope.
-El frontend hace un recorrido menos.
-
-Cada pasada recorre el AST una vez y acumula los diagnósticos en lugar de
-lanzarlos inmediatamente, de modo que el compilador puede reportar todos los
-problemas de una corrida de forma consistente.
+Las tres pasadas comparten un ``SemanticContext`` y acumulan los
+diagnósticos en vez de lanzarlos. El diseño está en
+``docs/source/internals/semantic.md``.
 """
 
 from __future__ import annotations
@@ -45,25 +30,18 @@ def analyze(
     libraries: Optional[dict] = None,
     unit: str = "",
 ) -> Tuple[SymbolTable, List]:
-    """Punto de entrada de la fase Semántica.
+    """Analiza ``program`` y devuelve ``(tabla de símbolos, diagnósticos)``.
 
-    ``source_path`` (ruta del ``.srcx``) ancla la búsqueda de ``.libsrx``;
-    ``config`` es la configuración ya cargada (``libraries.libsrx_paths``).
-    Ambos son opcionales: sin ellos los imports se buscan solo en las rutas
-    por defecto. Si se pasa ``notes`` (lista), las NOTAS de la fase (avisos
-    no-error, p. ej. '.srcx usado como librería') se acumulan ahí para que
-    el llamador las enrute a ``log/notes.jsonl``.
+    ``source_path`` ancla la búsqueda de ``.libsrx`` y ``config`` aporta
+    ``libraries.libsrx_paths``; sin ellos solo se buscan las rutas por
+    defecto. ``notes`` y ``libraries``, si se pasan, reciben las NOTAS de la
+    fase y las unidades ``.libsrx`` cargadas (alias -> ruta).
 
-    ``unit`` es el alias del ``#export`` cuando lo que se analiza es una
-    LIBRERÍA (``""`` para el programa principal). Con él los tipos que
-    declare nacen calificados (``a.Node``), que es lo que impide que dos
-    tipos homónimos de librerías distintas compartan hooks — ver
-    ``SemanticContext.qualify``. Tiene que ser el MISMO alias que usó el
-    linker al cargarla, o la tabla del consumidor y el ``.phir`` de la
-    librería quedarían indexados con nombres distintos.
+    ``unit`` es el alias del ``#export`` cuando se analiza una librería
+    (``""`` para el programa principal): sus tipos nacen calificados
+    (``a.Node``). Tiene que ser el mismo alias que usó el linker al cargarla.
 
-    Nunca lanza: los diagnósticos se acumulan en la lista devuelta, mismo
-    contrato que ``parser.parse()`` / ``Lexer.errors``.
+    Nunca lanza: los diagnósticos van en la lista devuelta.
     """
     ctx = SemanticContext(SymbolTable(), source_path=source_path, config=config,
                           unit=unit)
@@ -71,13 +49,9 @@ def analyze(
         try:
             pass_.run(program, ctx)
         except RecursionError:
-            # las pasadas recorren las expresiones recursivamente (una trama
-            # de Python por nivel): una construccion con miles de niveles
-            # agota la pila. Se convierte en diagnostico controlado -- esta
-            # fase NUNCA lanza (mismo contrato que 'parser.parse()', que ya
-            # hace lo propio con su ExpressionTooDeepError). Cuando llega
-            # aqui la pila ya se desenrollo, hay margen para construir el
-            # error y seguir con las pasadas restantes.
+            # las pasadas recorren las expresiones recursivamente: miles de
+            # niveles agotan la pila. Aquí ya se desenrolló, así que hay
+            # margen para reportarlo y seguir con las pasadas restantes.
             ctx.error(SemanticError.ExpressionTooDeepError(
                 f"construccion demasiado anidada para la pasada "
                 f"'{pass_.__name__.rsplit('.', 1)[-1]}'",
@@ -86,8 +60,6 @@ def analyze(
     if notes is not None:
         notes.extend(ctx.notes)
     if libraries is not None:
-        # unidades .libsrx cargadas (alias -> ruta): la fase HIR emite un
-        # .phir por unidad (mismo patron de out-param que 'notes').
         libraries.update(ctx.loaded_libraries)
     return ctx.table, ctx.errors
 

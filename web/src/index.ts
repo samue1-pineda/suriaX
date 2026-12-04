@@ -1,31 +1,4 @@
-/**
- * API pública del backend web de suriaX.
- *
- * Orden del pipeline (y razón de ese orden):
- *
- * ```
- *   .phir (bytes)
- *      │  decodificar        hir/decode.ts    fail-fast de esquema
- *      ▼
- *   Module ── ligar ──▶ Image                 hir/link.ts
- *      │  contener          target/           lo que el web NO puede correr,
- *      ▼                                      ANTES de optimizar nada
- *   Image validada
- *      │  optimizar         opt/dce.ts
- *      ▼
- *   Image lista para el codegen JS/TS
- * ```
- *
- * La contención va **antes** del DCE a propósito: el DCE puede borrar la
- * función que contenía la construcción no soportada, y entonces el programa
- * pasaría el filtro por accidente — el mismo código, compilado dos veces,
- * daría resultados distintos según lo que estuviera vivo. Un target que
- * acepta o rechaza según el nivel de optimización no es un target, es una
- * lotería.
- *
- * El codegen a JS/TS **no está en este módulo todavía**: esta entrega cubre
- * el lector, la contención y la primera optimización.
- */
+// API pública del backend web: `prepare()` (decodificar, ligar, contener, optimizar) y `compile()`.
 
 export {
   HIRLoadError,
@@ -133,12 +106,9 @@ export interface PrepareResult {
 }
 
 /**
- * Pipeline completo hasta la puerta del codegen: decodificar, ligar,
- * contener y optimizar.
- *
- * Devuelve `image: null` cuando hay diagnósticos críticos — **nada de HIR
- * parcial cruza al codegen**, la misma regla que aplica el emisor del
- * frontend al no serializar un programa con errores.
+ * Pipeline hasta la puerta del codegen: decodificar, ligar, contener y
+ * optimizar. Devuelve `image: null` si hay diagnósticos críticos: nada de HIR
+ * parcial cruza al codegen.
  *
  * @throws {HIRLoadError} bytes corruptos o esquema no soportado.
  * @throws {LinkError} falta una unidad `.phir` referenciada.
@@ -184,12 +154,8 @@ export interface CompileResult extends PrepareResult {
 }
 
 /**
- * Tubería completa del target web: `.phir` -> artefactos ejecutables.
- *
- * `decodificar -> ligar -> contener -> optimizar -> bajar a WIR -> emitir`.
- * Si la contención rechaza el programa, el codegen NI SE INTENTA: los
- * diagnósticos de "no puedo ejecutar esto" y los de "no sé traducir esto"
- * son problemas distintos y mezclarlos solo confunde a quien lee el error.
+ * Tubería completa del target web: `.phir` -> artefactos ejecutables. Si la
+ * contención rechaza el programa, el codegen no se intenta.
  */
 export function compile(
   mainBytes: Uint8Array,
@@ -200,9 +166,8 @@ export function compile(
   const prepared = prepare(mainBytes, mainPath, resolve, options);
   if (prepared.image === null) return { ...prepared, codegen: null };
 
-  // la MISMA política que contuvo la imagen decide qué unidades son del host
-  // y no se traducen: si las dos discreparan, el codegen intentaría bajar el
-  // cuerpo de una librería que la contención dio por confiable.
+  // la MISMA política que contuvo la imagen decide qué unidades aporta el
+  // host: si discreparan, se intentaría bajar una librería confiable.
   const codegen = generateFromImage(prepared.image,
                                     options.policy ?? WEB_V1_POLICY);
   return {

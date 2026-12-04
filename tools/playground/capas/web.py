@@ -1,14 +1,8 @@
 """Adaptador del target web: el backend TypeScript, en OTRO proceso.
 
-Recibe un ``.phir`` (bytes) y devuelve la fase ``wasm``. No conoce al
-compilador de Python ni al servidor: lo que cruza es un archivo y lo que
-vuelve es un informe en JSON, que es el mismo contrato que tiene cualquiera
-que invoque ``node web/main.ts`` a mano.
-
-Que sea otro proceso es lo que lo desacopla, y también lo que puede salir mal
-de más formas: que node no esté, que tarde demasiado, que muera, que escriba
-algo que no es JSON. Cada una se convierte aquí en un estado; ninguna sale
-como excepción.
+Recibe un ``.phir`` (bytes) y devuelve la fase ``wasm``; el contrato es el de
+``node web/main.ts --json``. Cada forma de fallar del proceso se convierte en
+un estado; ninguna sale como excepción.
 """
 
 from __future__ import annotations
@@ -39,8 +33,8 @@ PERFIL = "playground"
 _SIN_NODE = (f"el backend web (TypeScript) necesita node {MIN_NODE} o "
              "superior; sin él no se pueden mostrar las fases del target web")
 
-#: cuánto vale la versión de node ya consultada. Consultarla es lanzar un
-#: proceso, y ``/api/health`` es público: sin esto cada visita lanzaba uno.
+#: la versión de node ya consultada: consultarla lanza un proceso, y
+#: ``/api/health`` es público.
 _VIGENCIA_VERSION = 60.0
 _version = {"valor": None, "hasta": 0.0}
 _candado_version = threading.Lock()
@@ -98,10 +92,8 @@ def _interno(que: str, detalle: str = "") -> tuple:
 def bajar(phir: bytes | None, unidades: dict) -> tuple:
     """La fase del target web. Devuelve ``(fases, diagnósticos, proveedor)``.
 
-    Los diagnósticos se suman a los del frontend porque el usuario tiene UNA
-    pregunta —¿compila?— y la respuesta no puede depender de qué pestaña
-    abrió: si el target no soporta algo, **el programa no compila para ese
-    target**, igual que un ``#extern cpp`` no compila para el navegador.
+    Los diagnósticos se suman a los del frontend: si el target no soporta
+    algo, el programa no compila para ese target.
     """
     if phir is None:
         return _fallo(NO_DISPONIBLE,
@@ -144,10 +136,8 @@ def _en_carpeta(tmp: str, mayor: int, phir: bytes, unidades: dict) -> tuple:
     cmd = ["node"]
     if mayor < _SIN_BANDERA_DESDE:
         cmd.append("--experimental-strip-types")
-    # '--json' entrega el informe COMPLETO del target: qué capacidades
-    # deniega, qué eliminó el DCE y qué diagnosticó. Son fases reales del
-    # pipeline web que nadie veía; pedirlas en la misma invocación no cuesta
-    # un proceso más.
+    # '--json' entrega el informe COMPLETO del target (capacidades denegadas,
+    # lo que eliminó el DCE, diagnósticos) en la misma invocación.
     cmd += [config.WEB_MAIN, phir_path, "--json", "--policy", PERFIL,
             "--emit-wat", wat_path, "--emit-pretty", pretty_path]
     try:
@@ -178,14 +168,8 @@ def _en_carpeta(tmp: str, mayor: int, phir: bytes, unidades: dict) -> tuple:
         return ({"wasm": {"ok": True, "status": OK, "wat": wat,
                           "pretty": pretty}}, [], proveedor(OK))
 
-    # Los WEB0xx y los WEB1xx dicen cosas DISTINTAS, y el proyecto ya las
-    # separa. Para quien compila la diferencia se lee así:
-    #
-    #   WEB0xx  NO SOPORTADO         el target decidió no ejecutar esto
-    #   WEB1xx  NO SE PUDO COMPILAR  el codegen todavía no llega
-    #
-    # La primera es definitiva; la segunda es trabajo pendiente. Mezclarlas
-    # haría parecer que un 'struct' está prohibido, y no lo está.
+    # WEB0xx (NO SOPORTADO: el target decidió no ejecutarlo) y WEB1xx (NO SE
+    # PUDO COMPILAR: el codegen todavía no llega) se rotulan distinto.
     diagnosticos = []
     for diag in informe.get("diagnostics") or []:
         codigo = str(diag.get("code", ""))

@@ -1,7 +1,4 @@
-/**
- * La PASADA sobre un módulo: limpiar cuerpos y podar lo inalcanzable hasta
- * el punto fijo.
- */
+// La pasada del DCE sobre un módulo: limpiar cuerpos y podar lo inalcanzable hasta el punto fijo.
 import { Image } from "../../hir/link.ts";
 import { type Decl, type FunctionDecl, type Module, type SymbolInfo, SymbolKind, type SymbolTable } from "../../hir/schema.ts";
 import { cleanBody, cleanStmt } from "./cleaning.ts";
@@ -14,15 +11,8 @@ import { collectNames, declName, isAnchor } from "./reachability.ts";
 
 /**
  * Nombres que OTRAS unidades de la imagen referencian: las raíces de una
- * unidad de librería. Con esto, `IO.stdp` conserva `println` porque el
- * programa lo llama, y descarta `print` si nadie lo usa.
- *
- * Son NOMBRES, no símbolos resueltos: una llamada entre unidades es
- * `stdp.println`, y saber a qué unidad pertenece exige rehacer el binding
- * de imports que ya hizo la Semántica. Consecuencia asumida: si dos
- * unidades tienen una función con el mismo nombre (`__write__` está en
- * `IO.stdp` y en `IO.stdpf`), usar una conserva la otra. Sobra código, no
- * falta — que es el único lado por el que un DCE puede equivocarse.
+ * librería. Son nombres y no símbolos resueltos, así que dos funciones
+ * homónimas en unidades distintas se conservan juntas.
  */
 export function crossUnitRoots(image: Image, alias: string): readonly string[] {
   const names = new Set<string>();
@@ -136,9 +126,8 @@ function cleanBodies(module: Module, counters: Counters, keepTests: boolean): Mo
         });
         if (cleaned === decl.node.stmt) break;
         changed = true;
-        // una sentencia de módulo que se elimina se va del árbol entera: si
-        // dejáramos el 'Decl' con un nodo vacío, la contención lo leería como
-        // HIR malformado (WEB901).
+        // una sentencia de módulo eliminada se va del árbol entera: un 'Decl'
+        // con el nodo vacío la contención lo leería como WEB901.
         if (cleaned !== null) {
           items.push({
             ln: decl.ln, col: decl.col,
@@ -240,10 +229,8 @@ function pruneUnreachable(
 }
 
 /**
- * La tabla de símbolos acompaña al árbol: dejar el símbolo de una función
- * borrada haría que el codegen (o un `--emit-hir` posterior) creyera que
- * existe. Solo se retiran los símbolos cuya DECLARACIÓN se eliminó; los
- * imports, variables globales y demás se conservan tal cual.
+ * Retira de la tabla los símbolos cuya declaración se eliminó, para que nadie
+ * crea que siguen existiendo; lo demás se conserva.
  */
 function pruneSymbols(
   table: SymbolTable,

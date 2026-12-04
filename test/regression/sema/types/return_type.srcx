@@ -1,0 +1,4 @@
+// Regla: el return tiene el tipo del retorno.
+#from io #import stdp
+fn f() -> int { return "a"; }   // ERROR: AST012
+fn main() -> int { return 0; }

@@ -1,0 +1,13 @@
+// La conversion escrita y el desenvolvido de un T? con ??.
+// RUN: interp vm web
+// XFAIL: vm=VM-2 web=WEB-6
+// CHECK: 1.0
+// CHECK-NEXT: 3
+#from io #import stdp
+fn main() -> int {
+    var float f = cast<float>(1);
+    stdp.println(f"{f}");
+    var int? q = null;
+    stdp.println(f"{q ?? 3}");
+    return 0;
+}

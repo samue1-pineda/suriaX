@@ -1,0 +1,3 @@
+// Regla: un int no se convierte en float.
+#from io #import stdp
+fn main() -> int { var float f = 1; return 0; }   // ERROR: AST006

@@ -14,20 +14,12 @@ def scan_string(lx) -> Token:
 
 
 def scan_fstring(lx) -> Token:
-    """F-string ``f"..."``: interpolacion ``{expr}`` y escapes ``{{`` ``}}``.
-
-    El dispatcher del lexer la reconoce por el par ``f`` + ``"`` adyacentes
-    (``lx.pos`` apunta a la ``f``). El lexema del token incluye el prefijo.
-    """
+    """F-string ``f"..."`` (``lx.pos`` en la ``f``): interpolación ``{expr}`` y escapes ``{{`` ``}}``."""
     return _scan_quoted(lx, interpolate=True, prefix_len=1)
 
 
 def _scan_quoted(lx, *, interpolate: bool, prefix_len: int) -> Token:
-    """Nucleo compartido de ``scan_string``/``scan_fstring``: una sola pasada.
-
-    ``prefix_len`` es cuantos caracteres de prefijo (``f``) preceden a la
-    comilla de apertura; el lexema del token los incluye.
-    """
+    """Núcleo de ``scan_string``/``scan_fstring``; ``prefix_len`` cuenta el prefijo, incluido en el lexema."""
     src = lx.source
     n = lx.length
     start = lx.pos
@@ -64,8 +56,8 @@ def _scan_quoted(lx, *, interpolate: bool, prefix_len: int) -> Token:
                 break
             esc = src[pos]
             if esc not in _ESCAPES:
-                # se reanuda tras el cierre del literal: reanudar en mitad dejaba su
-                # comilla de cierre abriendo otro literal (un LEX003 en cascada)
+                # se reanuda tras el cierre del literal: en mitad, su comilla de
+                # cierre abriría otro literal (un LEX003 en cascada)
                 lx.jump_to(_string_end(src, n, pos + 1))
                 raise lex_error.InvalidEscapeSequenceError(
                     f"secuencia de escape no reconocida: '\\{esc}'",
@@ -77,21 +69,18 @@ def _scan_quoted(lx, *, interpolate: bool, prefix_len: int) -> Token:
             pos += 1
             continue
 
-        # llaves: solo tienen significado en una f-string
         if interpolate and ch == "{":
             if pos + 1 < n and src[pos + 1] == "{":
                 buf.append("{")
                 pos += 2
                 continue
-            # interpolacion: hasta su '}', en la misma linea, saltando los
-            # literales que haya dentro (ver find_interpolation_end)
             flush_literal()
             expr_start = pos + 1
             j, backslash = find_interpolation_end(src, n, expr_start)
             if backslash >= 0:
-                # se reanuda tras la cadena ENTERA: quien escapa las comillas
-                # de dentro las escribio como texto de la cadena, asi que el
-                # recorrido con escapes encuentra su cierre de verdad
+                # se reanuda tras la cadena entera: quien escapa las comillas
+                # de dentro las escribió como texto, y el recorrido con escapes
+                # encuentra su cierre de verdad
                 bad_col = backslash - lx._line_start + 1
                 lx.jump_to(_string_end(src, n, expr_start))
                 raise lex_error.InvalidEscapeSequenceError(
@@ -121,15 +110,13 @@ def _scan_quoted(lx, *, interpolate: bool, prefix_len: int) -> Token:
                     column=start_col,
                     file=lx.file,
                 )
-            # la posicion es la del PRIMER caracter de la expresion (sin los
-            # espacios de delante): el parser cuenta desde ahi las columnas
-            # de cada nodo de la interpolacion
+            # la posición es la del primer carácter de la expresión, sin los
+            # espacios de delante: el parser cuenta desde ahí las columnas
             first = expr_start + (len(raw) - len(raw.lstrip()))
             parts.append(Interp(expr, first - lx._line_start + 1, lx.ln))
             pos = j + 1
             continue
 
-        # llave de cierre en f-string: solo valida como '}}' literal
         if interpolate and ch == "}":
             if pos + 1 < n and src[pos + 1] == "}":
                 buf.append("}")
@@ -146,7 +133,6 @@ def _scan_quoted(lx, *, interpolate: bool, prefix_len: int) -> Token:
         buf.append(ch)
         pos += 1
 
-    # se llego aqui sin encontrar la comilla de cierre
     lx.jump_to(pos)
     raise lex_error.UnterminatedStringError(
         "literal sin delimitador de cierre",

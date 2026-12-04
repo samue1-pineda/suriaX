@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 
-
-# Nombre en hir.proto de un TypeKind de include/types_ast.py cuando no es
-# el mismo (ver el comentario de FUNCTION_TYPE en el .proto).
+# 'FUNCTION' ya lo ocupa SymbolKind en el ámbito del paquete del .proto
 _PROTO_TYPE_KIND_NAMES = {"FUNCTION": "FUNCTION_TYPE"}
 
 

@@ -1,0 +1,4 @@
+// Regla: dos argumentos que dan T distintos.
+#from io #import stdp
+fn igual<T>(T a, T b) -> bool { return true; }
+fn main() -> int { var bool b = igual(1, "a"); return 0; }   // ERROR: AST007

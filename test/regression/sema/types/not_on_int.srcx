@@ -1,0 +1,3 @@
+// Regla: 'not' de un entero.
+#from io #import stdp
+fn main() -> int { var bool b = not 1; return 0; }   // ERROR: AST006

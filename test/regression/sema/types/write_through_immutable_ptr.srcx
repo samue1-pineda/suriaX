@@ -1,0 +1,7 @@
+// Regla: no se escribe a traves de un ptr no mutable.
+#from io #import stdp
+struct { int x; } P;
+struct { int x; } Q;
+enum Color { ROJO, VERDE };
+fn pone(P ptr p) -> void { p.x = 2; }   // ERROR: SEM015
+fn main() -> int { return 0; }

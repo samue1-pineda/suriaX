@@ -133,15 +133,23 @@ def test_el_tooling_si_puede_conocer_al_compilador():
     'driver.artifacts.collect()' y no analiza nada por su cuenta. Que ESA
     dirección exista es lo que hace que la frontera valga la pena.
     """
-    ruta = os.path.join(_REPO, "tools", "playground", "server.py")
-    assert os.path.isfile(ruta), (
-        f"no existe {ruta}: si el playground se movió, esta prueba tiene que "
+    carpeta = os.path.join(_REPO, "tools", "playground")
+    assert os.path.isdir(carpeta), (
+        f"no existe {carpeta}: si el playground se movió, esta prueba tiene que "
         "apuntar a su nueva ubicación (o a otro consumidor real del driver)")
-    with open(ruta, encoding="utf-8") as fh:
-        fuente = fh.read()
-    assert "artifacts" in fuente, (
-        "el playground dejó de usar el driver: si reimplementa el frontend, "
-        "habría dos compiladores que mantener sincronizados")
+    importa_artefactos = False
+    for base, dirs, nombres in os.walk(carpeta):
+        dirs[:] = [d for d in dirs if d != "__pycache__"]
+        for nombre in (n for n in nombres if n.endswith(".py")):
+            with open(os.path.join(base, nombre), encoding="utf-8") as fh:
+                arbol = ast.parse(fh.read())
+            for nodo in ast.walk(arbol):
+                if isinstance(nodo, ast.ImportFrom) and (nodo.module or "").endswith(
+                        "driver.artifacts"):
+                    importa_artefactos = True
+    assert importa_artefactos, (
+        "el playground dejó de importar el driver (driver.artifacts): si "
+        "reimplementa el frontend, habría dos compiladores que mantener sincronizados")
 
 
 # --------------------------------------------------------------------------- #
