@@ -1,6 +1,6 @@
 """La documentación no se queda vieja sola: aquí se le pide cuentas.
 
-Estos tests existen porque pasó. ``lib/HOOKS.md`` daba ``__index__`` por
+Estos tests existen porque pasó. ``stdlib/HOOKS.md`` daba ``__index__`` por
 pendiente cuando ya ejecutaba, no mencionaba ``__index_set__`` ni ``__eq__``,
 y afirmaba que los dunders cross-módulo no funcionaban — tres cosas falsas que
 nadie detectó porque ningún test miraba la documentación.
@@ -17,7 +17,7 @@ import re
 import sys
 
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-_V0 = os.path.join(_REPO_ROOT, "V0")
+_V0 = os.path.join(_REPO_ROOT, "compiler")
 for _p in (_REPO_ROOT, _V0):
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -44,9 +44,9 @@ def _leer(rel: str) -> str:
 # --------------------------------------------------------------------------- #
 
 #: El glosario de hooks es la tabla de la sección "Métodos especiales: los
-#: hooks" de la referencia del lenguaje (antes vivía en ``lib/HOOKS.md``, que
+#: hooks" de la referencia del lenguaje (antes vivía en ``stdlib/HOOKS.md``, que
 #: ahora solo apunta ahí).
-_GLOSARIO = "documentation/source/reference/datamodel.rst"
+_GLOSARIO = "docs/source/reference/datamodel.rst"
 
 
 def _tabla_de_hooks() -> str:
@@ -60,7 +60,7 @@ def _tabla_de_hooks() -> str:
 
 def test_el_glosario_documenta_todos_los_hooks():
     """``HOOK_SPECS`` es la fuente de verdad; el glosario debe cubrirla entera."""
-    from src.frontend.semantic.hooks import HOOK_SPECS
+    from suriax_sema.hooks import HOOK_SPECS
 
     doc = _tabla_de_hooks()
     faltan = [f"__{nombre}__" for nombre in HOOK_SPECS
@@ -72,7 +72,7 @@ def test_el_glosario_documenta_todos_los_hooks():
 
 def test_el_glosario_no_inventa_hooks():
     """Lo contrario: una fila del glosario que ya no exista en el compilador."""
-    from src.frontend.semantic.hooks import HOOK_SPECS
+    from suriax_sema.hooks import HOOK_SPECS
 
     # las filas de la tabla empiezan con el hook en la primera columna:
     # '   ``__x__``   ``hook fn ...``'
@@ -87,8 +87,8 @@ def test_el_glosario_no_inventa_hooks():
 def test_el_esquema_del_hir_coincide_en_el_glosario_y_en_el_proto():
     """El enum del esquema y el vocabulario de la Semántica son el mismo
     conjunto: si uno gana un hook, el otro también."""
-    from src.HIR.stubs import load_hir_pb2
-    from src.frontend.semantic.hooks import HOOK_SPECS
+    from suriax_hir.stubs import load_hir_pb2
+    from suriax_sema.hooks import HOOK_SPECS
 
     pb = load_hir_pb2()
     del_proto = {name.lower() for name in pb.HookKind.keys()
@@ -122,31 +122,31 @@ def _documentada(flag: str, doc: str) -> bool:
 
 
 def test_flags_md_documenta_todas_las_banderas_del_compilador():
-    doc = _leer("FLAGS.md")
-    faltan = sorted(f for f in _flags_del_argparse("V0/cli/args.py")
+    doc = _leer("docs/source/flags.md")
+    faltan = sorted(f for f in _flags_del_argparse("compiler/suriax_cli/args.py")
                     if not _documentada(f, doc))
     assert not faltan, (
-        f"banderas sin documentar en FLAGS.md: {faltan} — FLAGS.md dice ser "
+        f"banderas sin documentar en docs/source/flags.md: {faltan} — docs/source/flags.md dice ser "
         "la referencia COMPLETA generada de los argparse reales")
 
 
 def test_flags_md_documenta_las_banderas_del_interprete():
-    doc = _leer("FLAGS.md")
+    doc = _leer("docs/source/flags.md")
     faltan = sorted(f for f in _flags_del_argparse("runtime/interpreter/main.py")
                     if not _documentada(f, doc))
     assert not faltan, f"banderas del intérprete sin documentar: {faltan}"
 
 
 def test_los_codigos_de_salida_documentados_existen_en_el_codigo():
-    """Cada código que FLAGS.md promete tiene que existir en el compilador.
+    """Cada código que docs/source/flags.md promete tiene que existir en el compilador.
 
-    Los códigos dejaron de ser números sueltos dentro de ``V0/main.py``: viven
+    Los códigos dejaron de ser números sueltos dentro de ``compiler/main.py``: viven
     como constantes con nombre en ``driver/options.py``, que es lo que
     consulta cualquier front (la CLI de hoy, ``suri run`` mañana). Se
     comparan contra ESAS, no contra un grep de literales."""
-    from driver import options
+    from suriax_driver import options
 
-    flags = _leer("FLAGS.md")
+    flags = _leer("docs/source/flags.md")
     seccion = flags.split("Códigos de salida", 1)[1]
     documentados = {int(m) for m in re.findall(r"\|\s*`(\d+)`\s*\|", seccion)}
     definidos = {valor for nombre, valor in vars(options).items()
@@ -154,23 +154,23 @@ def test_los_codigos_de_salida_documentados_existen_en_el_codigo():
     # 70 lo produce el intérprete (runtime/interpreter/), no el driver
     faltan = sorted(c for c in documentados - definidos if c != 70)
     assert not faltan, (
-        f"FLAGS.md documenta códigos de salida que el driver no define: "
+        f"docs/source/flags.md documenta códigos de salida que el driver no define: "
         f"{faltan} (ver driver/options.py)")
 
 
 def test_los_codigos_del_driver_estan_documentados():
     """El otro lado: un código nuevo en el driver tiene que aparecer en
-    FLAGS.md, que dice ser la referencia completa."""
-    from driver import options
+    docs/source/flags.md, que dice ser la referencia completa."""
+    from suriax_driver import options
 
-    flags = _leer("FLAGS.md")
+    flags = _leer("docs/source/flags.md")
     seccion = flags.split("Códigos de salida", 1)[1]
     documentados = {int(m) for m in re.findall(r"\|\s*`(\d+)`\s*\|", seccion)}
     definidos = {valor for nombre, valor in vars(options).items()
                  if nombre.startswith("EXIT_") and isinstance(valor, int)}
     faltan = sorted(definidos - documentados)
     assert not faltan, (
-        f"el driver define códigos de salida que FLAGS.md no documenta: {faltan}")
+        f"el driver define códigos de salida que docs/source/flags.md no documenta: {faltan}")
 
 
 # --------------------------------------------------------------------------- #
@@ -181,7 +181,7 @@ def test_la_version_tiene_una_sola_fuente():
     """``version.py`` es la fuente única de la versión del proyecto.
 
     Regresión: estaba escrita a mano en ``CMakeLists.txt`` (``0.1.4``) y en
-    ``documentation/source/conf.py`` (``0.2.0``). Dos números para el mismo
+    ``docs/source/conf.py`` (``0.2.0``). Dos números para el mismo
     commit, y ninguna forma de saber cuál mentía. Esta prueba exige que los
     consumidores la LEAN en vez de repetirla."""
     import re
@@ -197,13 +197,13 @@ def test_la_version_tiene_una_sola_fuente():
     assert not re.search(r"VERSION\s+\d+\.\d+\.\d+", cmake), (
         "CMakeLists.txt volvió a escribir la versión a mano")
 
-    conf = _leer("documentation/source/conf.py")
+    conf = _leer("docs/source/conf.py")
     assert "from version import" in conf, (
         "conf.py tiene que LEER la versión de version.py, no repetirla")
 
     # El compilador y el contrato del LSP también la leen: sin esto,
     # 'suriaX --version' podría anunciar una y el sitio publicar otra.
-    for ruta in ("V0/cli/args.py", "V0/include/lang_info/"):
+    for ruta in ("compiler/suriax_cli/args.py", "compiler/suriax_ast/lang_info/"):
         assert "from version import VERSION" in _leer(ruta), (
             f"{ruta} tiene que LEER la versión de version.py, no repetirla")
 
@@ -239,10 +239,10 @@ def test_ningun_documento_escribe_la_version_a_mano():
 
 
 def test_la_doc_publicada_nombra_la_version_de_esquema_vigente():
-    """``documentation/source/hir.rst`` enseña un ``.phir`` de ejemplo: si el
+    """``docs/source/hir.rst`` enseña un ``.phir`` de ejemplo: si el
     esquema sube y el ejemplo no, la web enseña un formato que ya no existe."""
-    from src.HIR.emmit_IR import SCHEMA_VERSION
-    doc = _leer("documentation/source/hir.rst")
+    from suriax_hir.emmit_IR import SCHEMA_VERSION
+    doc = _leer("docs/source/hir.rst")
     assert f"schema_version: {SCHEMA_VERSION}" in doc, (
         f"hir.rst no muestra 'schema_version: {SCHEMA_VERSION}' en su ejemplo")
 
@@ -261,7 +261,7 @@ def _codigos_del_compilador() -> set[str]:
     # frontend: 'code="XXX000"' en el constructor de cada clase
     # recorre tambien los subpaquetes ('SemanticError/', 'ParseError/'): cada
     # familia de errores vive en un archivo por tema
-    for raiz, _, nombres in os.walk(_REPO_ROOT + "/V0/error_handler"):
+    for raiz, _, nombres in os.walk(_REPO_ROOT + "/compiler/suriax_errors"):
         for nombre in nombres:
             if not nombre.endswith(".py"):
                 continue
@@ -271,13 +271,13 @@ def _codigos_del_compilador() -> set[str]:
     codigos |= set(re.findall(r'code = "([A-Z]{3}\d{3})"',
                               _leer("runtime/interpreter/errors/")))
     # HTIMS y configuración: constantes de módulo 'EXT001 = "EXT001"'
-    for rel in ("htims/errors.py", "config/errors.py"):
+    for rel in ("compiler/suriax_htims/errors.py", "compiler/suriax_config/errors.py"):
         codigos |= set(re.findall(r'^([A-Z]{3}\d{3}) = ', _leer(rel), re.M))
     return codigos
 
 
 def _codigos_documentados() -> set[str]:
-    doc = _leer("documentation/source/errors.rst")
+    doc = _leer("docs/source/errors.rst")
     return set(re.findall(r"``([A-Z]{3}\d{3})``\s", doc))
 
 
@@ -289,7 +289,7 @@ def test_todo_codigo_del_compilador_esta_documentado():
     """
     faltan = sorted(_codigos_del_compilador() - _codigos_documentados())
     assert not faltan, (
-        f"códigos sin documentar en documentation/source/errors.rst: {faltan}")
+        f"códigos sin documentar en docs/source/errors.rst: {faltan}")
 
 
 def test_el_catalogo_no_documenta_codigos_inexistentes():
@@ -315,9 +315,9 @@ def test_el_workflow_de_docs_escucha_a_todas_sus_fuentes():
     """``docs.yml`` se dispara con TODO lo que ``conf.py`` publica.
 
     ``conf.py`` copia al sitio archivos que viven junto al código que
-    documentan (``lib/HOOKS.md``, ``web/README.md``, la ARQUITECTURA del
+    documentan (``stdlib/HOOKS.md``, ``web/README.md``, la ARQUITECTURA del
     intérprete...). El filtro ``paths`` del workflow nombraba solo
-    ``documentation/``, ``docs/`` y los ``.md`` de la raíz, así que editar
+    ``docs/``, ``docs/`` y los ``.md`` de la raíz, así que editar
     cualquiera de los otros NO reconstruía la página: el repositorio quedaba
     al día y lo publicado no, que es el peor de los dos estados porque nada
     lo señala.
@@ -331,7 +331,7 @@ def test_el_workflow_de_docs_escucha_a_todas_sus_fuentes():
 
     # Importar 'conf.py' es inocuo: las copias al sitio las dispara Sphinx
     # ('config-inited'), no la carga del módulo.
-    conf_path = os.path.join(_REPO_ROOT, "documentation", "source", "conf.py")
+    conf_path = os.path.join(_REPO_ROOT, "docs", "source", "conf.py")
     spec = importlib.util.spec_from_file_location("_conf_docs", conf_path)
     conf = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(conf)
@@ -344,7 +344,7 @@ def test_el_workflow_de_docs_escucha_a_todas_sus_fuentes():
     def cubierto(origen: str) -> bool:
         if origen in declarados:
             return True
-        # un comodín de carpeta ('documentation/**') cubre lo que hay debajo,
+        # un comodín de carpeta ('docs/**') cubre lo que hay debajo,
         # y '*.md' cubre los documentos de la raíz
         for patron in declarados:
             if patron.endswith("/**") and origen.startswith(patron[:-2]):
@@ -366,12 +366,12 @@ def test_el_workflow_de_docs_escucha_a_todas_sus_fuentes():
 
 
 # --------------------------------------------------------------------------- #
-# la gramática (docs/gramar/grammar.ebnf)
+# la gramática (docs/source/reference/grammar.ebnf)
 # --------------------------------------------------------------------------- #
 
 def _gramatica() -> dict[str, str]:
     """Las reglas de la EBNF, ``nombre -> cuerpo``, sin comentarios."""
-    texto = re.sub(r"\(\*.*?\*\)", "", _leer("docs/gramar/grammar.ebnf"), flags=re.S)
+    texto = re.sub(r"\(\*.*?\*\)", "", _leer("docs/source/reference/grammar.ebnf"), flags=re.S)
     return dict(re.findall(r"^([A-Za-z_]+)\s*=\s*(.*?);\s*$", texto, flags=re.S | re.M))
 
 
@@ -389,8 +389,8 @@ def test_la_gramatica_nombra_las_palabras_reservadas_del_lexer():
     """La EBNF quedó desactualizada una vez; esto ata su vocabulario al del
     lexer (``KEYWORDS``): una palabra reservada nueva, o una retirada, la
     obliga a cambiar."""
-    sys.path.insert(0, os.path.join(_REPO_ROOT, "V0"))
-    from include.t_types import KEYWORDS
+    sys.path.insert(0, os.path.join(_REPO_ROOT, "compiler"))
+    from suriax_ast.t_types import KEYWORDS
     reglas = _gramatica()
     escritas: set[str] = set()
     for categoria in ("type_kw", "decl_kw", "control_kw", "memory_kw", "error_kw",
@@ -402,11 +402,11 @@ def test_la_gramatica_nombra_las_palabras_reservadas_del_lexer():
 
 
 def test_el_glosario_de_tokens_documenta_todos_los_tokens():
-    """``docs/gramar/t_types.md`` llegó a omitir 33 tokens (las excepciones,
+    """``docs/source/internals/t_types.md`` llegó a omitir 33 tokens (las excepciones,
     ``with``, ``byte``, los operadores de bits...). Cada valor de
     ``TokenType`` tiene que aparecer por su nombre."""
-    sys.path.insert(0, os.path.join(_REPO_ROOT, "V0"))
-    from include.t_types import TokenType
-    doc = _leer("docs/gramar/t_types.md")
+    sys.path.insert(0, os.path.join(_REPO_ROOT, "compiler"))
+    from suriax_ast.t_types import TokenType
+    doc = _leer("docs/source/internals/t_types.md")
     faltan = [t.name for t in TokenType if not re.search(r"\b" + t.name + r"\b", doc)]
-    assert not faltan, f"tokens sin documentar en docs/gramar/t_types.md: {faltan}"
+    assert not faltan, f"tokens sin documentar en docs/source/internals/t_types.md: {faltan}"

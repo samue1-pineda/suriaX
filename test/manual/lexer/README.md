@@ -22,7 +22,7 @@ python run_lexer.py            # usa sample.srcx
 python run_lexer.py otro.srcx  # tokeniza otro archivo
 ```
 
-El script añade la raíz del paquete (`V0/`) a `sys.path`, así que **no** hace
+El script añade la raíz del paquete (`compiler/`) a `sys.path`, así que **no** hace
 falta instalar nada ni configurar `PYTHONPATH`. Requiere Python 3.10+ (se usa
 `match`, `slots=True` en dataclasses y anotaciones diferidas).
 
@@ -43,12 +43,12 @@ tokens
 salida en consola
 ```
 
-1. **`source_reader`** (`src/frontend/lexer/source_reader.py`): decodifica los
+1. **`source_reader`** (`selfhost/frontend/lexer/source_reader.py`): decodifica los
    bytes UTF-8 a `str` y normaliza los saltos de línea (`CRLF`/`CR` → `LF`).
    Esta es la fase previa al lexer; ocurre una sola vez, fuera del bucle de
    tokenización.
 
-2. **`Lexer`** (`src/frontend/lexer/lexer.py`): recorre el texto una vez.
+2. **`Lexer`** (`selfhost/frontend/lexer/lexer.py`): recorre el texto una vez.
    - mantiene el estado compartido (`pos`, `ln`, inicio de línea) y calcula la
      columna bajo demanda;
    - despacha en O(1) al scanner correcto según el primer carácter del token;
@@ -56,11 +56,11 @@ salida en consola
      (multilínea);
    - devuelve una `list[Token]` que termina siempre en un token `EOF`.
 
-3. **`Parser`** (`src/frontend/parser/parser/`): aquí se usa *solo* para
+3. **`Parser`** (`selfhost/frontend/parser/parser/`): aquí se usa *solo* para
    orquestar la directiva de prueba. Si el flujo empieza con `#test lexer`,
    imprime el arreglo completo de tokens usando el `__repr__` de `Token`. El
    parser real (descenso recursivo + Pratt) está completo y es el que usa
-   `V0/main.py`; este script no lo ejercita a propósito, porque su objeto de
+   `compiler/main.py`; este script no lo ejercita a propósito, porque su objeto de
    estudio es el lexer.
 
 ## La directiva `#test lexer`
@@ -170,7 +170,7 @@ Códigos que el lexer puede producir hoy (definidos en
 | LEX013  | `InvalidDecoratorError`          | Un `@` sin nombre válido detrás.                   |
 | LEX014  | `UnterminatedExternBlockError`   | Un `#extern cpp{` sin llave de cierre.             |
 
-> Esta tabla y la de [`errors.rst`](../../../documentation/source/errors.rst)
+> Esta tabla y la de [`errors.rst`](../../../docs/source/errors.rst)
 > salen del mismo `lex_error.py`, y una prueba de la suite comprueba que
 > ningún código del compilador se quede sin documentar.
 
@@ -180,7 +180,7 @@ Códigos que el lexer puede producir hoy (definidos en
 `--emit-stage` sin tocar el archivo:
 
 ```bash
-python V0/main.py archivo.srcx --emit-stage parser
+python compiler/main.py archivo.srcx --emit-stage parser
 ```
 
 Este script se queda en el lexer a propósito: es el banco de pruebas de esa

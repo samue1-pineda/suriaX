@@ -11,15 +11,15 @@ on:
   push:
     branches: [main]
     paths:
-      - "documentation/**"
+      - "docs/**"
       - "test/docs_examples.py"
-      - "lib/**"
+      - "stdlib/**"
       - ".github/workflows/docs-examples.yml"
   pull_request:
     paths:
-      - "documentation/**"
+      - "docs/**"
       - "test/docs_examples.py"
-      - "lib/**"
+      - "stdlib/**"
   workflow_dispatch:
 
 permissions:

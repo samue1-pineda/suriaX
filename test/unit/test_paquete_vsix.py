@@ -22,7 +22,7 @@ from xml.etree import ElementTree
 
 _REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 _EXTENSION = os.path.join(_REPO, "tooling", "vscode")
-for _p in (_REPO, os.path.join(_REPO, "V0"), _EXTENSION):
+for _p in (_REPO, os.path.join(_REPO, "compiler"), _EXTENSION):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 

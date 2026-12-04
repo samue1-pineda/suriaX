@@ -65,7 +65,7 @@ LoadStatus load_module(const std::string& path, std::unique_ptr<pb::Module>& out
         return LoadStatus::failure(
             "'" + path + "' no contiene un Module HIR valido: los bytes no "
             "parsean como protobuf. Regeneralo con "
-            "'python V0/main.py <fuente>.srcx --emit-hir'.");
+            "'python compiler/main.py <fuente>.srcx --emit-hir'.");
     }
 
     // Fail-fast de esquema ANTES de mirar el contenido: un '.phir' de otra
@@ -239,7 +239,7 @@ std::string function_values_message(const std::string& source, const pb::Type& f
     return std::string(kFunctionValuesCode) + ": '" + source +
            "' usa funciones como valores (el tipo '" + format_type(found) +
            "'): la VM todavia no las ejecuta. Ejecutalo con el interprete: "
-           "python V0/main.py <fuente>.srcx --run interpreter";
+           "python compiler/main.py <fuente>.srcx --run interpreter";
 }
 
 LoadStatus load_image(const std::string& main_path, Image& out) {

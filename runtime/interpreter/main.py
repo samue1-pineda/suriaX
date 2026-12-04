@@ -3,7 +3,7 @@
 
 Punto de entrada del protobuf hacia el intérprete (Fase 5.5, paso 1 de
 ``ARQUITECTURA.md`` secc. 13). Lee el HIR que emitió el frontend
-(``python V0/main.py programa.srcx --emit-hir``), valida su esquema
+(``python compiler/main.py programa.srcx --emit-hir``), valida su esquema
 fail-fast y muestra qué contiene — sin ejecutarlo todavía (el tree-walk
 llega en los pasos siguientes del plan).
 
@@ -18,19 +18,19 @@ import argparse
 import os
 import sys
 
-# rutas de import: la raiz del repo y V0/ (para 'src.HIR.stubs'), igual que
-# V0/main.py — este entrypoint es el unico puente, el resto del paquete
+# rutas de import: la raiz del repo y compiler/ (para 'suriax_hir.stubs'), igual que
+# compiler/main.py — este entrypoint es el unico puente, el resto del paquete
 # interpreter asume los paths ya montados.
 _HERE = os.path.abspath(os.path.dirname(__file__))
 _REPO_ROOT = os.path.dirname(os.path.dirname(_HERE))
-_V0_ROOT = os.path.join(_REPO_ROOT, "V0")
+_V0_ROOT = os.path.join(_REPO_ROOT, "compiler")
 for _p in (_REPO_ROOT, _V0_ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
 from runtime.interpreter import loader  # noqa: E402
 
-# El MISMO margen de recursión que 'V0/main.py'. El tree-walk gasta varios
+# El MISMO margen de recursión que 'compiler/main.py'. El tree-walk gasta varios
 # marcos de Python por cada llamada de suriaX, y con el límite por defecto
 # (1000) un programa que corre bien con 'suri' caía con RT019 a unos 200
 # marcos al ejecutar su .phir desde aquí: el mismo archivo daba dos
@@ -110,7 +110,7 @@ def main(argv: list[str]) -> int:
         for nombre, motivo in reporte.omitidos:
             print(f"#extern cpp: '{nombre}' no se pudo ligar — {motivo}",
                   file=sys.stderr)
-        # config minima de la CLI directa; V0/main.py pasa la del yaml via
+        # config minima de la CLI directa; compiler/main.py pasa la del yaml via
         # este mismo camino (mismos knobs, una sola forma).
         config = {"interpreter": {
             "entry": args.entry or "main",
@@ -138,12 +138,12 @@ def main(argv: list[str]) -> int:
 
     if args.pretty:
         import sys as _sys
-        from V0.src.HIR.pretty import write_pretty
+        from suriax_hir.pretty import write_pretty
         print("\n--- HIR (vista legible) ---")
         write_pretty(module, _sys.stdout)
 
     if args.text:
-        from V0.src.HIR.emmit_IR import module_to_text
+        from suriax_hir.emmit_IR import module_to_text
         print("\n--- Module (texto protobuf) ---")
         print(module_to_text(module))
 

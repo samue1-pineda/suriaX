@@ -17,7 +17,7 @@ Dos mitades, ambas contrato:
    afirmación de que la carencia sea deseable.
 
 Las regiones se retiraron del lenguaje en v0.2.0; el modelo es ahora
-ownership + drop + arenas de librería (``documentation/source/memory_model.rst``).
+ownership + drop + arenas de librería (``docs/source/memory_model.rst``).
 """
 
 from __future__ import annotations
@@ -173,7 +173,7 @@ def test_limite_region_ya_no_es_del_lenguaje():
 def test_limite_no_hay_reserva_dinamica():
     """'alloc' no es del lenguaje: es un nombre corriente, no una keyword ni
     una primitiva. La reserva cruda YA existe, pero por el hook ``__reserve__``
-    (ver ``lib/mem`` y ``test_indexacion_sobre_bloque_reservado``), no por un
+    (ver ``stdlib/mem`` y ``test_indexacion_sobre_bloque_reservado``), no por un
     ``alloc(...)`` mágico — que sigue siendo un nombre no definido (SEM001)."""
     _code, err = _fails("fn main() -> int { var int ptr p = alloc(10); return 0; };")
     assert "SEM001" in err, err

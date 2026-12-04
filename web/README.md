@@ -8,8 +8,8 @@ es la única frontera compartida.
 ```
   frontend Python              backend web (este paquete)
  ┌────────────────┐   .phir   ┌──────────────────────────────────────────┐
- │ lexer → parser │ ────────▶ │ decodificar   src/hir/                   │
- │ → AST-tipado   │ protobuf  │ ligar         src/hir/link.ts            │
+ │ lexer → parser │ ────────▶ │ decodificar   selfhost/hir/                   │
+ │ → AST-tipado   │ protobuf  │ ligar         selfhost/hir/link.ts            │
  │ → semántica    │           │ contener      src/target/    WEB0xx      │
  │ → HIR          │ ◀──────── │ optimizar     src/opt/                   │
  └────────────────┘ re-serial │ bajar a WIR   src/wir/       WEB1xx      │
@@ -22,12 +22,12 @@ es la única frontera compartida.
 
 | Pieza | Archivo | Qué hace |
 |---|---|---|
-| Lector de wire-format | [`src/hir/wire.ts`](src/hir/wire.ts) | Decodifica protobuf sin dependencias: varint, 64 bits, UTF-8, campos desconocidos, tope de anidamiento. |
-| Escritor de wire-format | [`src/hir/write.ts`](src/hir/write.ts) | La contraparte: omite defectos de proto3, conserva los `oneof`. |
-| Modelo del HIR | [`src/hir/schema.ts`](src/hir/schema.ts) | Espejo 1:1 de `hir.proto`; cada `oneof` es una unión discriminada. |
-| Deserializador | [`src/hir/decode.ts`](src/hir/decode.ts) (fachada) y [`src/hir/decode/`](src/hir/decode/) | `.phir` → `Module`, con fail-fast de `schema_version`. Una parte por familia: `symbols`, `literals`, `pools` (el pool del módulo en curso), `expressions`, `statements`, `declarations` y `module` (las entradas). Acepta los esquemas 1 (tipos inline, `--hir-schema 1`) y 2 (pool de tipos) y los decodifica al MISMO `Module` (`test/web/schema_v1.test.ts`). |
-| Re-serializador | [`src/hir/encode.ts`](src/hir/encode.ts) | `Module` → `.phir`. Cierra el ciclo: permite cachear el HIR optimizado y validar el lector contra el protobuf real. Escribe siempre el esquema 2. |
-| Linker de unidades | [`src/hir/link.ts`](src/hir/link.ts) | `Unit`/`Image` e índices de hooks, casts y dunders (espejo del intérprete). |
+| Lector de wire-format | [`selfhost/hir/wire.ts`](selfhost/hir/wire.ts) | Decodifica protobuf sin dependencias: varint, 64 bits, UTF-8, campos desconocidos, tope de anidamiento. |
+| Escritor de wire-format | [`selfhost/hir/write.ts`](selfhost/hir/write.ts) | La contraparte: omite defectos de proto3, conserva los `oneof`. |
+| Modelo del HIR | [`selfhost/hir/schema.ts`](selfhost/hir/schema.ts) | Espejo 1:1 de `hir.proto`; cada `oneof` es una unión discriminada. |
+| Deserializador | [`selfhost/hir/decode.ts`](selfhost/hir/decode.ts) (fachada) y [`selfhost/hir/decode/`](selfhost/hir/decode/) | `.phir` → `Module`, con fail-fast de `schema_version`. Una parte por familia: `symbols`, `literals`, `pools` (el pool del módulo en curso), `expressions`, `statements`, `declarations` y `module` (las entradas). Acepta los esquemas 1 (tipos inline, `--hir-schema 1`) y 2 (pool de tipos) y los decodifica al MISMO `Module` (`test/web/schema_v1.test.ts`). |
+| Re-serializador | [`selfhost/hir/encode.ts`](selfhost/hir/encode.ts) | `Module` → `.phir`. Cierra el ciclo: permite cachear el HIR optimizado y validar el lector contra el protobuf real. Escribe siempre el esquema 2. |
+| Linker de unidades | [`selfhost/hir/link.ts`](selfhost/hir/link.ts) | `Unit`/`Image` e índices de hooks, casts y dunders (espejo del intérprete). |
 | Política del target | [`src/target/policy.ts`](src/target/policy.ts) | **Qué** no puede correr el web, como datos. |
 | Contención | [`src/target/restrictions.ts`](src/target/restrictions.ts) | La hace cumplir sobre el HIR, con diagnósticos `WEB0xx` posicionados. |
 | DCE | [`src/opt/dce.ts`](src/opt/dce.ts) (fachada) y [`src/opt/dce/`](src/opt/dce/) | Elimina código muerto (declaraciones, sentencias, variables). Una parte por paso: `purity`, `uses`, `cleaning`, `reachability`, `pass` (un módulo) e `image` (la imagen entera). |
@@ -48,7 +48,7 @@ node web/main.ts prog.phir --json                    # para otra herramienta
 node web/main.ts prog.phir --no-dce --unrestricted   # sin optimizar, sin contener
 ```
 
-`--run` respeta el MISMO contrato que `python V0/main.py --run`: por stdout
+`--run` respeta el MISMO contrato que `python compiler/main.py --run`: por stdout
 sale solo lo que el programa imprime y el valor de `main` es el código de
 salida. Por eso las dos ejecuciones se pueden comparar byte a byte, que es lo
 que hace [`test/e2e/test_web_wasm.py`](../test/e2e/test_web_wasm.py).
@@ -97,7 +97,7 @@ través de ella) hoy solo la ejecuta el intérprete. La contención la rechaza
 con `WEB103` en cada línea que la usa —una declaración (parámetro, campo,
 variable, retorno, `cast`) o cualquier expresión cuyo tipo la contenga, también
 dentro de un `?` o de los argumentos de un genérico—, y el mensaje dice cómo
-ejecutarla (`python V0/main.py <fuente>.srcx --run interpreter`).
+ejecutarla (`python compiler/main.py <fuente>.srcx --run interpreter`).
 
 No es una capacidad de la política: ni `--unrestricted` la deja pasar, como
 tampoco deja pasar un `WEB901`. Un perfil puede habilitar lo que el codegen
@@ -150,8 +150,8 @@ tiraban antes de llegar al WIR. Con eso, `WEB007` rechazaba por identidad
 ("esta librería no") algo que en realidad nunca se había intentado.
 
 Ahora decide la **capacidad**: una librería que usa punteros se rechaza por
-`WEB002` señalando la línea exacta, no por llamarse como se llama. `lib/math`
-funciona; `lib/mem` y `array.vector` siguen fuera porque usan punteros, y
+`WEB002` señalando la línea exacta, no por llamarse como se llama. `stdlib/math`
+funciona; `stdlib/mem` y `array.vector` siguen fuera porque usan punteros, y
 `d_types` porque declara `__sizeof__`.
 
 `IO` sigue siendo un caso aparte: es una unidad **confiable**, su
@@ -174,7 +174,7 @@ código: un puntero dentro de una cláusula es `WEB002`. Pero no lo ejecuta: el
 DCE quita las pruebas (y lo que solo ellas usaban) y lo que baja a
 WebAssembly es el programa. El informe de `--json` las cuenta en
 `dce.<unidad>.tests`. Para correr las pruebas de un programa está el
-intérprete: `python V0/main.py prog.srcx --test`.
+intérprete: `python compiler/main.py prog.srcx --test`.
 
 ### Perfiles: quién invoca elige la contención
 
@@ -319,7 +319,7 @@ Detalles deliberados:
   en el intérprete.
 - `stdp.println("…")` no compila el cuerpo de la librería (esa unidad es del
   host): pone la cadena en el *data segment* y llama a `__write__(ptr, len)`,
-  el mismo contrato de `lib/io/stdp.libsrx`.
+  el mismo contrato de `stdlib/io/stdp.libsrx`.
 
 Los tres emisores llevan una **guarda de exhaustividad**: si el WIR gana una
 variante y algún backend no la traduce, falla en voz alta. Se añadió después
@@ -374,7 +374,7 @@ Tres niveles, y cada uno cubre lo que los otros no pueden:
 Los `.phir` de [`test/web/fixtures/`](../test/web/fixtures/) son **bytes reales**
 emitidos por el compilador Python a partir de
 [`prog.srcx`](../test/web/fixtures/prog.srcx); se regeneran con
-`python V0/main.py prog.srcx --emit-hir`. Probar el lector solo contra un
+`python compiler/main.py prog.srcx --emit-hir`. Probar el lector solo contra un
 codificador propio no demostraría nada: los fixtures son la prueba de que
 entiende el formato de verdad.
 

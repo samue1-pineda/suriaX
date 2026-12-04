@@ -26,7 +26,7 @@ class IndexOutOfRangeError(ExcepcionDelPrograma):
 
 
 class FileAccessError(ExcepcionDelPrograma):
-    """Una operación de archivo de ``lib/sistema`` que no se pudo hacer: no
+    """Una operación de archivo de ``stdlib/sistema`` que no se pudo hacer: no
     existe, es una carpeta, no es UTF-8, falta permiso. Se atrapa como
     ``excepciones.ErrorDeArchivo``.
 

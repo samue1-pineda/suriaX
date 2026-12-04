@@ -8,12 +8,12 @@
 # donde arreglar el mismo bug, y el lado nativo va a crecer (la VM del MIR,
 # su JIT; LLVM quedó fuera del plan).
 #
-# La lógica reutilizable vive en `CMake/` como módulos:
+# La lógica reutilizable vive en `cmake/` como módulos:
 #
-#   CMake/SuriaXOptions.cmake        opciones y ajustes comunes
-#   CMake/SuriaXPython.cmake         Python3 + pybind11, UNA sola vez
-#   CMake/SuriaXNativeModule.cmake   suriax_add_native_module(): el patrón
-#   CMake/SuriaXDiscover.cmake       descubre los módulos de runtime/
+#   cmake/SuriaXOptions.cmake        opciones y ajustes comunes
+#   cmake/SuriaXPython.cmake         Python3 + pybind11, UNA sola vez
+#   cmake/SuriaXNativeModule.cmake   suriax_add_native_module(): el patrón
+#   cmake/SuriaXDiscover.cmake       descubre los módulos de runtime/
 #
 # Añadir un módulo nativo nuevo NO exige tocar ningún archivo de CMake:
 # basta con crear `runtime/<lo_que_sea>/` con sus `.cpp` (y su `include/` si
@@ -77,7 +77,7 @@ project(suriaX
     LANGUAGES CXX
 )
 
-list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/CMake")
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 include(SuriaXOptions)
 include(SuriaXNativeModule)
@@ -111,7 +111,7 @@ endif()
 # ---------------------------------------------------------------------------
 suriax_add_backend(
     ROOT  "${CMAKE_CURRENT_SOURCE_DIR}/backend"
-    PROTO "${CMAKE_CURRENT_SOURCE_DIR}/V0/src/HIR/proto/hir.proto"
+    PROTO "${CMAKE_CURRENT_SOURCE_DIR}/compiler/suriax_hir/proto/hir.proto"
 )
 
 # ---------------------------------------------------------------------------

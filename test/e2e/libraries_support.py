@@ -4,7 +4,7 @@ helpers; cada modulo de pruebas importa lo que usa.
 
 e2e/libraries — importar y USAR librerías y paquetes de punta a punta.
 
-Cubre la capa que va del linker de librerías (``V0/src/linker_p/``) al
+Cubre la capa que va del linker de librerías (``compiler/suriax_linker/``) al
 *module linker* del intérprete: resolver el ``#import``, emitir un ``.phir``
 por unidad, ligarlas en una imagen y que ``modulo.funcion(...)`` ejecute el
 cuerpo correcto.

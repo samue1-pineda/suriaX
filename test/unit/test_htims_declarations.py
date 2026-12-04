@@ -1,5 +1,5 @@
 """HTIMS: escaneo estático de las declaraciones en Python
-(``htims/declarations/``).
+(``compiler/suriax_htims/declarations/``).
 
 El test que MANDA en este archivo es
 :func:`test_escanear_no_ejecuta_el_archivo`: la garantía de que compilar un
@@ -17,7 +17,7 @@ _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from htims import declarations  # noqa: E402
+from suriax_htims import declarations  # noqa: E402
 
 
 def _scan(text: str, *, name: str = "physics.py"):
@@ -247,24 +247,24 @@ def test_el_mismo_project_repetido_no_es_conflicto():
 # --------------------------------------------------------------------------- #
 
 def test_vocabulario_reservado_sincronizado_con_la_semantica():
-    """``htims/`` no importa ``V0/`` — pero alguien tiene que garantizar que
+    """``compiler/suriax_htims/`` no importa ``compiler/`` — pero alguien tiene que garantizar que
     su copia del vocabulario fijo no se quede vieja. Ese alguien es este test:
     cruza la frontera A PROPÓSITO, para que el módulo no tenga que hacerlo.
     """
-    _V0 = os.path.join(_REPO_ROOT, "V0")
+    _V0 = os.path.join(_REPO_ROOT, "compiler")
     if _V0 not in sys.path:
         sys.path.insert(0, _V0)
-    from src.frontend.semantic.hooks import HOOK_SPECS
+    from suriax_sema.hooks import HOOK_SPECS
 
     esperado = {f"__{name}__" for name in HOOK_SPECS}
     assert set(declarations.RESERVED_HOOKS) == esperado, (
         "el vocabulario fijo cambió en semantic/hooks/: actualiza "
-        "RESERVED_HOOKS en htims/declarations/")
+        "RESERVED_HOOKS en compiler/suriax_htims/declarations/")
 
 
 def test_htims_no_importa_el_frontend():
     """La frontera del módulo, comprobada sobre el código fuente."""
-    import htims
+    import suriax_htims as htims
     folder = os.path.dirname(os.path.abspath(htims.__file__))
     # RECURSIVO: 'utils/' es del mismo paquete y le vale la misma frontera.
     for base, dirs, names in os.walk(folder):
@@ -274,11 +274,20 @@ def test_htims_no_importa_el_frontend():
             with open(ruta, encoding="utf-8") as fh:
                 source = fh.read()
             relativa = os.path.relpath(ruta, os.path.dirname(folder))
-            for prohibido in ("from src.", "import src.", "from V0",
-                              "import V0", "from config", "import config"):
-                assert prohibido not in source, (
-                    f"{relativa} importa '{prohibido}': la capa dejaría de ser "
-                    "independiente de V0/ y config/")
+            import ast
+            raices = set()
+            for nodo in ast.walk(ast.parse(source, filename=ruta)):
+                if isinstance(nodo, ast.Import):
+                    raices.update(a.name.split(".")[0] for a in nodo.names)
+                elif isinstance(nodo, ast.ImportFrom) and nodo.level == 0 and nodo.module:
+                    raices.add(nodo.module.split(".")[0])
+            prohibidos = {"compiler", "suriax_lexer", "suriax_parse", "suriax_sema",
+                          "suriax_hir", "suriax_linker", "suriax_driver", "suriax_ast",
+                          "suriax_errors", "suriax_config", "suriax_cli"}
+            cruces = raices & prohibidos
+            assert not cruces, (
+                f"{relativa} importa {sorted(cruces)}: la capa dejaría de ser "
+                "independiente del resto del compilador")
 
 
 # --------------------------------------------------------------------------- #

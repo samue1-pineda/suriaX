@@ -1,6 +1,6 @@
 """bootstrap/en_la_vm — el frontend escrito en suriaX, CORRIENDO en la VM.
 
-El lexer y el parser del bootstrap (``src/frontend/``) son los programas más
+El lexer y el parser del bootstrap (``selfhost/frontend/``) son los programas más
 grandes del repositorio. Aquí se corren como programas —su volcado de tokens
 y su árbol de un fuente de muestra— en la VM y en el intérprete, y se exige
 lo mismo de los dos, con cero objetos vivos al terminar. Es el diferencial de

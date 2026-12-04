@@ -9,7 +9,7 @@ from ..errors import IndexOutOfRangeError
 
 
 # --------------------------------------------------------------------------- #
-# llamadas al HOST: archivos, argumentos y salida (lib/sistema.libsrx)
+# llamadas al HOST: archivos, argumentos y salida (stdlib/sistema.libsrx)
 # --------------------------------------------------------------------------- #
 #
 # No son syscalls: son servicios del host con el MISMO contrato en el

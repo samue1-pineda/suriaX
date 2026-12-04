@@ -18,7 +18,7 @@ import os
 import sys
 
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-for _p in (_REPO_ROOT, os.path.join(_REPO_ROOT, "V0")):
+for _p in (_REPO_ROOT, os.path.join(_REPO_ROOT, "compiler")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -31,7 +31,7 @@ def test_la_semantica_corre_tres_pasadas():
     """Guarda contra la reaparición del recorrido duplicado."""
     import inspect
 
-    from src.frontend.semantic import semantic
+    from suriax_sema import semantic
 
     fuente = inspect.getsource(semantic.analyze)
     assert "type_resolver" not in fuente, (
@@ -40,7 +40,7 @@ def test_la_semantica_corre_tres_pasadas():
 
 
 def test_type_resolver_ya_no_expone_una_pasada():
-    from src.frontend.semantic import type_resolver
+    from suriax_sema import type_resolver
 
     assert not hasattr(type_resolver, "run"), (
         "'type_resolver.run' existe otra vez: sería un segundo recorrido del "

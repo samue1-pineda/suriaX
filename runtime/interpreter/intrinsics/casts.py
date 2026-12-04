@@ -9,7 +9,7 @@ from ..errors import InvalidCastRuntimeError
 
 
 # --------------------------------------------------------------------------- #
-# tipos de ancho fijo (lib/d_types): conversiones NATIVAS
+# tipos de ancho fijo (stdlib/d_types): conversiones NATIVAS
 # --------------------------------------------------------------------------- #
 #
 # 'int8' y compañía no son primitivos del lenguaje: son tipos nominales que

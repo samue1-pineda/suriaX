@@ -4,8 +4,8 @@
 > intérprete, con qué contrato, la responsabilidad de cada módulo, el modelo
 > de valores/memoria en runtime y el **orden de implementación** por fases
 > testeables. Mismo rigor y objetivo que
-> [`semantic/ARQUITECTURA.md`](../../V0/src/frontend/semantic/ARQUITECTURA.md)
-> y [`parser/ARQUITECTURA.md`](../../V0/src/frontend/parser/ARQUITECTURA.md):
+> [`semantic/ARQUITECTURA.md`](../../compiler/suriax_sema/ARQUITECTURA.md)
+> y [`parser/ARQUITECTURA.md`](../../compiler/suriax_parse/ARQUITECTURA.md):
 > **modularidad y sostenibilidad**, con el **rendimiento** como restricción
 > explícita (aquí, secundaria — ver secc. 11).
 
@@ -89,7 +89,7 @@ aquí, en `runtime/interpreter/`.
 ```
 
 El intérprete consume un **`Module`** protobuf (ver
-[`V0/src/HIR/proto/hir.proto`](../../V0/src/HIR/proto/hir.proto)):
+[`compiler/suriax_hir/proto/hir.proto`](../../compiler/suriax_hir/proto/hir.proto)):
 
 - `Module.items` — `repeated Decl`, el `Program` validado en orden.
 - `Module.symbols` — la `SymbolTable` (tipos, valores, `hooks`).
@@ -133,7 +133,7 @@ directiva** es un mecanismo de **intrínsecos** (funciones del host):
    - **no está** → error de runtime *"prototipo sin implementación en el
      host"*.
 
-Así `lib/io/stdp.libsrx` no usa `#extern`: toda su impresión pasa por
+Así `stdlib/io/stdp.libsrx` no usa `#extern`: toda su impresión pasa por
 `__write__`, y `print`/`println`/`__print__` son suriaX normal encima de esa
 única primitiva. Ver el archivo y su comentario de cabecera.
 
@@ -146,10 +146,10 @@ Así `lib/io/stdp.libsrx` no usa `#extern`: toda su impresión pasa por
 
 sin que la librería ni el HIR cambien. Es la *"host interface pequeña que ambos
 backends implementan"* de la propuesta (costos #1). La superficie nativa se
-mantiene **mínima**: `__write__` y las llamadas al host de `lib/sistema`
+mantiene **mínima**: `__write__` y las llamadas al host de `stdlib/sistema`
 (archivos, entrada estándar, procesos, tiempo, salida con código), y todo lo
 demás es suriaX sobre ellas. La lista completa y qué motor tiene cada una
-está en [`lib/LLAMADAS_AL_HOST.md`](../../lib/LLAMADAS_AL_HOST.md).
+está en [`stdlib/LLAMADAS_AL_HOST.md`](../../lib/LLAMADAS_AL_HOST.md).
 
 > Regla de diseño: **una `.libsrx` no debería incrustar `#extern cpp{}` para
 > algo que pueda expresarse como prototipo + intrínseco.** `#extern` queda para
@@ -355,7 +355,7 @@ que solo se ven ejecutando.
 ### 8.1 Celdas con estado
 
 No hay pila de arenas ni contenedores con nombre: el modelo por regiones se
-retiró en v0.2.0 (ver `documentation/source/memory_decision.rst`). Lo que el
+retiró en v0.2.0 (ver `docs/source/memory_decision.rst`). Lo que el
 intérprete mantiene es una **celda por binding**, y la celda tiene estado:
 
 | Estado  | Se llega por                | Leerla        | Volver a operarla |
@@ -428,7 +428,7 @@ valor de tipo `type` es un `TypeValue` que envuelve un `Type`.
 El esquema v2 ya los cruza: `TypeDecl` viaja como declaración propia
 (`Decl.type_decl`), el metatipo es `TypeKind.META` y el símbolo del tipo
 opaco es `SymbolKind.TYPE`. Es lo que hace ejecutables a los tipos de
-`lib/d_types` (`dt.int8`, `dt.int16`...).
+`stdlib/d_types` (`dt.int8`, `dt.int16`...).
 
 Un tipo opaco sin `__sizeof__` sigue siendo un valor inerte para el modelo
 de memoria: se pasa y se devuelve, pero no se puede medir.
@@ -444,7 +444,7 @@ intérprete necesita todas las unidades del programa (main + librerías
 importadas) ligadas en una sola imagen ejecutable.
 
 **Module linker** (propuesta, paso 2; reutiliza la resolución de
-[`src/linker_p/`](../../V0/src/linker_p/)): toma los `Module` de main y de cada
+[`src/linker_p/`](../../compiler/suriax_linker/)): toma los `Module` de main y de cada
 `.libsrx` importada, y produce:
 
 - un frame global que liga cada función bajo su nombre calificado
@@ -482,7 +482,7 @@ conserva; se añade el acceso a los cuerpos vía HIR. El **linker nativo**
 - `target: interp` en `.suriaX_config.yaml` selecciona la ruta HIR →
   intérprete. Los knobs viven en la sección `interpreter:` (`entry`,
   `trace_memory`, `max_steps`).
-- atajo: `python V0/main.py archivo.srcx --run` fuerza el target `interp` para
+- atajo: `python compiler/main.py archivo.srcx --run` fuerza el target `interp` para
   esa corrida.
 - `main.py` es el único puente: tras la Semántica (**si no hubo errores**)
   corre Fase 5 (AST→HIR), el module linker y `interpreter.run(module, config)`;
@@ -530,7 +530,7 @@ verificable**:
    [`docs/examples/ownership.md`](../../docs/examples/ownership.md) corren; un
    use-after-move a través de una rama lanza error de runtime.
 7. **CLI + config.** `target: interp` / `--run` en `main.py` (secc. 10.2).
-   *Test*: `python V0/main.py test.srcx --run`.
+   *Test*: `python compiler/main.py test.srcx --run`.
 8. **Metatipo y opacos.** Tras P2: `TypeValue`, `type` como valor,
    `sizeof`/`make` con y sin hook.
 
@@ -566,6 +566,6 @@ real con hooks; **fase 5** lo da desde la librería `IO` de verdad.
 | D3 | **Ejecuta** las anotaciones del HIR (`HookRef`, propiedad), no las re-decide | Cero divergencia semántica entre la ruta interpretada y la nativa (secc. 7). |
 | D4 | Variables y campos son **celdas** (`Cell`), no valores pelados | Habilita `&`, deref y `move` con invalidación (secc. 8). |
 | D5 | Celdas con estado (`LIVE`/`MOVED`/`FREED`) | Ejecuta la propiedad y expone los punteros colgantes en runtime, sin rastrear quién apunta a qué (secc. 8.1). |
-| D6 | Vive en `runtime/interpreter/` (realiza la intención "sobre el HIR" de `V0/src/intepreter/`) | Una sola implementación; el esqueleto `enviroment`/`hook`/`memory` ya está aquí (secc. 1, 4). |
+| D6 | Vive en `runtime/interpreter/` (realiza la intención "sobre el HIR" de `compiler/src/intepreter/`) | Una sola implementación; el esqueleto `enviroment`/`hook`/`memory` ya está aquí (secc. 1, 4). |
 | D7 | **Module linker** liga N unidades HIR (main + `.libsrx`) | Cada unidad compila a su propio `Module`; ejecutar el programa entero necesita ligarlas (secc. 10.1). |
 | D8 | Target seleccionable `interp` en `compilerconfig` (+ `--run`) | Sin romper `native`/`wasm`: los tres parten del mismo HIR; el campo `target` elige la ruta (secc. 10.2). |

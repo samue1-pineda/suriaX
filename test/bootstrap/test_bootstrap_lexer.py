@@ -1,13 +1,13 @@
 """bootstrap/bootstrap_lexer — el lexer escrito en suriaX contra el de la V0.
 
-``src/frontend/`` es el primer paso del bootstrap: el análisis léxico de
+``selfhost/frontend/`` es el primer paso del bootstrap: el análisis léxico de
 suriaX escrito en suriaX. Como sus números de clase son los mismos que los de
 la V0, la prueba es DIFERENCIAL: el mismo fuente pasa por los dos lexers y se
 comparan token a token (clase, línea, columna y lexema) y los códigos de los
 errores léxicos, en orden. Cualquier diferencia es un error de uno de los dos
 —y ya encontró uno en la V0 (un dígito no ASCII como ``²`` era un ICE).
 
-Diferencias conocidas, fuera de estas muestras (ver ``src/frontend/readme.md``):
+Diferencias conocidas, fuera de estas muestras (ver ``selfhost/frontend/readme.md``):
 ``#extern cpp { ... }`` (el bloque crudo) y la clase Unicode de símbolos no
 ASCII que no son letras (``€``): el lenguaje todavía no tiene tablas Unicode.
 """
@@ -23,11 +23,11 @@ import tempfile
 _AQUI = os.path.dirname(os.path.abspath(__file__))
 _REPO = os.path.dirname(os.path.dirname(_AQUI))
 sys.path.insert(0, os.path.dirname(_AQUI))
-sys.path.insert(0, os.path.join(_REPO, "V0"))
+sys.path.insert(0, os.path.join(_REPO, "compiler"))
 
-from src.frontend.lexer.lexer import Lexer  # noqa: E402
+from suriax_lexer.lexer import Lexer  # noqa: E402
 
-_FRONTEND = os.path.join(_REPO, "src", "frontend")
+_FRONTEND = os.path.join(_REPO, "selfhost", "frontend")
 _MAIN = os.path.join(_REPO, "main.py")
 
 _DRIVER = """#from io #import stdp

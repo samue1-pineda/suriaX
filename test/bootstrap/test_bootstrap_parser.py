@@ -1,6 +1,6 @@
 """bootstrap/bootstrap_parser — el parser escrito en suriaX contra el de la V0.
 
-``src/frontend/`` (tokens, lexer, arbol, cursor, tipos, expresiones,
+``selfhost/frontend/`` (tokens, lexer, arbol, cursor, tipos, expresiones,
 directivas, sentencias, declaraciones, parser) es el frontend del bootstrap:
 el análisis sintáctico de suriaX escrito en suriaX. La prueba es
 DIFERENCIAL: el mismo fuente pasa por los dos parsers y se compara el árbol
@@ -31,13 +31,13 @@ from dataclasses import fields
 _AQUI = os.path.dirname(os.path.abspath(__file__))
 _REPO = os.path.dirname(os.path.dirname(_AQUI))
 sys.path.insert(0, os.path.dirname(_AQUI))
-sys.path.insert(0, os.path.join(_REPO, "V0"))
+sys.path.insert(0, os.path.join(_REPO, "compiler"))
 
-from include import ast_nodes as ast  # noqa: E402
-from src.frontend.lexer.lexer import Lexer  # noqa: E402
-from src.frontend.parser.parser import Parser  # noqa: E402
+from suriax_ast import ast_nodes as ast  # noqa: E402
+from suriax_lexer.lexer import Lexer  # noqa: E402
+from suriax_parse.parser import Parser  # noqa: E402
 
-_FRONTEND = os.path.join(_REPO, "src", "frontend")
+_FRONTEND = os.path.join(_REPO, "selfhost", "frontend")
 _MAIN = os.path.join(_REPO, "main.py")
 
 #: campos que llena la Semántica (o nadie en el parser): no son del árbol
@@ -277,7 +277,7 @@ def test_un_programa_real():
 
 
 def test_la_libreria_del_vector():
-    with open(os.path.join(_REPO, "lib", "array", "vector.libsrx"), encoding="utf-8") as fh:
+    with open(os.path.join(_REPO, "stdlib", "array", "vector.libsrx"), encoding="utf-8") as fh:
         _compara(fh.read())
 
 

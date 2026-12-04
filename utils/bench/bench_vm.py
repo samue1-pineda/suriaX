@@ -3,7 +3,7 @@
 
 No es un test (no falla ni pasa): es el instrumento con el que se sostiene
 la decisión de tener una VM, documentada en
-``documentation/source/vm_decision.rst``. Sirve para repetir la medición en
+``docs/source/vm_decision.rst``. Sirve para repetir la medición en
 otra máquina o después de un cambio, con la misma metodología:
 
 - El frontend compila CADA programa UNA vez a ``.phir``. Los dos motores
@@ -26,7 +26,7 @@ Uso::
     python utils/bench/bench_vm.py --json medida.json  # además, para máquinas
     SURIAX_HIR_BIN=/ruta/suriax-hir python utils/bench/bench_vm.py
 
-La VM se construye antes con CMake (ver ``CMake/README.md``); sin el binario
+La VM se construye antes con CMake (ver ``cmake/README.md``); sin el binario
 el banco lo dice y termina.
 """
 from __future__ import annotations
@@ -46,7 +46,7 @@ from typing import Dict, List, Optional, Tuple
 
 _REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 _PROGRAMAS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "programs")
-_FRONTEND = os.path.join(_REPO, "src", "frontend")
+_FRONTEND = os.path.join(_REPO, "selfhost", "frontend")
 _MAIN = os.path.join(_REPO, "main.py")
 _INTERP = os.path.join(_REPO, "runtime", "interpreter", "main.py")
 _ENV = {**os.environ, "PYTHONUTF8": "1"}
@@ -101,7 +101,7 @@ def _fuente_bootstrap(archivo: str, modo: str) -> str:
 
 def _prepara(nombre: str, destino: str) -> str:
     """Arma el proyecto de un programa en 'destino' y devuelve su fuente."""
-    shutil.copytree(os.path.join(_REPO, "lib"), os.path.join(destino, "lib"))
+    shutil.copytree(os.path.join(_REPO, "stdlib"), os.path.join(destino, "lib"))
     fuente = os.path.join(destino, nombre + ".srcx")
     if nombre in _BOOTSTRAP:
         shutil.copytree(_FRONTEND, os.path.join(destino, "lib", "frontend"))

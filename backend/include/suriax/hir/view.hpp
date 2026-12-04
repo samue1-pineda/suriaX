@@ -2,7 +2,7 @@
 //
 // No son adornos del CLI: son la unica forma de demostrar que el lector C++
 // entendio lo mismo que los otros consumidores. La vista legible es
-// byte-identica a la que produce 'V0/src/HIR/pretty.py' (--hir-pretty) y el
+// byte-identica a la que produce 'compiler/suriax_hir/pretty.py' (--hir-pretty) y el
 // resumen a 'runtime/interpreter/loader.summarize', asi que compararlas es
 // el diferencial ENTRE CONSUMIDORES que pide 'compiler-ir-testing': el mismo
 // '.phir' tiene que significar lo mismo para todo el que lo lee.
@@ -39,7 +39,7 @@ struct Unknown {
 
 // 'Type' -> notacion de suriaX ('int ptr mutable', 'T?', 'error int',
 // 'Vector<int>'). Fuente unica de la notacion en este lado, igual que
-// 'V0/src/HIR/pretty.format_type' lo es en Python — la definicion de
+// 'compiler/suriax_hir/pretty.format_type' lo es en Python — la definicion de
 // referencia, que este archivo y 'web/src/hir/schema.ts' copian.
 //
 // Se escribe TODO lo que participa de la identidad del tipo. Que no fuera

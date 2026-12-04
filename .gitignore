@@ -50,8 +50,8 @@ log/
 *.phir.txt
 *.phir.pretty
 *.wasm
-# stubs protobuf del HIR: se generan en build con protoc (ver V0/src/HIR/stubs.py)
-V0/src/HIR/gen/
+# stubs protobuf del HIR: se generan en build con protoc (ver compiler/suriax_hir/stubs.py)
+compiler/suriax_hir/gen/
 
 # ...pero los fixtures del backend web SI se versionan: son la referencia
 # contra la que se prueba el lector, y generarlos en cada corrida convertiria
@@ -59,14 +59,14 @@ V0/src/HIR/gen/
 !test/web/fixtures/*.phir
 
 # ...y la SEMILLA (la V2: el compilador compilado por si mismo) tambien: es lo
-# que reconstruye el compilador sin la V0 (src/semilla/readme.md)
-!src/semilla/*.phir
+# que reconstruye el compilador sin la V0 (selfhost/seed/readme.md)
+!selfhost/seed/*.phir
 
 # --- documentacion generada ---
-documentation/build/
-documentation/web/
+docs/build/
+docs/web/
 # copias que conf.py hace del repo hacia el sitio (se rehacen en cada build)
-documentation/source/repo/
+docs/source/repo/
 
 # --- memoria LOCAL del mantenedor ---
 # 'audit/' guarda las reglas de trabajo y el estado de la auditoria del

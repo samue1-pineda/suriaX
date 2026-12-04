@@ -50,7 +50,7 @@ fn main() -> int {
 
 _VM001_TAIL = (
     " usa funciones como valores (el tipo 'fn(int) -> int'): la VM todavia no "
-    "las ejecuta. Ejecutalo con el interprete: python V0/main.py <fuente>.srcx "
+    "las ejecuta. Ejecutalo con el interprete: python compiler/main.py <fuente>.srcx "
     "--run interpreter")
 
 
@@ -92,7 +92,7 @@ def test_las_vistas_leen_funciones_como_valores_igual_que_python():
     nullable) exactamente como ``pretty.format_type``."""
     def comprobar(binario, phir, _corrida):
         _en_el_path()
-        from src.HIR.pretty import pretty
+        from suriax_hir.pretty import pretty
         from runtime.interpreter.loader import summarize
         modulo = _cargar(phir)
         vista = _cpp(binario, phir, "--pretty")

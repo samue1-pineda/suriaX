@@ -125,12 +125,12 @@ def _con_la_lib_real(programa: str):
 
     repo = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
     with tempfile.TemporaryDirectory(prefix="suriax-vec-") as tmp:
-        shutil.copytree(os.path.join(repo, "lib"), os.path.join(tmp, "lib"))
+        shutil.copytree(os.path.join(repo, "stdlib"), os.path.join(tmp, "lib"))
         ruta = os.path.join(tmp, "prog.srcx")
         with open(ruta, "w", encoding="utf-8") as fh:
             fh.write(programa)
         return subprocess.run(
-            [sys.executable, os.path.join(repo, "V0", "main.py"), ruta, "--run"],
+            [sys.executable, os.path.join(repo, "compiler", "main.py"), ruta, "--run"],
             capture_output=True, text=True,
             encoding="utf-8", errors="replace", cwd=tmp, timeout=120)
 
@@ -242,12 +242,12 @@ def test_el_vector_de_la_stdlib_guarda_cualquier_tipo():
         # la busqueda de librerias se ancla al directorio del FUENTE, asi que
         # la lib real se copia junto a el: lo que se prueba son esos archivos,
         # no dónde viven.
-        shutil.copytree(os.path.join(repo, "lib"), os.path.join(tmp, "lib"))
+        shutil.copytree(os.path.join(repo, "stdlib"), os.path.join(tmp, "lib"))
         ruta = os.path.join(tmp, "prog.srcx")
         with open(ruta, "w", encoding="utf-8") as fh:
             fh.write(programa)
         proc = subprocess.run(
-            [sys.executable, os.path.join(repo, "V0", "main.py"), ruta, "--run"],
+            [sys.executable, os.path.join(repo, "compiler", "main.py"), ruta, "--run"],
             capture_output=True, text=True,
             encoding="utf-8", errors="replace", cwd=tmp, timeout=120)
     assert "20 hola mundo 2" in proc.stdout, (
@@ -276,7 +276,7 @@ def test_la_stdlib_del_compilador_se_encuentra_sin_copiarla():
         with open(ruta, "w", encoding="utf-8") as fh:
             fh.write(programa)
         proc = subprocess.run(
-            [sys.executable, os.path.join(repo, "V0", "main.py"), ruta, "--run"],
+            [sys.executable, os.path.join(repo, "compiler", "main.py"), ruta, "--run"],
             capture_output=True, text=True,
             encoding="utf-8", errors="replace", cwd=tmp, timeout=120)
     assert "stdlib" in proc.stdout, (proc.stdout, proc.stderr)
@@ -304,7 +304,7 @@ def test_una_libreria_del_usuario_le_gana_a_la_del_compilador():
         with open(ruta, "w", encoding="utf-8") as fh:
             fh.write(programa)
         proc = subprocess.run(
-            [sys.executable, os.path.join(repo, "V0", "main.py"), ruta, "--run"],
+            [sys.executable, os.path.join(repo, "compiler", "main.py"), ruta, "--run"],
             capture_output=True, text=True,
             encoding="utf-8", errors="replace", cwd=tmp, timeout=120)
     assert "mia!" in proc.stdout, (proc.stdout, proc.stderr)

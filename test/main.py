@@ -71,7 +71,7 @@ from typing import List, Optional
 
 _TEST_DIR = os.path.dirname(os.path.abspath(__file__))
 _REPO_ROOT = os.path.dirname(_TEST_DIR)
-_V0 = os.path.join(_REPO_ROOT, "V0")
+_V0 = os.path.join(_REPO_ROOT, "compiler")
 
 CATEGORIES = ["unit", "grammar", "negative_tests", "snapshot", "e2e", "fuzz", "known_issues"]
 

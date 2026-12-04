@@ -33,7 +33,7 @@ from backend_cpp_support import (  # noqa: E402
 )
 
 _TAIL = (": la VM todavia no lo ejecuta. Ejecutalo con el interprete: "
-         "python V0/main.py <fuente>.srcx --run interpreter")
+         "python compiler/main.py <fuente>.srcx --run interpreter")
 
 
 def _vm002(phir: str, what: str) -> str:

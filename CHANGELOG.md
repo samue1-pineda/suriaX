@@ -30,7 +30,7 @@ diferencial del póster.
   - **Nombres:** los identificadores movidos pasaron al inglés.
   - **Verificación:** las mismas pruebas contra la VM original y la partida
     en Release, ASan y UBSan, con el mismo resultado.
-  - **El generador del modelo C++ del HIR** pasa a `backend/tools/hir_cpp_gen/`
+  - **El generador del modelo C++ del HIR** pasa a `utils/hir_cpp_gen/`
     y genera el mismo archivo byte a byte.
   - **El target web:** el lector del HIR y el DCE pasan a `web/src/hir/decode/`
     y `web/src/opt/dce/`, con fachadas que no cambian ningún import.
@@ -99,10 +99,10 @@ diferencial del póster.
     vive en un archivo, `tooling_bridge.py`. También son paquetes
     `artifacts/`, `inspect/` (un canal por archivo), `lang_info/`, `t_types/`,
     `linker_p` (la lógica de su `__init__` pasa a `loading.py`),
-    `htims/declarations/` y `config/yaml_config/`.
+    `compiler/suriax_htims/declarations/` y `compiler/suriax_config/yaml_config/`.
   - **Tooling:** el servidor de lenguaje (`tooling/lsp/servidor/`,
     `consultas/`), el generador de la extensión (`tooling/vscode/generador/`)
-    y el transporte del playground (`playground/transport/`). `generar.py` y
+    y el transporte del playground (`tools/playground/transport/`). `generar.py` y
     `server.py` siguen siendo la entrada, así que el comando no cambia.
 
   En esta tanda solo se hicieron los cambios. Se comprobaron con un programa
@@ -116,12 +116,12 @@ diferencial del póster.
   código repetido): reporta los bloques de código idénticos, sin contar
   comentarios, docstrings ni imports.
 - **La documentación del lenguaje es ahora una referencia, como la de
-  Python**: la *Referencia del lenguaje* (`documentation/source/reference/`,
+  Python**: la *Referencia del lenguaje* (`docs/source/reference/`,
   11 capítulos: léxico, modelo de datos, propiedad, ejecución, expresiones,
   sentencias, declaraciones, módulos, pruebas y la gramática) y la
-  *Referencia de la librería* (`documentation/source/library/`, una página
+  *Referencia de la librería* (`docs/source/library/`, una página
   por paquete). Antes el lenguaje estaba repartido entre `docs/syntax.md`,
-  `docs/gramar/t_types.md`, `lib/HOOKS.md`, `type_system.rst`,
+  `docs/source/internals/t_types.md`, `stdlib/HOOKS.md`, `type_system.rst`,
   `memory_model.rst`, `libsrx.rst` y `docs/examples/*.md`, que se
   contradecían entre sí y con el compilador (un ternario que no existe,
   sintaxis retirada, "no hay tipos recursivos"). Esos documentos quedan como
@@ -151,7 +151,7 @@ diferencial del póster.
   opcionales sin versión o con solo una cota mínima: el escáner (OSV) supone
   la versión más antigua que el manifiesto permite, y las viejas tienen CVE.
   Los tres manifiestos de pip (`requirements.txt`,
-  `documentation/requirements.txt` y `docs/quality/requirements.txt`) fijan
+  `docs/requirements.txt` y `docs/quality/requirements.txt`) fijan
   ahora versiones exactas sin vulnerabilidades conocidas (comprobado contra
   OSV), Dependabot propone las subidas por PR y la CI instala con
   `-c requirements.txt`, así que prueba las mismas versiones que se
@@ -188,7 +188,7 @@ junto al `for`, en una versión posterior.
 ### Añadido
 
 - **El esquema 1 del HIR vuelve a funcionar (rollback).** El esquema está
-  versionado: `python V0/main.py prog.srcx --emit-hir --hir-schema 1` emite el
+  versionado: `python compiler/main.py prog.srcx --emit-hir --hir-schema 1` emite el
   esquema inicial (cada tipo escrito dentro de su nodo, sin pool de tipos), y
   el intérprete, la VM y el target web aceptan el 1 y el 2. Al cargar un 1 lo
   normalizan a la forma de hoy, así que el MIR, la VM y el WebAssembly tienen
@@ -217,19 +217,19 @@ junto al `for`, en una versión posterior.
 - **El playground separa al compilador del target web.** Eran un solo
   archivo y el fallo de uno se llevaba al otro: si node tardaba de más, el
   servidor respondía un 500 y la página perdía también las fases que el
-  compilador sí había producido. Ahora son capas (`playground/capas/`) con un
+  compilador sí había producido. Ahora son capas (`tools/playground/capas/`) con un
   adaptador por proveedor, y cada uno responde con uno de cuatro estados:
   `ok`, `error_del_programa`, `no_disponible` o `error_interno`. Si falla el
   target web, las fases del compilador llegan intactas; si falla el
   compilador, el servidor contesta igual y dice quién falló. La arquitectura,
   las normas que sigue y las que le faltan están en
-  [playground/ARQUITECTURA.md](playground/ARQUITECTURA.md).
+  [tools/playground/ARQUITECTURA.md](tools/playground/ARQUITECTURA.md).
 - **La API del playground está descrita y versionada**:
-  [playground/openapi.json](playground/openapi.json) (OpenAPI 3.1), que el
+  [tools/playground/openapi.json](tools/playground/openapi.json) (OpenAPI 3.1), que el
   servidor publica en `GET /api/openapi.json`. Las respuestas llevan `api`,
   `status` y `providers`; los errores HTTP, la forma de la RFC 9457. Una
   prueba compara la descripción con las respuestas de verdad.
-- **Un depurador.** `python V0/main.py --dap` arranca el depurador
+- **Un depurador.** `python compiler/main.py --dap` arranca el depurador
   hablando el protocolo estándar (DAP), que entienden VS Code, Neovim, Emacs
   y otros. Puntos de parada (también dentro de una librería), paso a paso
   —pasar, entrar, salir—, pausa, la pila de llamadas y las variables, que se
@@ -372,12 +372,12 @@ junto al `for`, en una versión posterior.
 - **El runner de pruebas ya no muere si una prueba termina el proceso**
   (`SystemExit`): cuenta como un fallo más y la corrida sigue, con su resumen.
 - **Una sola lista de las llamadas al host**
-  ([lib/LLAMADAS_AL_HOST.md](lib/LLAMADAS_AL_HOST.md)): cada una con su firma
+  ([stdlib/LLAMADAS_AL_HOST.md](stdlib/LLAMADAS_AL_HOST.md)): cada una con su firma
   y qué motor la cumple. Estaba repartida entre la librería, el intérprete y
   la VM sin que nada comprobara que dijeran lo mismo; ahora una prueba los
   compara.
 - **La extensión de VS Code dice lo que está mal mientras escribes.** Un
-  servidor de lenguaje nuevo (`python V0/main.py --lsp`, en `tooling/lsp`)
+  servidor de lenguaje nuevo (`python compiler/main.py --lsp`, en `tooling/lsp`)
   habla el protocolo estándar (LSP): errores del texto sin guardar, hover con
   la firma y el comentario, ir a la definición (también dentro de una
   librería), el esquema del archivo y completar. No reimplementa nada: pide
@@ -417,10 +417,10 @@ junto al `for`, en una versión posterior.
 - **La página lleva política de contenido (CSP)** y Mermaid se carga con la
   versión exacta (`11.17.2`) en vez de `@11`. Las pestañas se recorren con
   las flechas del teclado y el estado se anuncia a un lector de pantalla.
-- **`GET /api/health` y `python playground/server.py --check`**: dicen qué
+- **`GET /api/health` y `python tools/playground/server.py --check`**: dicen qué
   tiene el entorno y qué le falta, sin compilar nada.
 - **Guía para usar, publicar y conectarse al playground** en su
-  [README](playground/README.md), con un `Dockerfile` (Python y node, sin
+  [README](tools/playground/README.md), con un `Dockerfile` (Python y node, sin
   paquetes) y el `Procfile`, que se había perdido en el rescate de la 0.3.0.
   El `Dockerfile` está escrito pero sin construir.
 - **Las pruebas comprueban: `expect`, `errfinally` y `finally`.**
@@ -431,13 +431,13 @@ junto al `for`, en una versión posterior.
   y `finally` siempre, después; las dos son opcionales. `expect` solo vale
   dentro de un `test` y una prueba sin ninguno no compila (`PAR029`).
   `expect` y `errfinally` pasan a ser palabras reservadas.
-- **`--test`**: `python V0/main.py prog.srcx --test` compila y corre las
+- **`--test`**: `python compiler/main.py prog.srcx --test` compila y corre las
   pruebas del programa en un paso (una línea PASS/FAIL por prueba, código 1
   si alguna falla). Corren en el intérprete.
 - **La V2: el compilador de suriaX compilado por sí mismo, versionado como
-  semilla** (`src/semilla/`). Con ella y la VM suriaX se compila sin la V0:
-  `suriax-hir src/semilla/main.srcx.phir --run -- prog.srcx salida/prog.phir
-  --stdlib lib`. `python src/semilla/regenera.py` la regenera con ella misma
+  semilla** (`selfhost/seed/`). Con ella y la VM suriaX se compila sin la V0:
+  `suriax-hir selfhost/seed/main.srcx.phir --run -- prog.srcx salida/prog.phir
+  --stdlib lib`. `python selfhost/seed/regenera.py` la regenera con ella misma
   (sin la V0) y solo la reemplaza si se compila a sí misma igual (el punto
   fijo); `--desde-v0` arranca de la V0. Una prueba avisa cuando la V1 cambia
   y la semilla quedó vieja.
@@ -481,7 +481,7 @@ junto al `for`, en una versión posterior.
   - `RT019`: desbordamiento de pila;
   - `RT020`: `throw` no capturado;
   - `RT021`: un `__free__` que lanza al ejecutarse.
-- **El frontend de suriaX, escrito en suriaX** (`src/frontend/`): primer paso
+- **El frontend de suriaX, escrito en suriaX** (`selfhost/frontend/`): primer paso
   del bootstrap.
   - El lexer se compara token a token con el de la V0: leyendo su propio
     fuente, los dos dan los mismos 3833 tokens.
@@ -513,9 +513,9 @@ junto al `for`, en una versión posterior.
     programa: salida, código de salida y códigos de error.
 - **Un banco de medida, `dev/bench_vm.py`**, y el documento de la decisión
   que lo usa
-  ([`vm_decision.rst`](documentation/source/vm_decision.rst)): por qué hay
+  ([`vm_decision.rst`](docs/source/vm_decision.rst)): por qué hay
   una VM de registros, cómo se midió y qué enseñó la medición.
-- **Una guía de CMake** ([`CMake/README.md`](CMake/README.md)): compilar en
+- **Una guía de CMake** ([`cmake/README.md`](cmake/README.md)): compilar en
   Linux, macOS y Windows, las reglas del build y cómo añadir un binario
   nuevo.
 - **`suriax-hir --run --trace`**: escribe cada llamada y cada retorno de la
@@ -749,7 +749,7 @@ junto al `for`, en una versión posterior.
 - **El playground escucha solo en la máquina local por defecto**
   (`127.0.0.1`; antes `0.0.0.0`). Publicarlo en la red pasa a ser una
   decisión: `HOST=0.0.0.0`, que ya traen el `Procfile` y el `Dockerfile`.
-  **Un despliegue que arranque con `python playground/server.py` a secas deja
+  **Un despliegue que arranque con `python tools/playground/server.py` a secas deja
   de ser alcanzable** hasta que defina `HOST`.
 - **La API del playground rechaza lo que antes dejaba pasar**: un cuerpo que
   no sea `application/json` es un 415 (una página ajena no puede poner a
@@ -758,37 +758,37 @@ junto al `for`, en una versión posterior.
   no es un 500 con un solo campo: es un 200 con la forma de siempre y
   `status: error_interno`. Una variable de configuración que no sea un número
   impide arrancar en vez de usar el valor por defecto.
-- **La gramática (`docs/gramar/grammar.ebnf`) se reescribió desde el
+- **La gramática (`docs/source/reference/grammar.ebnf`) se reescribió desde el
   parser**: había quedado atrás (sin `with`, excepciones, genéricos, bits,
   asignación compuesta...). Ahora es la del parser real, con comentarios solo
   para las categorías de tokens, y dos pruebas la atan al lexer: no usa reglas
   sin definir y nombra exactamente sus palabras reservadas. El glosario de
-  tokens (`docs/gramar/t_types.md`) documenta los 33 tokens que le faltaban y
+  tokens (`docs/source/internals/t_types.md`) documenta los 33 tokens que le faltaban y
   otra prueba lo ata a `TokenType`.
 - **La documentación, al día con el bootstrap**: los README, la arquitectura
   (la V1 y el plan de versiones V1–V3), `#from` de tipos (`libsrx`), qué hace
   `--run` (la VM si está construida, si no el intérprete) en el uso y en
-  `how_to_run.md`, y la lista de errores abiertos (lo que encontró el
+  `docs/source/getting_started.md`, y la lista de errores abiertos (lo que encontró el
   bootstrap y lo que ya no era cierto, como "no hay diccionario").
-- **`how_to_run.md` es ahora la guía de los comandos**, por tarea: una tabla
+- **`docs/source/getting_started.md` es ahora la guía de los comandos**, por tarea: una tabla
   de un vistazo; construir y usar la VM (Linux, macOS y Windows); compilar con
   la V1 y reproducir el punto fijo; construir la documentación. Reemplaza la
   CLI "a futuro" que no existía. Se corrigió que la VM necesitara protobuf de
   C++ (lo decían cuatro documentos; lee el `.phir` con su propio
   decodificador).
 - **La V1 compila su primer subconjunto de punta a punta** (bootstrap,
-  `src/main.srcx`): funciones, variables del módulo, escalares, `var`/`const`,
+  `selfhost/main.srcx`): funciones, variables del módulo, escalares, `var`/`const`,
   aritmética, comparaciones, lógica, `if`/`else`, `while`, llamadas y
   `return`. Sobre esos programas el `.phir` que escribe la V1 (corriendo en la
   VM) es idéntico, byte a byte, al de la V0; lo comprueba
-  `test/bootstrap/test_bootstrap_v1.py`. Paquetes nuevos: `src/semantica/`
-  (tipos en una arena, tabla de símbolos, resolución) y `src/hir/` (emisor y
+  `test/bootstrap/test_bootstrap_v1.py`. Paquetes nuevos: `selfhost/semantica/`
+  (tipos en una arena, tabla de símbolos, resolución) y `selfhost/hir/` (emisor y
   formato de protobuf).
 - **La V1 cubre también structs, enums, `match`, punteros, `move`/`free`,
   cadenas y la propiedad** (qué se destruye al cerrar cada bloque, los
   temporales, `transfers`, `drops_old`): 11 programas con el `.phir`
   idéntico al de la V0. Lo que la V0 emite y por qué, verificado regla por
-  regla, está en `src/hir/contrato.md`.
+  regla, está en `selfhost/hir/contrato.md`.
 - **El bootstrap llegó al punto fijo**: la V1 —el compilador escrito en
   suriaX— se compila a sí misma, y sus 30 unidades son idénticas, byte a
   byte, a las que produce la V0; la V1 compilada por sí misma vuelve a dar
@@ -878,7 +878,7 @@ junto al `for`, en una versión posterior.
   estándares en el mismo proceso compilan y fallan después, lejos de su
   causa.
 - **El backend C++ ya no necesita protobuf.** Lee el HIR con un modelo
-  generado desde el `.proto` (`backend/tools/gen_hir_cpp.py`), que se guarda
+  generado desde el `.proto` (`utils/gen_hir_cpp.py`), que se guarda
   en el repositorio. Construirlo solo pide CMake y un compilador.
 - **La CI construye el backend**: sus pruebas se omitían en cada corrida.
 
@@ -1364,7 +1364,7 @@ errores y archivos faltantes que repone la 0.4.1.
 - **El modelo de memoria por regiones se retiró.** No podía verificarse; en
   su lugar hay ownership con destrucción automática al cerrar el ámbito. Se
   liberaron 8 palabras reservadas (ver
-  [la decisión de memoria](documentation/source/memory_decision.rst)).
+  [la decisión de memoria](docs/source/memory_decision.rst)).
 - **La versión tiene una sola fuente**: `version.py`. Antes el README, su
   traducción y la documentación decían tres versiones distintas.
 

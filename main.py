@@ -7,7 +7,7 @@ algunos comandos son:
 ``python main.py archivo.srcx``: compila y ejecuta con la configuracion establecida en suriaX_config.yaml
 ``python main.py archivo.srcx --emit--hir``: emite el hir pero no compila
 
-la logica real esta en "V0/main.py"
+la logica real esta en "compiler/main.py"
 """
 
 
@@ -19,7 +19,7 @@ import os
 import sys
 
 _ROOT = os.path.abspath(os.path.dirname(__file__))
-_V0_ROOT = os.path.join(_ROOT, "V0")
+_V0_ROOT = os.path.join(_ROOT, "compiler")
 _V0_MAIN = os.path.join(_V0_ROOT, "main.py")
 
 #Subcomandos que no deben ejecutar un archivo fuente
@@ -31,7 +31,7 @@ _NON_RUN_FLAGS = {"--check", "--init-config", "--emit-extensions",
 
 def _forward_argv(argv: list[str]) -> list[str]:
     """
-    Reenvía los argumentos al entrypoint real(V0/main.py) y añade ``--run`` por defecto
+    Reenvía los argumentos al entrypoint real(compiler/main.py) y añade ``--run`` por defecto
     cuando el usuario está compilando y ejecutando un archivo fuente
     """
     args = argv[1:]
@@ -44,7 +44,7 @@ def _forward_argv(argv: list[str]) -> list[str]:
         # ahi era un argumento mas de 'sistema.proceso.argumento(i)'
         corte = args.index("--") if "--" in args else len(args)
         args = args[:corte] + ["--run"] + args[corte:]
-    return ["V0/main.py", *args]
+    return ["compiler/main.py", *args]
 
 
 def _load_v0_main():#carga el entry point real

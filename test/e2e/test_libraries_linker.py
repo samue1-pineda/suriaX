@@ -122,7 +122,7 @@ def test_todas_las_librerias_del_repositorio_compilan():
     """Cada ``.libsrx`` de ``lib/`` pasa el frontend sin un solo diagnóstico.
 
     La librería estándar es lo primero que toca quien prueba el lenguaje, y
-    hasta la 0.1.4 hubo una (``lib/math/basic.libsrx``) que ni siquiera
+    hasta la 0.1.4 hubo una (``stdlib/math/basic.libsrx``) que ni siquiera
     parseaba: el informe público la listaba como error conocido. Los tests de
     entonces usaban librerías escritas dentro del propio test —aislamiento
     correcto para probar el LINKER, pero por eso mismo ninguno miraba las
@@ -136,10 +136,10 @@ def test_todas_las_librerias_del_repositorio_compilan():
     import subprocess
 
     repo = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-    compilador = os.path.join(repo, "V0", "main.py")
-    libs = sorted(glob.glob(os.path.join(repo, "lib", "**", "*.libsrx"),
+    compilador = os.path.join(repo, "compiler", "main.py")
+    libs = sorted(glob.glob(os.path.join(repo, "stdlib", "**", "*.libsrx"),
                             recursive=True))
-    assert libs, "no se encontró ninguna librería en lib/"
+    assert libs, "no se encontró ninguna librería en stdlib/"
 
     rotas = []
     for ruta in libs:

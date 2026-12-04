@@ -19,7 +19,7 @@ genéricos (paso 4 del análisis de paradigmas).
 - MÉTODOS GENÉRICOS (``fn f<U>`` dentro de ``@impl Caja<T>``).
 
 Todo va por ``analyze`` y no por ``helpers.error_codes``/``assert_ok``: lo
-que pasa por ``error_codes`` entra en el corpus del diferencial V0/V1
+que pasa por ``error_codes`` entra en el corpus del diferencial compiler/V1
 (``bootstrap/test_diagnosticos_v1``), y la V1 todavía no conoce esta sintaxis.
 
 Se comprueban el CÓDIGO, la POSICIÓN y que no salga NADA más.

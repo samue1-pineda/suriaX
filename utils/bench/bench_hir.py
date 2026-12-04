@@ -3,7 +3,7 @@
 
 No es un test (no falla ni pasa): es el instrumento con el que se decide si
 una optimización del emisor sirve. Existe porque la primera ronda de la
-etapa 1 (``docs/hir_schema_v2.md``) llegó a la conclusión CONTRARIA a la del
+etapa 1 (``docs/source/internals/hir_schema_v2.md``) llegó a la conclusión CONTRARIA a la del
 perfil — ``cProfile`` penaliza el código con muchas llamadas diminutas, que
 es exactamente lo que hace el emisor, y tres optimizaciones "obvias"
 resultaron ser pérdidas de entre el 5 % y el 14 % al medirlas con reloj.
@@ -26,16 +26,16 @@ import sys
 import time
 
 _REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-sys.path[:0] = [os.path.join(_REPO, "V0"), _REPO]
+sys.path[:0] = [os.path.join(_REPO, "compiler"), _REPO]
 
 from google.protobuf.descriptor import FieldDescriptor as FD  # noqa: E402
-from src.frontend.lexer import source_reader  # noqa: E402
-from src.frontend.lexer.lexer import Lexer  # noqa: E402
-from src.frontend.parser.parser import Parser  # noqa: E402
-from src.frontend.parser.typed_ast import resolve_types  # noqa: E402
-from src.frontend.semantic import analyze  # noqa: E402
-from src.HIR.emmit_IR import build_module, module_to_text, serialize  # noqa: E402
-from src.HIR.stubs import load_hir_pb2  # noqa: E402
+from suriax_lexer import source_reader  # noqa: E402
+from suriax_lexer.lexer import Lexer  # noqa: E402
+from suriax_parse.parser import Parser  # noqa: E402
+from suriax_parse.typed_ast import resolve_types  # noqa: E402
+from suriax_sema import analyze  # noqa: E402
+from suriax_hir.emmit_IR import build_module, module_to_text, serialize  # noqa: E402
+from suriax_hir.stubs import load_hir_pb2  # noqa: E402
 
 pb = load_hir_pb2()
 
@@ -189,7 +189,7 @@ def main(argv: list[str]) -> int:
             measure(os.path.basename(path), os.path.abspath(path))
         return 0
 
-    for rel in ("a.srcx", "test/web/fixtures/prog.srcx", "lib/io/stdp.libsrx"):
+    for rel in ("a.srcx", "test/web/fixtures/prog.srcx", "stdlib/io/stdp.libsrx"):
         path = os.path.join(_REPO, rel)
         if os.path.isfile(path):
             measure(rel, path)

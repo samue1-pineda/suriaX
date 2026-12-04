@@ -32,11 +32,11 @@ SISTEMA: Dict[str, Callable[..., Any]] = {
 
 REGISTRY: Dict[str, Callable[..., Any]] = {
     # primitivas base de IO: 'suriax_write' (docs/examples/io.libsrx) y
-    # '__write__' (lib/io/print.libsrx). Ambas escriben una cadena a stdout;
+    # '__write__' (stdlib/io/print.libsrx). Ambas escriben una cadena a stdout;
     # son el mismo servicio del host bajo los dos nombres del ecosistema.
     "suriax_write": _suriax_write,
     "__write__": _suriax_write,
-    # primitivas de MEMORIA (lib/mem): reserva cruda + copia de bloques, la
+    # primitivas de MEMORIA (stdlib/mem): reserva cruda + copia de bloques, la
     # base sobre la que se construye un vector SIN meter cada hook en el
     # compilador (mismo patrón prototipo+intrínseco que __write__).
     "__reserve__": _suriax_reserve,
@@ -44,7 +44,7 @@ REGISTRY: Dict[str, Callable[..., Any]] = {
     "__release__": _suriax_release,
     "__take__": _suriax_take,
     "__move__": _suriax_move,
-    # llamadas al host de 'lib/sistema'
+    # llamadas al host de 'stdlib/sistema'
     "__leer_archivo__": _read_file,
     "__escribir_archivo__": _write_file,
     "__existe__": _exists,
@@ -56,7 +56,7 @@ REGISTRY: Dict[str, Callable[..., Any]] = {
     "__salir__": _exit_now,
     "__escribir_error__": _write_stderr,
     "__tamano__": _file_size,
-    # lib/text
+    # stdlib/text
     "__trozo__": _slice,
     "__buscar__": _find,
     "__empieza__": lambda s, p: s.startswith(p),
@@ -71,11 +71,11 @@ REGISTRY: Dict[str, Callable[..., Any]] = {
     "__utf8_de_bytes__": _utf8_from_bytes,
     "__leer_bytes__": _read_bytes,
     "__escribir_bytes__": _write_bytes,
-    # lib/text: mayúsculas y clases de caracteres
+    # stdlib/text: mayúsculas y clases de caracteres
     **TEXTO,
-    # lib/sistema/rutas
+    # stdlib/sistema/rutas
     **RUTAS,
-    # lib/sistema: entrada, archivos (borrar, renombrar, fecha), comandos, tiempo
+    # stdlib/sistema: entrada, archivos (borrar, renombrar, fecha), comandos, tiempo
     **SISTEMA,
 }
 

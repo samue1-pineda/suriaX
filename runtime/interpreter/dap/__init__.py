@@ -6,7 +6,7 @@ Lo entienden VS Code, Neovim, Emacs, los IDE de JetBrains y otros, así que
 hablarlo aquí —y no dentro de una extensión— deja toda la lógica en el
 compilador y a cada editor solo el trabajo de lanzar este proceso:
 
-    python V0/main.py --dap
+    python compiler/main.py --dap
 
 Este módulo es SOLO la traducción. Cuándo parar y qué hay a la vista lo
 decide ``depurador.py``, que no sabe que existe un protocolo.

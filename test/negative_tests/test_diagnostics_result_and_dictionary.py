@@ -11,7 +11,7 @@
   ``Result`` que posee un recurso a otro nombre es ``SEM032``.
 
 Va por ``analyze`` y no por ``helpers.error_codes``/``assert_ok``: lo que
-pasa por ``error_codes`` entra en el corpus del diferencial V0/V1, y la V1
+pasa por ``error_codes`` entra en el corpus del diferencial compiler/V1, y la V1
 no conoce los enums genéricos ni las lambdas. Se comprueban el CÓDIGO, la
 POSICIÓN y que no salga NADA más.
 """

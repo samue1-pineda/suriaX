@@ -343,7 +343,7 @@ private:
     // bloque de 'int' ES un 'int64_t[]'—.
     RunStatus call_cpp(const Inst& inst, Frame& frame);
 
-    // Las llamadas al HOST de 'lib/sistema': archivos, argumentos y salida.
+    // Las llamadas al HOST de 'stdlib/sistema': archivos, argumentos y salida.
     // El contrato es el del interprete ('runtime/interpreter/intrinsics.py'),
     // letra por letra, porque un programa no puede notar en que motor corre:
     //   - UTF-8 sin traducir los fines de linea (modo binario);
@@ -357,7 +357,7 @@ private:
     // Cuantos code points hay en los primeros 'bytes' bytes.
     static std::size_t chars_until(const std::string& s, std::size_t bytes);
 
-    // Las primitivas de 'lib/text'. El contrato es el del interprete
+    // Las primitivas de 'stdlib/text'. El contrato es el del interprete
     // ('runtime/interpreter/intrinsics.py'): indices en CARACTERES, y los
     // mismos mensajes en las mismas excepciones.
     bool text_call(const std::string& nombre, const Inst& inst,

@@ -7,7 +7,7 @@
    - 'not' y comparaciones
    - variables declaradas DENTRO de un bucle (se reinicializan cada vuelta)
 
- Se regenera con:  python V0/main.py control.srcx --emit-hir
+ Se regenera con:  python compiler/main.py control.srcx --emit-hir
 -/
 
 #from io #import stdp

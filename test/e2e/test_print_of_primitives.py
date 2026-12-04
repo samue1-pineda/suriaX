@@ -65,7 +65,7 @@ def test_the_hir_carries_print_of_a_primitive_as_a_hook_of_the_primitive():
         with open(src, "w", encoding="utf-8") as fh:
             fh.write("fn main() -> int {\n    print(5);\n    return 0;\n}\n")
         out = os.path.join(tmp, "prog.txt")
-        proc = subprocess.run([sys.executable, os.path.join(root, "V0", "main.py"),
+        proc = subprocess.run([sys.executable, os.path.join(root, "compiler", "main.py"),
                                src, "--hir-pretty", out],
                               capture_output=True, text=True, encoding="utf-8",
                               errors="replace", cwd=tmp, timeout=120)

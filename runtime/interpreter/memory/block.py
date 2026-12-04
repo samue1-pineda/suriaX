@@ -9,7 +9,7 @@ casos especiales en el evaluator).
 
 Es DELIBERADAMENTE mínimo: reservar, indexar y copiar. No hay realloc, ni
 crecer en sitio, ni layout por bytes — eso lo aporta una librería de vector
-ENCIMA de estas primitivas (``lib/mem`` + ``__reserve__``/``__copy__``), y el
+ENCIMA de estas primitivas (``stdlib/mem`` + ``__reserve__``/``__copy__``), y el
 layout real de memoria es cosa del backend/MIR, no del tree-walk. El
 intérprete solo necesita que las celdas existan y sean direccionables.
 """

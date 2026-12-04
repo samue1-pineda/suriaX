@@ -1,7 +1,7 @@
 /**
  * Diagnósticos del backend web — códigos `WEBxxx`.
  *
- * Misma disciplina que `V0/error_handler/`: cada regla tiene un CÓDIGO
+ * Misma disciplina que `compiler/suriax_errors/`: cada regla tiene un CÓDIGO
  * estable, un mensaje accionable y una posición. Ninguna fase del backend
  * web lanza por construcciones del programa: **acumula** diagnósticos y
  * devuelve `(resultado | null, diagnósticos)`, igual que

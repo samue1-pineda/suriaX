@@ -7,7 +7,7 @@ from typing import Any, Dict
 from ..errors import FileAccessError
 
 
-# --- lib/sistema/entrada: la entrada estándar ------------------------------- #
+# --- stdlib/sistema/entrada: la entrada estándar ------------------------------- #
 # Se lee como BYTES y se decodifica como UTF-8 aquí, no con la codificación
 # de la consola: la misma regla que un archivo, en cualquier máquina. Un fin
 # de línea '\r\n' o '\n' no forma parte de la línea.

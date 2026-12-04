@@ -10,10 +10,10 @@ from typing import Any, Dict, Optional, Tuple
 #:
 #: ``int`` es de 64 bits por definición del lenguaje y ``char`` es UN code
 #: point (no un byte), así que van a ``int64`` y ``uint32``. Esta tabla tiene
-#: que decir lo mismo que la de ``htims/utils/cxx.py``, que genera el
+#: que decir lo mismo que la de ``compiler/suriax_htims/utils/cxx.py``, que genera el
 #: prototipo C++ que el usuario implementa: son los dos lados del mismo
 #: contrato. No se importa la una a la otra porque ``htims`` no puede depender
-#: del runtime (ver ``htims/readme.md``, *Fronteras*); un test compara las dos.
+#: del runtime (ver ``compiler/suriax_htims/readme.md``, *Fronteras*); un test compara las dos.
 _CTYPES: Dict[int, Any] = {}
 
 

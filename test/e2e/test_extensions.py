@@ -137,7 +137,7 @@ def test_una_extension_con_python_roto_aborta_con_ext011():
 
 def test_compilar_no_ejecuta_el_python_del_usuario():
     """El mismo contrato que el test unitario, pero por el camino real:
-    ``python V0/main.py juego.srcx`` no importa nada del proyecto."""
+    ``python compiler/main.py juego.srcx`` no importa nada del proyecto."""
     files = _project(**{"extensions/calls/physics.py":
                         'from htims import hook\n'
                         "open('EJECUTADO', 'w').write('boom')\n"

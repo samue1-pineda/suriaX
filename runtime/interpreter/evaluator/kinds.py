@@ -10,7 +10,7 @@ _PRINTABLE_PRIMITIVES = frozenset({"int", "float", "bool", "char", "str", "byte"
 
 def _void_kind_value() -> int:
     """El valor de ``TypeKind.VOID``, leído del esquema (no cableado)."""
-    from V0.src.HIR.stubs import load_hir_pb2
+    from suriax_hir.stubs import load_hir_pb2
     return load_hir_pb2().TypeKind.Value("VOID")
 
 

@@ -100,7 +100,7 @@ def test_variadic_print_compiles_with_primitives_and_print_hooks():
 def test_variadic_print_is_decomposed_into_single_argument_prints():
     """El HIR no cambia: la semantica lo descompone en 'print' de UN
     argumento separados por 'print(" ")'; la VM y el web no ven nada nuevo."""
-    from include import ast_nodes as ast
+    from suriax_ast import ast_nodes as ast
     program, _, errors = analyze(_main("    var int n = 4;\n    print(\"n:\", n);\n"))
     assert errors == []
     main = next(i for i in program.items if getattr(i, "name", "") == "main")

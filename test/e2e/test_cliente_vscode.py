@@ -79,7 +79,7 @@ def test_el_cliente_traduce_el_servidor_a_la_api_del_editor():
     assert error["range"]["start"] == _posicion(roto, "nada"), error
 
     assert "fn doble(int n) -> int" in visto["hover"]["valor"], visto["hover"]
-    assert visto["definicion"]["uri"].endswith("/lib/io/stdp.libsrx"), visto["definicion"]
+    assert visto["definicion"]["uri"].endswith("/stdlib/io/stdp.libsrx"), visto["definicion"]
     # los tipos del LSP empiezan en 1 y los de VS Code en 0: Function es 11
     assert [(s["name"], s["kind"]) for s in visto["simbolos"]] == [("doble", 11), ("main", 11)]
     assert visto["simbolos"][1]["children"] == ["a"]

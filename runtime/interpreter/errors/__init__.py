@@ -1,6 +1,6 @@
 """Errores de RUNTIME del intérprete (``ARQUITECTURA.md`` — módulo ``errors.py``).
 
-Jerarquía propia, separada de ``V0/error_handler`` (esos son errores de
+Jerarquía propia, separada de ``compiler/suriax_errors`` (esos son errores de
 COMPILACIÓN): aquí el programa ya validó estáticamente y falla EJECUTANDO —
 la red de la que caen los casos que el análisis conservador no ve
 (use-after-move a través de ramas, use-after-free, null deref...).

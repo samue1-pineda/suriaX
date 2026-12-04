@@ -17,7 +17,7 @@ import os
 import sys
 
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-_V0 = os.path.join(_REPO_ROOT, "V0")
+_V0 = os.path.join(_REPO_ROOT, "compiler")
 for _p in (_REPO_ROOT, _V0):
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -44,10 +44,10 @@ fn main() -> int {
 
 
 def _module(source: str = _PROGRAMA):
-    from src.frontend.parser.parser import Parser
-    from src.frontend.parser.typed_ast import resolve_types
-    from src.frontend.semantic import analyze
-    from src.HIR.emmit_IR import build_module
+    from suriax_parse.parser import Parser
+    from suriax_parse.typed_ast import resolve_types
+    from suriax_sema import analyze
+    from suriax_hir.emmit_IR import build_module
 
     tokens, lex_errors = lex(source)
     assert not lex_errors, [e.code for e in lex_errors]

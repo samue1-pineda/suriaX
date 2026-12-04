@@ -1,6 +1,6 @@
 // Lector del HIR en C++ — la ENTRADA del backend nativo.
 //
-// Es el paso 3 de 'V0/src/HIR/PROTOBUF_BRIDGE.md' secc. 4: un lector que
+// Es el paso 3 de 'compiler/suriax_hir/PROTOBUF_BRIDGE.md' secc. 4: un lector que
 // valide 'schema_version', reconstruya la tabla de simbolos y recorra el
 // arbol con un 'switch' exhaustivo por 'oneof'. Su proposito no es ejecutar
 // nada — eso es del MIR y de la VM, que no existen todavia — sino CONGELAR
@@ -33,7 +33,7 @@
 #include <utility>
 #include <vector>
 
-// El modelo del HIR: GENERADO desde hir.proto por backend/tools/gen_hir_cpp.py
+// El modelo del HIR: GENERADO desde hir.proto por utils/gen_hir_cpp.py
 // (sin libprotobuf; misma API que las clases de protoc).
 #include "suriax/hir/hir_modelo.hpp"
 
@@ -58,7 +58,7 @@ bool schema_supported(std::uint32_t version);
 // Lleva EN SITIO un Module del esquema 1 a la forma de hoy: construye el pool
 // ('Module.types', entrada 0 = sin tipo) desde los tipos inline y pone cada
 // indice en su sitio ('type_id' y hermanos), quitando los inline. Mismo
-// resultado y mismo orden de pool que 'V0/src/HIR/schema_v1.normalize_v1'.
+// resultado y mismo orden de pool que 'compiler/suriax_hir/schema_v1.normalize_v1'.
 // 'schema_version' se conserva en 1 (dice que se leyo).
 //
 // Devuelve false, con el porque en 'error', si el archivo mezcla los dos

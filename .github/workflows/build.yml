@@ -16,14 +16,14 @@ on:
     branches: [main]
     paths:
       - "CMakeLists.txt"
-      - "CMake/**"
+      - "cmake/**"
       - "runtime/**"
       - "version.py"
       - ".github/workflows/build.yml"
   pull_request:
     paths:
       - "CMakeLists.txt"
-      - "CMake/**"
+      - "cmake/**"
       - "runtime/**"
       - "version.py"
   workflow_dispatch:
@@ -131,10 +131,10 @@ jobs:
           mkdir -p "dist/$raiz"
           # Lo que hace falta para COMPILAR Y EJECUTAR, y nada más: ni el
           # historial, ni las pruebas, ni los volcados de trabajo.
-          for d in V0 runtime lib config htims docs documentation/source; do
+          for d in V0 runtime lib config htims docs docs/source; do
             [ -e "$d" ] && cp -r --parents "$d" "dist/$raiz/"
           done
-          cp version.py LICENSE README.md README_ES.md FLAGS.md how_to_run.md \
+          cp version.py LICENSE README.md README_ES.md docs/source/flags.md docs/source/getting_started.md \
              ARCHITECTURE.md CMakeLists.txt "dist/$raiz/"
           cp -r CMake "dist/$raiz/"
           mkdir -p "dist/$raiz/nativo" && cp -r nativo/* "dist/$raiz/nativo/" || true
@@ -160,7 +160,7 @@ jobs:
           #from io #import stdp
           stdp.println("hola desde el paquete");
           EOF
-          python V0/main.py hola.srcx
+          python compiler/main.py hola.srcx
           echo "el paquete compila por su cuenta"
 
       - name: Guardar el paquete

@@ -5,7 +5,7 @@
 // este consumidor entiende el mismo '.phir' que los otros dos, y por eso sus
 // dos vistas son byte-identicas a las de Python:
 //
-//   --pretty   ==  python V0/main.py <fuente> --emit-hir --hir-pretty
+//   --pretty   ==  python compiler/main.py <fuente> --emit-hir --hir-pretty
 //   --summary  ==  python runtime/interpreter/main.py <archivo>.phir
 //
 // Compararlas es el diferencial ENTRE CONSUMIDORES de 'test/backend/test_backend_cpp_*.py'.
@@ -70,7 +70,7 @@ bool leer_tamano(const std::string& texto, std::uint64_t& n, std::string& error)
 constexpr char kUsage[] =
     "uso: suriax-hir <archivo.phir> [opciones]\n"
     "\n"
-    "Lee un .phir emitido por el frontend (python V0/main.py <fuente> "
+    "Lee un .phir emitido por el frontend (python compiler/main.py <fuente> "
     "--emit-hir),\n"
     "valida su esquema fail-fast y muestra que contiene.\n"
     "\n"

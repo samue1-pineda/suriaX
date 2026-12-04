@@ -110,7 +110,7 @@ def test_un_error_en_el_cpp_apunta_al_srcx_del_usuario():
 def test_un_target_desconocido_se_rechaza_con_su_unidad():
     """Solo 'cpp' viaja a este backend. Un target que no conoce se rechaza en
     vez de escribirse en un archivo que luego no compila."""
-    from V0.src.HIR.stubs import load_hir_pb2
+    from suriax_hir.stubs import load_hir_pb2
 
     def comprobar(binario, phir, tmp):
         pb = load_hir_pb2()

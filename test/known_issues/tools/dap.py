@@ -1,6 +1,6 @@
 import json, subprocess, sys, threading, queue, os
 prog = os.path.abspath(sys.argv[1]); linea = int(sys.argv[2]); flags = sys.argv[3:]
-p = subprocess.Popen([sys.executable, "V0/main.py", "--dap"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+p = subprocess.Popen([sys.executable, "compiler/main.py", "--dap"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 q = queue.Queue()
 def lector():
     while True:

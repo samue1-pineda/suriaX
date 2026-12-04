@@ -1,6 +1,6 @@
 """e2e/servidor_lsp — el servidor de lenguaje, como lo ve un editor.
 
-Se lanza ``python V0/main.py --lsp`` como lo lanzaría un editor y se le habla
+Se lanza ``python compiler/main.py --lsp`` como lo lanzaría un editor y se le habla
 LSP por sus tuberías. Lo que dice cada respuesta lo decide el índice del
 compilador (``test/unit/test_lsp_index.py``); aquí se prueba lo que solo
 existe con dos procesos: que el buffer SIN GUARDAR es lo que se analiza, que
@@ -21,7 +21,7 @@ import textwrap
 import threading
 
 _REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-for _p in (_REPO, os.path.join(_REPO, "V0")):
+for _p in (_REPO, os.path.join(_REPO, "compiler")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -52,7 +52,7 @@ class _Sesion:
     def __init__(self, carpeta: str, orden=None) -> None:
         self.carpeta = carpeta
         self.proc = subprocess.Popen(
-            orden or [sys.executable, os.path.join(_REPO, "V0", "main.py"), "--lsp"],
+            orden or [sys.executable, os.path.join(_REPO, "compiler", "main.py"), "--lsp"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, cwd=carpeta)
         self._id = 0
@@ -269,8 +269,8 @@ def test_ir_a_la_definicion_en_el_archivo_y_en_una_libreria():
         ajena = sesion.pide("textDocument/definition", {
             "textDocument": {"uri": uri},
             "position": _posicion(_PROGRAMA, "println", 3)})["result"]
-        assert ajena["uri"].endswith("/lib/io/stdp.libsrx"), ajena
-        with open(os.path.join(_REPO, "lib", "io", "stdp.libsrx"), encoding="utf-8") as fh:
+        assert ajena["uri"].endswith("/stdlib/io/stdp.libsrx"), ajena
+        with open(os.path.join(_REPO, "stdlib", "io", "stdp.libsrx"), encoding="utf-8") as fh:
             linea = fh.read().splitlines()[ajena["range"]["start"]["line"]]
         inicio, fin = ajena["range"]["start"]["character"], ajena["range"]["end"]["character"]
         assert linea[inicio:fin] == "println", linea
@@ -329,7 +329,7 @@ def test_completar_tras_un_punto_aunque_el_archivo_no_parsee():
 _ROMPE = textwrap.dedent("""\
     import sys
     sys.path[:0] = [{v0!r}, {repo!r}]
-    from driver import inspect as canal
+    from suriax_driver import inspect as canal
     original = canal.emit_index
 
     def rota(ruta, **kw):
@@ -357,7 +357,7 @@ def test_un_fallo_del_compilador_no_tumba_el_servidor():
     with tempfile.TemporaryDirectory(prefix="suriax-lsp-") as tmp:
         envoltura = os.path.join(tmp, "rompe.py")
         with open(envoltura, "w", encoding="utf-8") as fh:
-            fh.write(_ROMPE.format(v0=os.path.join(_REPO, "V0"), repo=_REPO))
+            fh.write(_ROMPE.format(v0=os.path.join(_REPO, "compiler"), repo=_REPO))
 
         def comprobar(sesion):
             sesion.inicia()
@@ -440,7 +440,7 @@ def test_el_lanzador_de_la_extension_habla_con_el_mismo_servidor():
     def comprobar(sesion):
         resultado = sesion.inicia()
         assert resultado["serverInfo"]["name"] == "suriaX"
-        from include.lang_info import LANG_INFO_VERSION
+        from suriax_ast.lang_info import LANG_INFO_VERSION
         assert resultado["capabilities"]["experimental"]["suriax"]["langInfoVersion"] \
             == LANG_INFO_VERSION
         uri = sesion.abre("prog.srcx", _PROGRAMA)

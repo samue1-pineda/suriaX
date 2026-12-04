@@ -11,7 +11,7 @@ de más es que la VM corre igual el compilador autocompilado.
 Y la REPRODUCIBILIDAD: el mismo compilador da los mismos bytes en otra
 carpeta (otro nombre, otra profundidad, con espacios) y con la stdlib en otro
 lugar. Las rutas que viajan en el HIR son relativas a su raíz
-(``linker_p.resolver.ruta_publica`` en la V0, ``enlazador.ruta_publica`` en la
+(``suriax_linker.resolver.ruta_publica`` en la V0, ``enlazador.ruta_publica`` en la
 V1); antes eran absolutas y el punto fijo solo valía dentro de una carpeta.
 """
 
@@ -70,8 +70,8 @@ def _proyecto_v1(destino: str) -> None:
     """La forma canónica del proyecto de la V1 (la de ``_v1`` y la semilla)."""
     shutil.copytree(_STDLIB, os.path.join(destino, "lib"))
     for paquete in bv1._PAQUETES:
-        shutil.copytree(os.path.join(_REPO, "src", paquete), os.path.join(destino, "lib", paquete))
-    shutil.copy(os.path.join(_REPO, "src", "main.srcx"), destino)
+        shutil.copytree(os.path.join(_REPO, "selfhost", paquete), os.path.join(destino, "lib", paquete))
+    shutil.copy(os.path.join(_REPO, "selfhost", "main.srcx"), destino)
     with open(os.path.join(destino, ".suriaX_config.yaml"), "w", encoding="utf-8") as fh:
         fh.write("version: 1\ntarget: native\n")
 

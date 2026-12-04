@@ -34,7 +34,7 @@ def _vm003(phir: str, owner: str) -> str:
     return (f"VM003: '{_cargar(phir).source_file}' llama a algo que promete una "
             f"cota de '{owner}' (un 'print' de 'Print' o un metodo de un "
             "trait): la VM todavia no despacha por el tipo de la instancia. "
-            "Ejecutalo con el interprete: python V0/main.py <fuente>.srcx "
+            "Ejecutalo con el interprete: python compiler/main.py <fuente>.srcx "
             "--run interpreter")
 
 

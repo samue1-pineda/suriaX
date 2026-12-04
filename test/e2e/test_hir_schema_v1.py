@@ -27,10 +27,10 @@ import tempfile
 
 _AQUI = os.path.dirname(os.path.abspath(__file__))
 _REPO = os.path.dirname(os.path.dirname(_AQUI))
-_COMPILADOR = os.path.join(_REPO, "V0", "main.py")
+_COMPILADOR = os.path.join(_REPO, "compiler", "main.py")
 _INTERPRETE = os.path.join(_REPO, "runtime", "interpreter", "main.py")
 
-for _p in (_REPO, os.path.join(_REPO, "V0")):
+for _p in (_REPO, os.path.join(_REPO, "compiler")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -67,7 +67,7 @@ def _emitir(fuente: str, destino: str, esquema: int, *extra: str) -> str:
 
 
 def _leer_crudo(phir: str):
-    from src.HIR.stubs import load_hir_pb2
+    from suriax_hir.stubs import load_hir_pb2
     module = load_hir_pb2().Module()
     with open(phir, "rb") as fh:
         module.ParseFromString(fh.read())

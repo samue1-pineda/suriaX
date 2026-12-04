@@ -15,7 +15,7 @@ import tempfile
 from typing import List, Optional, Tuple
 
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-_V0 = os.path.join(_REPO_ROOT, "V0")
+_V0 = os.path.join(_REPO_ROOT, "compiler")
 for _p in (_REPO_ROOT, _V0):
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -80,14 +80,14 @@ def known_issue(issue_id: str, motivo: str):
 
 def lex(source: str, *, file: str = "<test>"):
     """``str`` -> ``(tokens, errores_lexicos)``."""
-    from src.frontend.lexer.lexer import Lexer
+    from suriax_lexer.lexer import Lexer
     lexer = Lexer(source, file=file)
     return lexer.tokenize(), lexer.errors
 
 
 def parse(source: str, *, file: str = "<test>"):
     """``str`` -> ``(Program, errores_sintaxis, errores_lexicos)``."""
-    from src.frontend.parser.parser import Parser
+    from suriax_parse.parser import Parser
     tokens, lex_errors = lex(source, file=file)
     parser = Parser(tokens)
     program = parser.parse()
@@ -96,7 +96,7 @@ def parse(source: str, *, file: str = "<test>"):
 
 def typed(source: str, *, file: str = "<test>"):
     """Parser + AST-tipado. Devuelve ``(Program, errores_sintaxis)``."""
-    from src.frontend.parser.typed_ast import resolve_types
+    from suriax_parse.typed_ast import resolve_types
     program, parse_errors, _ = parse(source, file=file)
     resolve_types(program)
     return program, parse_errors
@@ -108,9 +108,9 @@ def analyze(source: str, *, file: str = "<test>", source_path: Optional[str] = N
     Devuelve ``(Program, SymbolTable, todos_los_errores)`` — léxicos,
     sintácticos y semánticos concatenados en ese orden.
     """
-    from src.frontend.parser.parser import Parser
-    from src.frontend.parser.typed_ast import resolve_types
-    from src.frontend.semantic import analyze as semantic_analyze
+    from suriax_parse.parser import Parser
+    from suriax_parse.typed_ast import resolve_types
+    from suriax_sema import analyze as semantic_analyze
 
     tokens, lex_errors = lex(source, file=file)
     parser = Parser(tokens)
@@ -147,7 +147,7 @@ def assert_has_code(source: str, code: str, **kwargs) -> None:
 
 def run_source(source: str, *, args: Optional[List[str]] = None,
                name: str = "prog") -> Tuple[int, str, str]:
-    """Escribe ``source`` en un temporal, corre ``V0/main.py`` y devuelve
+    """Escribe ``source`` en un temporal, corre ``compiler/main.py`` y devuelve
     ``(exit_code, stdout, stderr)``.
 
     Cada llamada usa su propio directorio temporal (aislamiento total: los
@@ -173,13 +173,13 @@ def run_program(source: str, **kwargs) -> Tuple[int, str, str]:
 
 def run_project(files: dict, *, main: str = "main.srcx",
                 args: Optional[List[str]] = None) -> Tuple[int, str, str]:
-    """Escribe un PROYECTO entero en un temporal y corre ``V0/main.py``.
+    """Escribe un PROYECTO entero en un temporal y corre ``compiler/main.py``.
 
     ``files`` mapea ruta relativa (con ``/``, se crean los subdirectorios) a
     contenido; ``main`` es la que se compila. Es lo que hace falta para
     probar librerías y paquetes: el linker busca primero en el directorio
     del fuente y luego en ``./lib`` relativo a la raíz del proyecto, así que
-    un ``lib/io/main.libsrx`` dentro del temporal se resuelve igual que en
+    un ``stdlib/io/main.libsrx`` dentro del temporal se resuelve igual que en
     el repo — sin depender del estado real de ``lib/``.
     """
     with tempfile.TemporaryDirectory(prefix="suriax-proj-") as tmp:
@@ -259,7 +259,7 @@ def hir_binary() -> Optional[str]:
 
 def _carpeta_sanitizada(nombre: str) -> bool:
     """¿La carpeta de build es de un sanitizador? Es la convención de
-    ``CMake/README.md``: ``build-asan``, ``build-ubsan``."""
+    ``cmake/README.md``: ``build-asan``, ``build-ubsan``."""
     return "san" in nombre
 
 
@@ -309,7 +309,7 @@ def link_lib(destination: str) -> None:
     de ``lib`` escribiría en el repositorio."""
     import shutil
 
-    origen = os.path.join(_REPO_ROOT, "lib")
+    origen = os.path.join(_REPO_ROOT, "stdlib")
     enlace = os.path.join(destination, "lib")
     try:
         os.symlink(origen, enlace, target_is_directory=True)

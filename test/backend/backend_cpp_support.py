@@ -6,7 +6,7 @@ backend/backend_cpp — prueba DIFERENCIAL: lector de HIR en C++ vs. el de Pytho
 
 Un solo `.phir`, dos lectores escritos en lenguajes distintos:
 
-    python  -> runtime.interpreter.loader + V0/src/HIR/pretty/
+    python  -> runtime.interpreter.loader + compiler/suriax_hir/pretty/
     C++     -> build/bin/suriax-hir --pretty / --summary
 
 Si los dos no producen EXACTAMENTE el mismo texto, uno de los dos está
@@ -45,7 +45,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from helpers import omitir  # noqa: E402
 
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-_V0_ROOT = os.path.join(_REPO_ROOT, "V0")
+_V0_ROOT = os.path.join(_REPO_ROOT, "compiler")
 _COMPILER = os.path.join(_V0_ROOT, "main.py")
 
 #: dónde deja CMake el CLI del lector (`RUNTIME_OUTPUT_DIRECTORY`).
@@ -217,10 +217,10 @@ def _compilar(destino: str) -> str:
 
 
 def _en_el_path() -> None:
-    """Pone el repositorio y ``V0/`` donde Python los encuentre.
+    """Pone el repositorio y ``compiler/`` donde Python los encuentre.
 
     Lo llaman TODOS los que importan del compilador, y no solo ``_cargar``:
-    si solo lo hiciera uno, importar ``src.HIR.pretty`` funcionaría o no
+    si solo lo hiciera uno, importar ``suriax_hir.pretty`` funcionaría o no
     según qué prueba hubiera corrido antes.
     """
     for ruta in (_REPO_ROOT, _V0_ROOT):

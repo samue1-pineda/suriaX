@@ -9,7 +9,7 @@
  * Esta vista responde la otra pregunta. Sale del MISMO WIR, así que no es una
  * aproximación: es el mismo árbol que el emisor recorre, impreso con las
  * expresiones en línea. Es el equivalente, para esta IR, de lo que
- * `V0/src/HIR/pretty/` es para el HIR — y por el mismo motivo: un volcado
+ * `compiler/suriax_hir/pretty/` es para el HIR — y por el mismo motivo: un volcado
  * que sirve para depurar el formato rara vez sirve para leer el programa.
  *
  * Las dos vistas se mantienen juntas a propósito: si el WIR gana una forma

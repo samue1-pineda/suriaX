@@ -9,7 +9,7 @@ name: CI
 # proyecto hace por escrito:
 #
 #   1. "El compilador corre solo con la stdlib de Python": frontend, HIR e
-#      intérprete (README, how_to_run.md, ARCHITECTURE.md). Es fácil romperla
+#      intérprete (README, docs/source/getting_started.md, ARCHITECTURE.md). Es fácil romperla
 #      sin notarlo: basta un 'import yaml' en el sitio equivocado, y en local
 #      funciona porque yaml está instalado.
 #   2. "Lo que sí exige una dependencia lo dice": hoy solo '--init-config'
@@ -116,7 +116,7 @@ jobs:
       # Ese es el experimento.
       - name: Compilar y ejecutar sin instalar nada
         run: |
-          salida=$(python V0/main.py ci_programa.srcx --run)
+          salida=$(python compiler/main.py ci_programa.srcx --run)
           echo "$salida"
           echo "$salida" | grep -qF "$SALIDA_ESPERADA" || {
             echo "el programa no imprimió '$SALIDA_ESPERADA'"; exit 1; }
@@ -142,7 +142,7 @@ jobs:
                   if name.split(".")[0] in ("google", "yaml", "protobuf"):
                       raise ImportError(
                           f"el compilador importó '{name}': tiene que funcionar "
-                          "solo con la stdlib (ver how_to_run.md)")
+                          "solo con la stdlib (ver docs/source/getting_started.md)")
                   return None
 
           sys.meta_path.insert(0, Bloqueo())
@@ -179,7 +179,7 @@ jobs:
           # salir con un error CLARO (código 3, dependencia faltante), no con
           # un traceback.
           set +e
-          salida=$(python V0/main.py --init-config 2>&1)
+          salida=$(python compiler/main.py --init-config 2>&1)
           codigo=$?
           set -e
           echo "$salida"
@@ -215,7 +215,7 @@ jobs:
 
       - name: El programa compila y corre
         run: |
-          salida=$(python V0/main.py ci_programa.srcx --run)
+          salida=$(python compiler/main.py ci_programa.srcx --run)
           echo "$salida"
           echo "$salida" | grep -qF "$SALIDA_ESPERADA" || {
             echo "el programa no imprimió '$SALIDA_ESPERADA'"; exit 1; }
@@ -227,7 +227,7 @@ jobs:
           # dejara la configuracion, y una segunda copia vieja habria dado una
           # huella equivocada sin que nada avisara.
           mkdir -p huella
-          python V0/main.py ci_programa.srcx --emit-hir huella/ci_programa.srcx.phir >/dev/null
+          python compiler/main.py ci_programa.srcx --emit-hir huella/ci_programa.srcx.phir >/dev/null
           test -f huella/ci_programa.srcx.phir || { echo "no se emitio el .phir"; exit 1; }
           sha=$(sha256sum huella/ci_programa.srcx.phir | cut -d" " -f1)
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
@@ -287,7 +287,7 @@ jobs:
       # ninguna prueba de aquí lo notaría.
       - name: El JSON del lenguaje es válido y completo
         run: |
-          python V0/main.py --emit-lang-info > lang.json
+          python compiler/main.py --emit-lang-info > lang.json
           python - <<'PY'
           import json
           import sys
@@ -318,7 +318,7 @@ jobs:
       - name: El índice del LSP responde
         run: |
           printf 'fn doble(int n) -> int { return n * 2; }\nfn main() -> int { return doble(2); }\n' \
-            | python V0/main.py probe.srcx --emit-index --stdin > index.json
+            | python compiler/main.py probe.srcx --emit-index --stdin > index.json
           python - <<'PY'
           import json
           d = json.load(open("index.json", encoding="utf-8"))

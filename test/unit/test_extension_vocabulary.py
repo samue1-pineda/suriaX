@@ -1,6 +1,6 @@
 """El vocabulario que aporta el proyecto: de la declaración al ``Module``.
 
-``V0/src/frontend/semantic/extensions.py`` traduce lo que HTIMS descubrió (una
+``compiler/suriax_sema/extensions.py`` traduce lo que HTIMS descubrió (una
 firma escrita en tipos del lenguaje, dentro de un ``.py``) al vocabulario que
 la Semántica hace cumplir. Aquí se fija esa traducción y lo que acaba viajando
 en el HIR, sin pasar por la CLI ni por un directorio temporal.
@@ -12,15 +12,15 @@ import os
 import sys
 
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-_V0 = os.path.join(_REPO_ROOT, "V0")
+_V0 = os.path.join(_REPO_ROOT, "compiler")
 for _p in (_REPO_ROOT, _V0):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 sys.path.insert(0, os.path.join(_REPO_ROOT, "test"))
 
 from helpers import lex  # noqa: E402
-from htims import HookDecl  # noqa: E402
-from htims.registry import ExtensionModule, ExtensionSet  # noqa: E402
+from suriax_htims import HookDecl  # noqa: E402
+from suriax_htims.registry import ExtensionModule, ExtensionSet  # noqa: E402
 
 _PROGRAMA = """
 struct { int vy; } Body;
@@ -62,9 +62,9 @@ def _extension_set(*decls: HookDecl) -> ExtensionSet:
 
 def _compilar(source: str = _PROGRAMA, *, extensions=None):
     """Frontend completo con el vocabulario del proyecto inyectado."""
-    from src.frontend.parser.parser import Parser
-    from src.frontend.parser.typed_ast import resolve_types
-    from src.frontend.semantic import analyze
+    from suriax_parse.parser import Parser
+    from suriax_parse.typed_ast import resolve_types
+    from suriax_sema import analyze
 
     config = {"_root": "/proyecto", "_extensions": extensions}
     tokens, lex_errors = lex(source)
@@ -85,8 +85,8 @@ def test_los_tipos_declarados_se_parsean_con_la_gramatica_real():
     """No se comparan cadenas: cada tipo se resuelve con el mismo parser que
     lee un .srcx, así que los espacios sobrantes o una forma equivalente no
     cambian nada."""
-    from src.frontend.semantic.extensions import parse_declared_type
-    from include.types_ast import PRIMITIVE_TYPES
+    from suriax_sema.extensions import parse_declared_type
+    from suriax_ast.types_ast import PRIMITIVE_TYPES
 
     assert parse_declared_type("int") == PRIMITIVE_TYPES["int"]
     assert parse_declared_type("  int  ") == PRIMITIVE_TYPES["int"]
@@ -97,7 +97,7 @@ def test_los_tipos_declarados_se_parsean_con_la_gramatica_real():
 
 
 def test_una_firma_que_no_es_del_lenguaje_se_reporta():
-    from src.frontend.semantic.extensions import build_vocabulary
+    from suriax_sema.extensions import build_vocabulary
 
     specs, problemas = build_vocabulary(
         _extension_set(_declaracion(params=("Body ptr mutable", "int foo"))))
@@ -113,7 +113,7 @@ def test_un_nombre_desconocido_es_un_tipo_NOMINAL_valido():
     se rechaza aquí — se rechaza cuando el .srcx intente implementarla, donde
     'Entero' no existe. El error sale con posición en el fuente, que es donde
     el usuario puede arreglarlo."""
-    from src.frontend.semantic.extensions import build_vocabulary
+    from suriax_sema.extensions import build_vocabulary
 
     specs, problemas = build_vocabulary(
         _extension_set(_declaracion(params=("Body ptr mutable", "Entero"))))
@@ -122,7 +122,7 @@ def test_un_nombre_desconocido_es_un_tipo_NOMINAL_valido():
 
 
 def test_un_hook_sin_parametros_no_puede_pertenecer_a_un_tipo():
-    from src.frontend.semantic.extensions import build_vocabulary
+    from suriax_sema.extensions import build_vocabulary
 
     specs, problemas = build_vocabulary(_extension_set(_declaracion(params=())))
     assert specs == {}
@@ -130,9 +130,9 @@ def test_un_hook_sin_parametros_no_puede_pertenecer_a_un_tipo():
 
 
 def test_el_vocabulario_del_proyecto_se_suma_al_fijo():
-    from src.frontend.semantic.context import SemanticContext
-    from src.frontend.semantic.hooks import HOOK_SPECS
-    from src.frontend.semantic.symbol_table import SymbolTable
+    from suriax_sema.context import SemanticContext
+    from suriax_sema.hooks import HOOK_SPECS
+    from suriax_sema.symbol_table import SymbolTable
 
     ctx = SemanticContext(SymbolTable(),
                           config={"_extensions": _extension_set(_declaracion())})
@@ -143,9 +143,9 @@ def test_el_vocabulario_del_proyecto_se_suma_al_fijo():
 
 
 def test_una_extension_no_puede_redefinir_el_vocabulario_fijo():
-    from src.frontend.semantic.context import SemanticContext
-    from src.frontend.semantic.hooks import HOOK_SPECS
-    from src.frontend.semantic.symbol_table import SymbolTable
+    from suriax_sema.context import SemanticContext
+    from suriax_sema.hooks import HOOK_SPECS
+    from suriax_sema.symbol_table import SymbolTable
 
     intruso = _declaracion(name="__print__", params=("Body ptr",))
     ctx = SemanticContext(SymbolTable(),
@@ -161,7 +161,7 @@ def test_una_extension_no_puede_redefinir_el_vocabulario_fijo():
 def test_con_la_extension_el_hook_se_registra():
     _program, table, errors = _compilar(extensions=_extension_set(_declaracion()))
     assert not errors, [f"{e.code}: {e.message}" for e in errors]
-    from src.frontend.semantic.hooks import HookKind
+    from suriax_sema.hooks import HookKind
     símbolo = table.lookup_hook("Body", HookKind.EXTENDED, name="__gravity__")
     assert símbolo is not None
     assert símbolo.hook_module == "physics"
@@ -191,7 +191,7 @@ def test_la_clave_del_registro_distingue_dos_hooks_del_mismo_tipo():
 # --------------------------------------------------------------------------- #
 
 def test_el_hir_lleva_nombre_y_procedencia():
-    from src.HIR.emmit_IR import build_module
+    from suriax_hir.emmit_IR import build_module
 
     program, table, errors = _compilar(extensions=_extension_set(_declaracion()))
     assert not errors
@@ -204,14 +204,14 @@ def test_el_hir_lleva_nombre_y_procedencia():
     assert entrada.owner_type == "Body"
     assert entrada.hook_name == "__gravity__"
     assert entrada.extension == "physics"
-    from src.HIR.stubs import load_hir_pb2
+    from suriax_hir.stubs import load_hir_pb2
     assert entrada.kind == load_hir_pb2().HookKind.Value("EXTENDED")
 
 
 def test_la_llamada_referencia_el_hook_por_su_nombre():
     """El ``HookRef`` del nodo tiene que llevar el nombre: sin él, dos hooks
     de usuario del mismo tipo serían la misma referencia."""
-    from src.HIR.emmit_IR import build_module
+    from suriax_hir.emmit_IR import build_module
 
     program, table, errors = _compilar(extensions=_extension_set(_declaracion()))
     assert not errors

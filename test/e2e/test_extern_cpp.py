@@ -24,7 +24,7 @@ _REPO = os.path.dirname(os.path.dirname(os.path.dirname(
 if _REPO not in sys.path:
     sys.path.insert(0, _REPO)
 
-_COMPILER = os.path.join(_REPO, "V0", "main.py")
+_COMPILER = os.path.join(_REPO, "compiler", "main.py")
 
 
 def _hay_cxx() -> bool:
@@ -193,13 +193,13 @@ def test_las_banderas_cambian_la_construccion_y_no_se_cachea_de_mas():
 
 
 def test_la_tabla_de_tipos_dice_lo_mismo_que_la_de_htims():
-    """Son los dos lados del mismo contrato: 'htims/utils/cxx.py' genera el
+    """Son los dos lados del mismo contrato: 'compiler/suriax_htims/utils/cxx.py' genera el
     prototipo C++ que el usuario implementa y este módulo lo llama. No se
     importan entre sí (htims no puede depender del runtime), así que la
     frontera la paga esta prueba."""
     import ctypes
 
-    from htims.utils import cxx as htims_cxx
+    from suriax_htims.utils import cxx as htims_cxx
     from runtime import extern_cpp
 
     esperado = {

@@ -17,14 +17,14 @@ import sys
 from types import SimpleNamespace
 
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-_V0 = os.path.join(_REPO_ROOT, "V0")
+_V0 = os.path.join(_REPO_ROOT, "compiler")
 for _p in (_REPO_ROOT, _V0):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
 from runtime.interpreter.hook.dispatch import (hook_key, index_hooks,  # noqa: E402
                                                ref_key, type_key)
-from src.HIR.stubs import load_hir_pb2  # noqa: E402
+from suriax_hir.stubs import load_hir_pb2  # noqa: E402
 
 
 def _pb():
@@ -70,7 +70,7 @@ def test_los_campos_del_hook_de_usuario_son_aditivos():
     la clave del vocabulario fijo.
 
     (El esquema sí subió a 2 después, pero por otra razón — el pool de tipos,
-    ver ``docs/hir_schema_v2.md``. Estos campos no participaron de esa ruptura.)
+    ver ``docs/source/internals/hir_schema_v2.md``. Estos campos no participaron de esa ruptura.)
     """
     pb = _pb()
     modulo = pb.Module(schema_version=2)

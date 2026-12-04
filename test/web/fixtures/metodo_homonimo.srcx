@@ -2,7 +2,7 @@
 // llamada 'distancia(5)' es la funcion (main devuelve 105), nunca el metodo.
 // La funcion va ANTES: un indice por nombre en el que el ultimo pisa al
 // anterior se quedaba con el metodo.
-// Se regenera con: python V0/main.py metodo_homonimo.srcx --emit-hir metodo_homonimo.phir
+// Se regenera con: python compiler/main.py metodo_homonimo.srcx --emit-hir metodo_homonimo.phir
 
 fn distancia(int x) -> int { return x + 100; }
 

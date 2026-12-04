@@ -60,7 +60,7 @@ un *differential test*: el backend C++ y el de Python dan idéntica salida.
 Requiere `pybind11` y CMake ≥ 3.20, con el MISMO Python del intérprete.
 
 El build es **único para todo el repo** (ya no hay un `CMakeLists.txt` por
-módulo: ver [`CMake/README.md`](../../CMake/README.md)), y se lanza desde la
+módulo: ver [`cmake/README.md`](../../CMake/README.md)), y se lanza desde la
 raíz:
 
 ```bash

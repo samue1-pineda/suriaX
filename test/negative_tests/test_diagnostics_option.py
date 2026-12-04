@@ -40,7 +40,7 @@ def _expect(source: str, expected: list) -> None:
 def assert_ok(source: str) -> None:
     """Compila sin ningún diagnóstico. Va por ``analyze`` y no por
     ``helpers.assert_ok`` a propósito: lo que pasa por ``error_codes`` entra
-    en el corpus del diferencial V0/V1 (``bootstrap/test_diagnosticos_v1``),
+    en el corpus del diferencial compiler/V1 (``bootstrap/test_diagnosticos_v1``),
     y la V1 todavía no conoce ``??``, ``case v`` ni los enums genéricos (la
     V1 se pone al día después, decisión del mantenedor)."""
     _expect(source, [])

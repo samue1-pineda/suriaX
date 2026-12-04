@@ -29,7 +29,7 @@ RunStatus Machine::host_call(const Inst& inst, Frame& frame) {
         if (inst.dst != kNoReg) frame.regs[inst.dst].i = 0;
         return RunStatus{};
     }
-    // Las primitivas de MEMORIA ('lib/mem'). La VM es el host aqui, y su
+    // Las primitivas de MEMORIA ('stdlib/mem'). La VM es el host aqui, y su
     // monton es el asignador: un bloque de n celdas es un objeto de n
     // campos, el mismo que usa un struct. No son instrucciones del MIR a
     // proposito — ver 'GetIndex' en 'mir.hpp'.

@@ -6,7 +6,7 @@
 # Ninguno es dependencia del compilador (corre con la biblioteca estándar):
 # - requirements.txt: desarrollo (protobuf para comparar el códec, pybind11,
 #   pyyaml). La CI instala con '-c requirements.txt'.
-# - documentation/requirements.txt: Sphinx (docs.yml, con Python 3.12; una
+# - docs/requirements.txt: Sphinx (docs.yml, con Python 3.12; una
 #   versión que exija 3.13 obliga a subir también el workflow).
 #
 # Un PR de Dependabot NO se fusiona sin mirar que la CI pase: subir una
@@ -20,7 +20,7 @@ updates:
     open-pull-requests-limit: 5
 
   - package-ecosystem: "pip"
-    directory: "/documentation"
+    directory: "/docs"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5

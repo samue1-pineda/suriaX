@@ -20,6 +20,6 @@ exclude =
     web,
     venv,
     .venv,
-    V0/src/HIR/gen,
-    documentation/build,
+    compiler/suriax_hir/gen,
+    docs/build,
     suriax-*

@@ -1,6 +1,6 @@
 """El compilador se puede usar SIN la línea de comandos.
 
-Es la razón por la que existe ``V0/driver/``: cuando suriniX traiga
+Es la razón por la que existe ``compiler/suriax_driver/``: cuando suriniX traiga
 ``suri run --args``, tiene que poder reutilizar el pipeline entero en vez de
 invocar al proceso o reimplementarlo. Estos tests fijan esa frontera, que de
 otro modo se erosiona sola —basta un ``print`` de más dentro del pipeline
@@ -16,7 +16,7 @@ import tempfile
 from contextlib import redirect_stderr, redirect_stdout
 
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-for _p in (_REPO_ROOT, os.path.join(_REPO_ROOT, "V0")):
+for _p in (_REPO_ROOT, os.path.join(_REPO_ROOT, "compiler")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -24,7 +24,7 @@ _PROGRAMA = "fn main() -> int {\n    var int x = 21;\n    return x + x;\n}\n"
 
 
 def _compilar(fuente: str, **kwargs):
-    from driver import CompileOptions, compile_source
+    from suriax_driver import CompileOptions, compile_source
 
     with tempfile.TemporaryDirectory(prefix="suriax-driver-") as tmp:
         ruta = os.path.join(tmp, "prog.srcx")
@@ -36,6 +36,20 @@ def _compilar(fuente: str, **kwargs):
             return compile_source(ruta, CompileOptions(**kwargs))
         finally:
             os.chdir(cwd)
+
+
+def _raices_importadas(ruta: str) -> set:
+    """Los paquetes raíz que importa un archivo (por su AST, no por texto)."""
+    import ast
+    with open(ruta, encoding="utf-8") as fh:
+        arbol = ast.parse(fh.read(), filename=ruta)
+    raices = set()
+    for nodo in ast.walk(arbol):
+        if isinstance(nodo, ast.Import):
+            raices.update(a.name.split(".")[0] for a in nodo.names)
+        elif isinstance(nodo, ast.ImportFrom) and nodo.level == 0 and nodo.module:
+            raices.add(nodo.module.split(".")[0])
+    return raices
 
 
 def test_compilar_no_imprime_nada():
@@ -84,22 +98,25 @@ def test_el_driver_no_ejecuta_por_su_cuenta():
 
 def test_el_driver_no_depende_de_la_cli():
     """La dependencia va en un solo sentido: 'cli' usa 'driver', nunca al revés."""
-    import driver
+    import suriax_driver as driver
 
     raiz = os.path.dirname(os.path.abspath(driver.__file__))
-    for nombre in sorted(os.listdir(raiz)):
-        if not nombre.endswith(".py"):
-            continue
-        with open(os.path.join(raiz, nombre), encoding="utf-8") as fh:
-            fuente = fh.read()
-        assert "import cli" not in fuente and "from cli" not in fuente, (
-            f"driver/{nombre} importa la CLI: la frontera va en un solo sentido")
+    revisados = 0
+    for carpeta, dirs, nombres in os.walk(raiz):
+        dirs[:] = [d for d in dirs if d != "__pycache__"]
+        for nombre in sorted(n for n in nombres if n.endswith(".py")):
+            ruta = os.path.join(carpeta, nombre)
+            revisados += 1
+            assert "suriax_cli" not in _raices_importadas(ruta), (
+                f"{os.path.relpath(ruta, raiz)} importa la CLI: la frontera va "
+                "en un solo sentido")
+    assert revisados, f"no se encontró ningún .py en {raiz}"
 
 
 def test_el_driver_no_imprime_en_su_codigo():
     """Guarda estructural: un 'print' dentro del driver rompe el contrato
     aunque ningún test lo ejecute (una rama poco frecuente, por ejemplo)."""
-    import driver
+    import suriax_driver as driver
 
     raiz = os.path.dirname(os.path.abspath(driver.__file__))
     culpables = []

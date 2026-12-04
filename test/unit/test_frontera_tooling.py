@@ -12,7 +12,7 @@ otra herramienta sin arrastrar esas decisiones — y el playground y ``suri``
 ya son dos consumidores que lo embeben.
 
 Se comprueba sobre el CÓDIGO FUENTE, no importando nada: es el mismo método
-que protege la frontera de ``htims/`` (``test_htims_no_importa_el_frontend``),
+que protege la frontera de ``compiler/suriax_htims/`` (``test_htims_no_importa_el_frontend``),
 y funciona aunque el módulo cruzado no se pueda importar en esta máquina.
 
 La lista de cruces conocidos solo puede ENCOGER. Añadir uno nuevo rompe esta
@@ -30,18 +30,15 @@ _REPO = os.path.dirname(os.path.dirname(os.path.dirname(
 
 #: Lo que ES el compilador: convierte fuente en artefactos.
 _COMPILADOR = (
-    os.path.join("V0", "src"),
-    os.path.join("V0", "driver"),
-    os.path.join("V0", "include"),
-    os.path.join("V0", "error_handler"),
+    *(os.path.join("compiler", f"suriax_{paquete}") for paquete in (
+        "lexer", "parse", "sema", "hir", "linker", "driver", "ast", "errors", "htims")),
     "runtime",
-    "htims",
 )
 
 #: Lo que es TOOLING (suriniX): todo lo que rodea a compilar. ``tooling``
 #: son las integraciones con editores (el servidor de lenguaje de
 #: ``tooling/lsp``): importan los canales del driver, nunca al revés.
-_TOOLING = ("config", "cli", "suri", "playground", "tooling")
+_TOOLING = ("suriax_config", "suriax_cli", "suri", "playground", "tooling")
 
 #: Cruces que ya existían cuando se declaró la frontera, con lo que hace
 #: falta para cerrarlos. Es una lista que solo puede ENCOGER: es a la vez la
@@ -49,7 +46,7 @@ _TOOLING = ("config", "cli", "suri", "playground", "tooling")
 _CONOCIDOS = {
     # el paquete 'driver/pipeline/' concentra el cruce en UN archivo: los
     # demás importan 'compilerconfig' desde él (import relativo)
-    os.path.join("V0", "driver", "pipeline", "tooling_bridge.py"): (
+    os.path.join("compiler", "suriax_driver", "pipeline", "tooling_bridge.py"): (
         "el driver lee el yaml y escribe los volcados por su cuenta; "
         "cerrarlo es que reciba la configuración ya cargada y un destino "
         "para sus volcados"
@@ -61,8 +58,9 @@ def _archivos_del_compilador():
     """Los ``.py`` del compilador, con su ruta relativa al repositorio."""
     for base in _COMPILADOR:
         raiz = os.path.join(_REPO, base)
-        if not os.path.isdir(raiz):
-            continue
+        # una carpeta que ya no existe no se salta: dejaría de vigilarse sin
+        # que nada lo dijera
+        assert os.path.isdir(raiz), f"no existe {raiz}: actualiza _COMPILADOR"
         for carpeta, dirs, nombres in os.walk(raiz):
             dirs[:] = [d for d in dirs if d != "__pycache__"]
             for nombre in sorted(n for n in nombres if n.endswith(".py")):
@@ -135,7 +133,7 @@ def test_el_tooling_si_puede_conocer_al_compilador():
     'driver.artifacts.collect()' y no analiza nada por su cuenta. Que ESA
     dirección exista es lo que hace que la frontera valga la pena.
     """
-    ruta = os.path.join(_REPO, "playground", "server.py")
+    ruta = os.path.join(_REPO, "tools", "playground", "server.py")
     assert os.path.isfile(ruta), (
         f"no existe {ruta}: si el playground se movió, esta prueba tiene que "
         "apuntar a su nueva ubicación (o a otro consumidor real del driver)")
@@ -155,8 +153,8 @@ def test_el_tooling_si_puede_conocer_al_compilador():
 # bandera el día de la mudanza, que es cuando peor se decide.
 
 def _parser():
-    sys.path.insert(0, os.path.join(_REPO, "V0"))
-    from cli.args import DUENO, build_parser
+    sys.path.insert(0, os.path.join(_REPO, "compiler"))
+    from suriax_cli.args import DUENO, build_parser
     return DUENO, build_parser()
 
 
@@ -173,7 +171,7 @@ def test_toda_bandera_tiene_dueno_declarado():
     sin_dueno = sorted(declaradas - set(dueno))
     assert not sin_dueno, (
         f"banderas sin dueño declarado: {sin_dueno}\n"
-        "Añádelas a 'DUENO' en V0/cli/args.py: lo que hace falta para "
+        "Añádelas a 'DUENO' en compiler/suriax_cli/args.py: lo que hace falta para "
         "compilar es del compilador, lo que rodea a compilar es de suriniX.")
 
 

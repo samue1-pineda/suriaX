@@ -14,7 +14,7 @@
 
 #backend / IR
 #   El HIR ya NO necesita protobuf ni protoc: se serializa a mano contra el
-#   propio hir.proto (V0/src/HIR/{schema,wire}.py). Ver PROTOBUF_BRIDGE.md
+#   propio hir.proto (compiler/suriax_hir/{schema,wire}.py). Ver PROTOBUF_BRIDGE.md
 #   secc. 2 — el motivo es que protoc y el runtime se instalan por vias
 #   distintas y tienen que ser compatibles entre si, cosa que nada garantiza.
 protobuf==7.36.2   # OPCIONAL: solo para la comprobacion cruzada del codec
@@ -27,9 +27,9 @@ pybind11==3.1.0    # bindings Python <-> C++
 # config
 pyyaml==6.0.3      # formato de compilacion (.suriaX_config.yaml)
 
-# playground (playground/server.py)
+# playground (tools/playground/server.py)
 #   El servidor NO añade dependencias: usa 'http.server' de la biblioteca
 #   estandar. Necesita node 22+ en el sistema para el panel de WebAssembly
 #   — sin node ese panel lo dice, no se queda vacio.
 #   Tampoco necesita NADA de esta lista: corre con un Python sin paquetes
-#   (ver playground/README.md).
+#   (ver tools/playground/README.md).

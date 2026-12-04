@@ -227,7 +227,7 @@ class RestrictionChecker {
       WebCode.FUNCTION_VALUE,
       `${what} usa una función como valor (tipo '${formatType(found)}'): el target ` +
         "web todavía no ejecuta funciones como valores; ejecútalo con el " +
-        "intérprete (python V0/main.py <fuente>.srcx --run interpreter)",
+        "intérprete (python compiler/main.py <fuente>.srcx --run interpreter)",
       pos,
     );
   }
@@ -246,7 +246,7 @@ class RestrictionChecker {
       WebCode.LAMBDA,
       "una lambda (una función sin nombre que lee su entorno): el target web " +
         "todavía no las ejecuta; ejecútalo con el intérprete (python " +
-        "V0/main.py <fuente>.srcx --run interpreter)",
+        "compiler/main.py <fuente>.srcx --run interpreter)",
       pos,
     );
   }

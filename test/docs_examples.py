@@ -43,22 +43,22 @@ from dataclasses import dataclass
 from typing import Iterator, List, Optional
 
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-_V0_MAIN = os.path.join(_REPO_ROOT, "V0", "main.py")
+_V0_MAIN = os.path.join(_REPO_ROOT, "compiler", "main.py")
 
-#: Raíces que se recorren. ``documentation/source`` es el sitio publicado;
+#: Raíces que se recorren. ``docs/source`` es el sitio publicado;
 #: ``source/repo`` se excluye porque son COPIAS que ``conf.py`` genera al
 #: construir — sus originales se listan aparte y se verifican una sola vez.
-_RAICES = ("documentation/source",)
+_RAICES = ("docs/source",)
 _EXCLUIDOS = ("repo",)
 
 #: Documentos del repositorio que el sitio publica tal cual (ver la tabla
-#: ``REPO_DOCS`` de ``documentation/source/conf.py``). Se verifican desde su
+#: ``REPO_DOCS`` de ``docs/source/conf.py``). Se verifican desde su
 #: ubicación real, que es donde se editan.
 _MARKDOWN = (
     "ARCHITECTURE.md",
-    "lib/HOOKS.md",
-    "htims/readme.md",
-    "docs/gramar/t_types.md",
+    "stdlib/HOOKS.md",
+    "compiler/suriax_htims/readme.md",
+    "docs/source/internals/t_types.md",
 )
 
 EJECUTA, COMPILA, OMITIDO = "ejecuta", "solo-compila", "fragmento"
@@ -213,7 +213,7 @@ class Banco:
         # el linker busca junto al fuente y en '<dir>/lib': un enlace basta y
         # evita copiar la librería estándar una vez por corrida.
         destino = os.path.join(self.dir, "lib")
-        origen = os.path.join(_REPO_ROOT, "lib")
+        origen = os.path.join(_REPO_ROOT, "stdlib")
         try:
             os.symlink(origen, destino)
         except (OSError, NotImplementedError):  # sistemas sin symlink

@@ -27,10 +27,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from helpers import omitir  # noqa: E402
 
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-# 'V0' en el path: sin el, 'src.HIR' no importa y la prueba del
+# 'compiler' en el path: sin el, 'suriax_hir' no importa y la prueba del
 # re-serializador se SALTABA en silencio (el import vivia dentro de un
 # 'try/except' que la daba por no aplicable).
-for _p in (_REPO_ROOT, os.path.join(_REPO_ROOT, "V0")):
+for _p in (_REPO_ROOT, os.path.join(_REPO_ROOT, "compiler")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 #: el CODIGO del backend web.
@@ -107,8 +107,8 @@ def test_el_reserializador_produce_protobuf_valido():
     major = _node_major()
     if major is None or major < _MIN_NODE_MAJOR:
         omitir("node no disponible para re-serializar")
-    from src.HIR.stubs import load_hir_pb2
-    from src.HIR.wire import message_to_text
+    from suriax_hir.stubs import load_hir_pb2
+    from suriax_hir.wire import message_to_text
     pb = load_hir_pb2()
 
     original = os.path.join(_WEB_TESTS, "fixtures", "calc.phir")
@@ -217,7 +217,7 @@ def _enums_del_proto() -> dict:
     """
     import re
 
-    ruta = os.path.join(_REPO_ROOT, "V0", "src", "HIR", "proto", "hir.proto")
+    ruta = os.path.join(_REPO_ROOT, "compiler", "suriax_hir", "proto", "hir.proto")
     with open(ruta, encoding="utf-8") as fh:
         texto = fh.read()
     texto = re.sub(r"//[^\n]*", "", texto)          # los comentarios estorban
@@ -278,7 +278,7 @@ def test_el_espejo_del_backend_web_coincide_con_el_proto():
             "El espejo tiene que copiar el .proto, no adelantarse a él")
 
     # los números RESERVADOS del .proto no pueden reaparecer en el espejo
-    ruta = os.path.join(_REPO_ROOT, "V0", "src", "HIR", "proto", "hir.proto")
+    ruta = os.path.join(_REPO_ROOT, "compiler", "suriax_hir", "proto", "hir.proto")
     with open(ruta, encoding="utf-8") as fh:
         crudo = re.sub(r"//[^\n]*", "", fh.read())
     for m in re.finditer(r"\benum\s+(\w+)\s*\{(.*?)\}", crudo, re.S):

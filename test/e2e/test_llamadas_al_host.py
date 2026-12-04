@@ -5,7 +5,7 @@ texto. Escribiéndolas faltaba: leer la entrada estándar (usarlas en una
 tubería), borrar y renombrar archivos y saber cuándo cambiaron (un build,
 un almacén que se compacta), lanzar otro programa (un script de build) y el
 reloj. Aquí se prueban en el intérprete, que es el motor de referencia; la
-VM y el target web todavía no las tienen (ver ``lib/LLAMADAS_AL_HOST.md``).
+VM y el target web todavía no las tienen (ver ``stdlib/LLAMADAS_AL_HOST.md``).
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ def _corre(fuente: str, *, entrada: bytes = b"", carpeta: str | None = None):
         with open(ruta, "w", encoding="utf-8") as fh:
             fh.write(fuente)
         hecho = subprocess.run(
-            [sys.executable, os.path.join(_REPO, "V0", "main.py"), ruta,
+            [sys.executable, os.path.join(_REPO, "compiler", "main.py"), ruta,
              "--run", "interpreter"],
             cwd=tmp, input=entrada, capture_output=True, env=_ENV, timeout=300)
         salida = hecho.stdout.decode("utf-8", "replace").replace("\r\n", "\n")

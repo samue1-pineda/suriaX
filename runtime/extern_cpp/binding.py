@@ -101,7 +101,7 @@ def bind(image, *, dumps_dir: str, config: Optional[dict] = None) -> Report:
         return Report()
 
     # 'toolchain' es donde el esquema del yaml pone lo que el backend C++
-    # necesita para compilar y enlazar (ver how_to_run.md): las banderas de
+    # necesita para compilar y enlazar (ver docs/source/getting_started.md): las banderas de
     # este puente son eso mismo, no una seccion nueva.
     flags = _requirements(image) + _banderas(config, "cpp")
     compilador = _compilador(config, "cpp")

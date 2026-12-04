@@ -285,7 +285,7 @@ function main(argv: readonly string[]): number {
 }
 
 /**
- * Ejecuta el artefacto generado, igual que `python V0/main.py --run` hace con
+ * Ejecuta el artefacto generado, igual que `python compiler/main.py --run` hace con
  * el intérprete. Sirve para comparar los dos: mismo programa, mismo `.phir`,
  * dos ejecutores — y la salida tiene que coincidir (lo comprueba
  * `test/e2e/test_web_wasm.py`).
@@ -329,7 +329,7 @@ async function runGenerated(argv: readonly string[]): Promise<number> {
   };
   const value = await module.run({ write: (text) => process.stdout.write(text) });
 
-  // MISMO contrato que 'python V0/main.py --run': por stdout sale SOLO lo que
+  // MISMO contrato que 'python compiler/main.py --run': por stdout sale SOLO lo que
   // el programa imprime, y el valor de 'main' es el código de salida. Así las
   // dos ejecuciones son comparables byte a byte (test/e2e/test_web_wasm.py);
   // cualquier cosa que el ejecutor tenga que contar va por stderr.

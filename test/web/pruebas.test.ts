@@ -8,7 +8,7 @@
  * del programa: la contención lo revisa igual que el resto.
  *
  * Los fixtures son bytes reales, emitidos por el compilador Python
- * (`python V0/main.py pruebas.srcx --emit-hir pruebas.phir`).
+ * (`python compiler/main.py pruebas.srcx --emit-hir pruebas.phir`).
  */
 
 import test from "node:test";

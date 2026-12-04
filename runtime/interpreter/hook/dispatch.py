@@ -8,7 +8,7 @@ construye los índices O(1) que el evaluator consulta:
  - ``(clave tipo origen, clave tipo destino) -> BoundFunction``   (__cast__)
 
 La clave de un hook es una TERNA porque el vocabulario dejó de ser cerrado:
-un hook declarado por el usuario (HTIMS, ``htims/``) llega con
+un hook declarado por el usuario (HTIMS, ``compiler/suriax_htims/``) llega con
 ``kind == EXTENDED`` y su identidad real en ``hook_name``. Los hooks del
 vocabulario fijo llevan ``name == ""`` — el enum ya los distingue — así que
 un ``.phir`` emitido antes de este cambio indexa exactamente igual.
@@ -154,7 +154,7 @@ def index_dunders(units) -> Dict[Tuple[str, str], BoundFunction]:
     pero se despachan ANTES por ``(owner, kind)`` y nunca se consultan por esta
     vía — incluirlos es inocuo. Primera unidad en registrar un par gana.
     """
-    from V0.src.HIR.stubs import load_hir_pb2
+    from suriax_hir.stubs import load_hir_pb2
     pb = load_hir_pb2()
     nominal = pb.TypeKind.Value("NOMINAL")
     wrappers = (pb.TypeKind.Value("POINTER"), pb.TypeKind.Value("NULLABLE"))

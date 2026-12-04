@@ -1,7 +1,7 @@
 name: Bootstrap (V1 contra V0)
 
 # La categoria 'bootstrap' de la suite: el lexer y el parser escritos en
-# suriaX (src/frontend/) contra los de la V0, token a token y nodo a nodo, y
+# suriaX (selfhost/frontend/) contra los de la V0, token a token y nodo a nodo, y
 # los dos corriendo como programas en la VM.
 #
 # Corre SOLO cuando cambia uno de los dos lados de la comparacion (o la VM
@@ -18,22 +18,22 @@ on:
   # push:
   #   branches: [main]
   #   paths:
-  #     - "src/frontend/**"
-  #     - "V0/src/frontend/lexer/**"
-  #     - "V0/src/frontend/parser/**"
-  #     - "V0/include/**"
-  #     - "lib/**"
+  #     - "selfhost/frontend/**"
+  #     - "compiler/suriax_lexer/**"
+  #     - "compiler/suriax_parse/**"
+  #     - "compiler/suriax_ast/**"
+  #     - "stdlib/**"
   #     - "backend/**"
   #     - "test/bootstrap/**"
   #     - "test/helpers.py"
   #     - ".github/workflows/bootstrap.yml"
   # pull_request:
   #   paths:
-  #     - "src/frontend/**"
-  #     - "V0/src/frontend/lexer/**"
-  #     - "V0/src/frontend/parser/**"
-  #     - "V0/include/**"
-  #     - "lib/**"
+  #     - "selfhost/frontend/**"
+  #     - "compiler/suriax_lexer/**"
+  #     - "compiler/suriax_parse/**"
+  #     - "compiler/suriax_ast/**"
+  #     - "stdlib/**"
   #     - "backend/**"
   #     - "test/bootstrap/**"
   #     - "test/helpers.py"

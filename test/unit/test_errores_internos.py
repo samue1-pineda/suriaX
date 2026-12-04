@@ -23,12 +23,12 @@ import sys
 import tempfile
 
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-_V0 = os.path.join(_REPO_ROOT, "V0")
+_V0 = os.path.join(_REPO_ROOT, "compiler")
 for _p in (_REPO_ROOT, _V0):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from error_handler.InternalCompilerError import InternalCompilerError  # noqa: E402
+from suriax_errors.InternalCompilerError import InternalCompilerError  # noqa: E402
 
 _PROGRAMA = "fn __write__(str s) -> void;\nfn main() -> int { return 0; };\n"
 
@@ -108,7 +108,7 @@ def test_el_informe_es_el_de_python_mas_la_fase():
 
 def test_el_catalogo_del_lenguaje_publica_ICE000():
     """``--emit-lang-info`` enumera la taxonomía de errores para el LSP."""
-    from include.lang_info import build_language_info
+    from suriax_ast.lang_info import build_language_info
     codigos = {e["code"] for e in build_language_info()["errors"]}
     assert "ICE000" in codigos, sorted(codigos)
 
@@ -118,8 +118,8 @@ def test_el_catalogo_del_lenguaje_publica_ICE000():
 # --------------------------------------------------------------------------- #
 
 def test_el_driver_convierte_un_fallo_inesperado_en_ICE_con_su_fase():
-    from driver import CompileOptions, compile_source
-    from src.frontend.parser import typed_ast
+    from suriax_driver import CompileOptions, compile_source
+    from suriax_parse import typed_ast
 
     with tempfile.TemporaryDirectory(prefix="suriax-ice-") as tmp:
         ruta = _fuente_temporal(tmp, _PROGRAMA.encode())
@@ -135,7 +135,7 @@ def test_el_driver_convierte_un_fallo_inesperado_en_ICE_con_su_fase():
 
 
 def test_execute_convierte_un_fallo_del_interprete_en_ICE():
-    from driver import CompileOptions, compile_source, execute
+    from suriax_driver import CompileOptions, compile_source, execute
     from runtime.interpreter import interpreter
 
     with tempfile.TemporaryDirectory(prefix="suriax-ice-") as tmp:
@@ -158,9 +158,9 @@ def test_execute_convierte_un_fallo_del_interprete_en_ICE():
 # --------------------------------------------------------------------------- #
 
 def test_la_cli_muestra_el_ICE_y_sale_con_6():
-    from cli import main
-    from driver import EXIT_INTERNAL_ERROR
-    from src.frontend.parser import typed_ast
+    from suriax_cli import main
+    from suriax_driver import EXIT_INTERNAL_ERROR
+    from suriax_parse import typed_ast
 
     assert EXIT_INTERNAL_ERROR == 6
     with tempfile.TemporaryDirectory(prefix="suriax-ice-") as tmp:
@@ -168,7 +168,7 @@ def test_la_cli_muestra_el_ICE_y_sale_con_6():
         err, out = io.StringIO(), io.StringIO()
         with _sustituido(typed_ast, "resolve_types", _lanza), \
                 contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
-            codigo = main(["V0/main.py", ruta])
+            codigo = main(["compiler/main.py", ruta])
     assert codigo == 6, (codigo, err.getvalue())
     assert "Traceback (most recent call last):" in err.getvalue(), err.getvalue()
     assert "ICE000: error interno del compilador en la fase 'ast-tipado'" in err.getvalue()
@@ -177,8 +177,8 @@ def test_la_cli_muestra_el_ICE_y_sale_con_6():
 def test_emit_stage_ante_un_fallo_interno_no_devuelve_exito():
     """Antes devolvía 0 con 'no se pudo volcar la fase': un fallo del
     compilador que el visualizador leía como éxito."""
-    from driver import inspect as driver_inspect
-    from src.frontend.parser import parser as modulo_parser
+    from suriax_driver import inspect as driver_inspect
+    from suriax_parse import parser as modulo_parser
 
     with tempfile.TemporaryDirectory(prefix="suriax-ice-") as tmp:
         ruta = _fuente_temporal(tmp, _PROGRAMA.encode())
@@ -193,8 +193,8 @@ def test_un_fallo_al_construir_el_indice_no_escapa_del_canal():
     fallo ahí salía como excepción, y el canal del editor promete no lanzar
     nunca. Ahora es un ``ICE000`` entre los diagnósticos, con el índice
     vacío, y los diagnósticos del programa siguen ahí."""
-    from driver import inspect as driver_inspect
-    from src.frontend.semantic import index as modulo_indice
+    from suriax_driver import inspect as driver_inspect
+    from suriax_sema import index as modulo_indice
 
     with tempfile.TemporaryDirectory(prefix="suriax-ice-") as tmp:
         ruta = _fuente_temporal(tmp, _PROGRAMA.encode())
@@ -210,7 +210,7 @@ def test_el_canal_analiza_el_texto_que_recibe_y_no_el_del_disco():
     """Quien tiene el texto en memoria —un servidor de lenguaje con el
     buffer del editor— lo pasa como argumento. Antes solo podía darlo por la
     entrada estándar, que en un servidor es el canal del protocolo."""
-    from driver import inspect as driver_inspect
+    from suriax_driver import inspect as driver_inspect
 
     with tempfile.TemporaryDirectory(prefix="suriax-ice-") as tmp:
         ruta = _fuente_temporal(tmp, b"fn main() -> int { return 0; }\n")

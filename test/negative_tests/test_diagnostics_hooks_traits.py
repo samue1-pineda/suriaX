@@ -68,7 +68,7 @@ def test_impl_trait_desconocido():
 
 def _codes(source: str) -> list:
     """Los códigos por ``analyze`` y no por ``error_codes``: lo que pasa por
-    ``error_codes`` entra en el corpus del diferencial V0/V1, y la V1 todavía
+    ``error_codes`` entra en el corpus del diferencial compiler/V1, y la V1 todavía
     no conoce los métodos llanos en un trait (paso 4)."""
     _, _, errors = analyze(source)
     return [e.code for e in errors]

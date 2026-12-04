@@ -30,7 +30,7 @@ import { fixture, fixturePath, fixtureResolver } from "./helpers.ts";
 
 const LAMBDA_MESSAGE =
   "una lambda (una función sin nombre que lee su entorno): el target web " +
-  "todavía no las ejecuta; ejecútalo con el intérprete (python V0/main.py " +
+  "todavía no las ejecuta; ejecútalo con el intérprete (python compiler/main.py " +
   "<fuente>.srcx --run interpreter)";
 
 function lambdaOfMain() {

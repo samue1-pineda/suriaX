@@ -34,7 +34,7 @@ fn main() -> int {
 
 def _corre(*argumentos: str) -> subprocess.CompletedProcess:
     with tempfile.TemporaryDirectory(prefix="suriax-sistema-") as tmp:
-        shutil.copytree(os.path.join(_REPO, "lib"), os.path.join(tmp, "lib"))
+        shutil.copytree(os.path.join(_REPO, "stdlib"), os.path.join(tmp, "lib"))
         with open(os.path.join(tmp, "args.srcx"), "w", encoding="utf-8") as fh:
             fh.write(_PROGRAMA)
         return subprocess.run(

@@ -1,4 +1,4 @@
-"""backend/vm_diferencial: llamadas al host (lib/sistema), flotantes, paquetes y structs como valor.
+"""backend/vm_diferencial: llamadas al host (stdlib/sistema), flotantes, paquetes y structs como valor.
 
 Parte de ``test_vm_diferencial.py`` (partido por tema); lo compartido esta en
 ``vm_diferencial_support.py``.
@@ -16,7 +16,7 @@ from vm_diferencial_support import (  # noqa: E402
 )
 
 # --------------------------------------------------------------------------- #
-# llamadas al host: lib/sistema
+# llamadas al host: stdlib/sistema
 # --------------------------------------------------------------------------- #
 
 def _con_archivos(fuente: str, archivos: dict):
@@ -186,7 +186,7 @@ fn main() -> int {
 
 
 # --------------------------------------------------------------------------- #
-# lib/sistema/rutas: 'os.path' tal cual, en los dos motores
+# stdlib/sistema/rutas: 'os.path' tal cual, en los dos motores
 # --------------------------------------------------------------------------- #
 
 #: rutas que cubren cada rama de 'ntpath'/'posixpath': relativas, absolutas,

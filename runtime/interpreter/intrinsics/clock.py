@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 
-# --- lib/sistema/tiempo ----------------------------------------------------- #
+# --- stdlib/sistema/tiempo ----------------------------------------------------- #
 
 def _sleep_ms(ms: Any) -> None:
     import time

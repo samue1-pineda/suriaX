@@ -1,4 +1,4 @@
-// 'lib/sistema/rutas' en la VM: las rutas como las calcula 'os.path' de Python.
+// 'stdlib/sistema/rutas' en la VM: las rutas como las calcula 'os.path' de Python.
 //
 // No son reglas propias: el compilador de Python (la V0) ubica las librerias
 // y escribe sus rutas en el .phir con 'os.path', y el compilador escrito en

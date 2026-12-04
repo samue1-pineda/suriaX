@@ -1,4 +1,4 @@
-"""unit/text_host — las llamadas al host de 'lib/text', sin compilar nada.
+"""unit/text_host — las llamadas al host de 'stdlib/text', sin compilar nada.
 
 Dos cosas que una prueba de punta a punta no puede recorrer entera:
 
@@ -18,7 +18,7 @@ import os
 import sys
 
 _REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-for _p in (_REPO, os.path.join(_REPO, "V0")):
+for _p in (_REPO, os.path.join(_REPO, "compiler")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 

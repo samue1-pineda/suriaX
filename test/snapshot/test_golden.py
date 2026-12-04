@@ -87,15 +87,15 @@ fn main() -> int {
 
 def test_snapshot_ast_tipado():
     """La forma del AST-tipado (nodos + restype) no cambia por accidente."""
-    from include.ast_json import to_json
+    from suriax_ast.ast_json import to_json
     program, _, errors = analyze(_PROGRAMA)
     assert not errors, errors
     _compare("programa.ast.json", to_json(program) + "\n")
 
 
 def test_snapshot_tabla_de_simbolos():
-    from include.ast_json import to_json
-    from src.frontend.semantic.symbol_table import to_debug_dict
+    from suriax_ast.ast_json import to_json
+    from suriax_sema.symbol_table import to_debug_dict
     _, table, errors = analyze(_PROGRAMA)
     assert not errors, errors
     _compare("programa.symbols.json", to_json(to_debug_dict(table)) + "\n")
@@ -107,7 +107,7 @@ def test_snapshot_hir_texto():
     Corre SIEMPRE: el HIR se serializa con el codec propio y no necesita
     protobuf (antes se saltaba sin él, en silencio y contando como pasada).
     """
-    from src.HIR.emmit_IR import build_module, module_to_text
+    from suriax_hir.emmit_IR import build_module, module_to_text
     program, table, errors = analyze(_PROGRAMA)
     assert not errors, errors
     module, hir_errors = build_module(program, table, source_file="snapshot.srcx")
@@ -121,7 +121,7 @@ def test_snapshot_hir_texto():
 def test_esquema_hir_compila_y_su_version_es_estable():
     """``schema_version`` es el fail-fast de la frontera: si cambia, TODOS
     los lectores (C++ e intérprete) deben actualizarse a la vez."""
-    from src.HIR.emmit_IR import SCHEMA_VERSION
+    from suriax_hir.emmit_IR import SCHEMA_VERSION
     assert SCHEMA_VERSION == 2, (
         f"schema_version cambió a {SCHEMA_VERSION}: actualiza los lectores "
         "(runtime/interpreter/loader.SUPPORTED_SCHEMA_VERSIONS y el lector C++)"
@@ -130,7 +130,7 @@ def test_esquema_hir_compila_y_su_version_es_estable():
 
 def test_codigos_de_error_estables():
     """Los códigos son el contrato con las herramientas (extensión, CI)."""
-    from error_handler import ASTError, SemanticError
+    from suriax_errors import ASTError, SemanticError
     esperados = {
         SemanticError.UndefinedSymbolError: "SEM001",
         SemanticError.DuplicateSymbolError: "SEM002",

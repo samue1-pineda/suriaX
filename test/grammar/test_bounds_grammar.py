@@ -2,7 +2,7 @@
 con nombre de un prototipo de trait (paso 4).
 
 Va por ``parse`` (el parser solo), nunca por ``error_codes``: lo que pasa
-por ``error_codes`` entra en el corpus del diferencial V0/V1 y la V1 todavía
+por ``error_codes`` entra en el corpus del diferencial compiler/V1 y la V1 todavía
 no conoce esta sintaxis.
 """
 
@@ -14,7 +14,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from helpers import parse  # noqa: E402
-from include import ast_nodes as ast  # noqa: E402
+from suriax_ast import ast_nodes as ast  # noqa: E402
 
 
 def _items(source: str):

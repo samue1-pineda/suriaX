@@ -19,8 +19,8 @@ regla no negociable de la propuesta de la VM de bytecode (el documento,
 ## Estado actual: EJECUTA (Fase 5.5, núcleo funcional)
 
 ```
-python V0/main.py programa.srcx --run interpreter          # compila + ejecuta aquí
-python V0/main.py programa.srcx --run interpreter --time   # + tiempos por fase
+python compiler/main.py programa.srcx --run interpreter          # compila + ejecuta aquí
+python compiler/main.py programa.srcx --run interpreter --time   # + tiempos por fase
 
 python runtime/interpreter/main.py dumps/programa.srcx.phir            # resumen
 python runtime/interpreter/main.py dumps/programa.srcx.phir --exec     # ejecutar
@@ -34,12 +34,12 @@ python runtime/interpreter/main.py dumps/x.phir --exec --trace-memory  # + traza
 | [`memory/pointer.py`](memory/pointer.py) | **instrucciones de memoria**: celdas con estado (LIVE/MOVED/FREED), `&`, deref implícito, `move` (RT001/RT002), `free` (RT003) y el drop automático al cerrar el ámbito (`__free__`) |
 | [`enviroment/environment.py`](enviroment/environment.py) | cadena de frames nombre→Cell |
 | [`hook/dispatch.py`](hook/dispatch.py) | índices O(1): hooks (owner,kind) y conversiones (origen,destino) |
-| [`intrinsics/`](intrinsics/) | interfaz del host: `__write__`/`suriax_write` → stdout (IO imprime sin `#extern`) y las llamadas al host de `lib/sistema` y `text` (lista en [`lib/LLAMADAS_AL_HOST.md`](../../lib/LLAMADAS_AL_HOST.md)) |
+| [`intrinsics/`](intrinsics/) | interfaz del host: `__write__`/`suriax_write` → stdout (IO imprime sin `#extern`) y las llamadas al host de `stdlib/sistema` y `text` (lista en [`stdlib/LLAMADAS_AL_HOST.md`](../../lib/LLAMADAS_AL_HOST.md)) |
 | [`values/`](values/) | modelo de valores en runtime: primitivos como nativos de Python y clases propias para lo demás |
 | [`interpreter/`](interpreter/) | orquestador: globales por unidad, nivel de módulo, entrada, exit code |
 | [`errors/`](errors/) | errores de runtime `RTxxx` con posición |
 | [`depurador/`](depurador/) | el núcleo del depurador: puntos de parada, paso a paso, la pila y el estado de propiedad de cada variable |
-| [`dap/`](dap/) | el depurador hablado en DAP (`python V0/main.py --dap`), para un editor |
+| [`dap/`](dap/) | el depurador hablado en DAP (`python compiler/main.py --dap`), para un editor |
 
 Pendiente del plan: arenas como librería y `match` con patrones más ricos.
 Lo que falla hoy está en [c_errorstfix.md](../../c_errorstfix.md), incluido
@@ -58,12 +58,12 @@ Puntos clave:
 - **No re-decide semántica.** Ejecuta lo que el HIR ya trae resuelto (despacho
   de hooks, propiedad, move); no reimplementa las reglas de la Semántica.
 - Selección de target: `target: interp` en `.suriaX_config.yaml`, o
-  `python V0/main.py archivo.srcx --run interpreter` (`--run` sin valor usa
+  `python compiler/main.py archivo.srcx --run interpreter` (`--run` sin valor usa
   el `target`, que por defecto es `native`: la VM). `compilerconfig` conserva su rol de
   elegir la ruta; los knobs del intérprete viven en la sección `interpreter:`.
 - Esqueleto ya presente: `enviroment/` (scopes), `hook/` (despacho de dunder),
   `memory/` (celdas/punteros/move).
 
-Relación con la antigua carpeta `V0/src/intepreter/` (ya no existe; su readme
+Relación con la antigua carpeta `compiler/src/intepreter/` (ya no existe; su readme
 decía "tree-walk sobre el HIR"): esa nota reflejaba esta misma intención; la
 implementación vive aquí, en `runtime/interpreter/`.

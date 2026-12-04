@@ -12,7 +12,7 @@ from ..values import copy_on_bind
 def _suriax_reserve(size: Any) -> Block:
     """``__reserve__(int n)`` -> bloque de ``n`` celdas contiguas (``null``).
 
-    Es la reserva CRUDA que una librería de vector (``lib/mem``) usa como
+    Es la reserva CRUDA que una librería de vector (``stdlib/mem``) usa como
     almacén; la indexación ``buf[i]`` del evaluator recorre estas celdas.
     """
     if not isinstance(size, int) or isinstance(size, bool) or size < 0:
@@ -92,7 +92,7 @@ def _suriax_release(block: Any) -> None:
     dueño creía haber soltado.
 
     Es lo que permite que un contenedor CREZCA sin fugar: reservar mayor,
-    copiar y soltar el viejo (ver ``lib/mem/main.libsrx``).
+    copiar y soltar el viejo (ver ``stdlib/mem/main.libsrx``).
     """
     if not isinstance(block, Block):
         raise NotIndexableError(

@@ -123,7 +123,7 @@ def _entry_at(ruta: Any, i: Any) -> str:
     return nombres[i]
 
 
-# --- lib/sistema/archivos: borrar, renombrar, fecha de modificación -------- #
+# --- stdlib/sistema/archivos: borrar, renombrar, fecha de modificación -------- #
 
 def _delete(ruta: Any) -> None:
     """Un archivo, o una carpeta VACÍA. Una carpeta con cosas dentro no se

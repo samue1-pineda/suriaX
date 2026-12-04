@@ -1,4 +1,4 @@
-"""Los tipos de ancho fijo de ``lib/d_types`` son REALES, no una etiqueta.
+"""Los tipos de ancho fijo de ``stdlib/d_types`` son REALES, no una etiqueta.
 
 Antes, ``dt_variables.libsrx`` solo declaraba ``__sizeof__`` con constantes:
 ``int8`` decía medir 1 byte pero su valor seguía siendo un entero de Python
@@ -31,13 +31,13 @@ def _lib_d_types() -> dict:
     lo que se publica, no una réplica que puede quedarse vieja."""
     archivos = {}
     for nombre in ("main.libsrx", "dt_variables.libsrx"):
-        ruta = os.path.join(_REPO_ROOT, "lib", "d_types", nombre)
+        ruta = os.path.join(_REPO_ROOT, "stdlib", "d_types", nombre)
         with open(ruta, encoding="utf-8") as fh:
-            archivos[f"lib/d_types/{nombre}"] = fh.read()
+            archivos[f"stdlib/d_types/{nombre}"] = fh.read()
     for nombre in ("main.libsrx", "stdp.libsrx", "stdpf.libsrx"):
-        ruta = os.path.join(_REPO_ROOT, "lib", "io", nombre)
+        ruta = os.path.join(_REPO_ROOT, "stdlib", "io", nombre)
         with open(ruta, encoding="utf-8") as fh:
-            archivos[f"lib/io/{nombre}"] = fh.read()
+            archivos[f"stdlib/io/{nombre}"] = fh.read()
     return archivos
 
 
@@ -94,7 +94,7 @@ def test_el_sizeof_de_la_libreria_y_el_ancho_del_host_no_pueden_divergir():
     import re
     from runtime.interpreter.intrinsics import ANCHOS
 
-    ruta = os.path.join(_REPO_ROOT, "lib", "d_types", "dt_variables.libsrx")
+    ruta = os.path.join(_REPO_ROOT, "stdlib", "d_types", "dt_variables.libsrx")
     with open(ruta, encoding="utf-8") as fh:
         fuente = fh.read()
     declarados = {

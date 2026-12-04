@@ -8,7 +8,7 @@ from typing import Optional
 class SuriaXRuntimeError(Exception):
     """Base de todos los errores de ejecución del intérprete.
 
-    ``severity`` (ver ``V0/error_handler/error.Severity``): un error de runtime
+    ``severity`` (ver ``compiler/suriax_errors/error.Severity``): un error de runtime
     corta la ejecución, así que por defecto es ``"critical"``; las violaciones
     de MEMORIA lo suben a ``"panic"`` (la clase más grave — es el error que el
     backend de memoria hace cumplir)."""
@@ -71,7 +71,7 @@ class ExcepcionDelPrograma(SuriaXRuntimeError):
 
     El ``try`` del intérprete la recibe igual que un ``throw``: la convierte
     en un valor del struct ``excepciones.<tipo_excepcion>`` (declarado en
-    ``lib/excepciones.libsrx``) con el mensaje y la posición, y la pasa por
+    ``stdlib/excepciones.libsrx``) con el mensaje y la posición, y la pasa por
     las mismas ramas ``catch``. Por eso la conversión vive en UN sitio (el
     ``try``) y no en cada ``raise``: quien detecta el fallo no necesita saber
     si alguien lo va a atrapar.

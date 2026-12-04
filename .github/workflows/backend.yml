@@ -18,10 +18,10 @@ on:
   #   branches: [main]
   #   paths:
   #     - "backend/**"
-  #     - "CMake/**"
+  #     - "cmake/**"
   #     - "CMakeLists.txt"
-  #     - "V0/src/HIR/**"
-  #     - "lib/**"
+  #     - "compiler/suriax_hir/**"
+  #     - "stdlib/**"
   #     - "runtime/**"
   #     - "test/backend/**"
   #     - "test/helpers.py"
@@ -30,10 +30,10 @@ on:
   # pull_request:
   #   paths:
   #     - "backend/**"
-  #     - "CMake/**"
+  #     - "cmake/**"
   #     - "CMakeLists.txt"
-  #     - "V0/src/HIR/**"
-  #     - "lib/**"
+  #     - "compiler/suriax_hir/**"
+  #     - "stdlib/**"
   #     - "runtime/**"
   #     - "test/backend/**"
   #     - "test/helpers.py"

@@ -39,7 +39,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-COMPILADOR = os.path.join(RAIZ, "V0", "main.py")
+COMPILADOR = os.path.join(RAIZ, "compiler", "main.py")
 
 _CODIGO = re.compile(r"\b(?:LEX|PAR|AST|SEM|HIR|RT|ICE|NOTA)\d{3}\b")
 

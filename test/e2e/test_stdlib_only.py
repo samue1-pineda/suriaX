@@ -1,6 +1,6 @@
 """e2e/stdlib-only — el frontend NO depende de módulos externos.
 
-Contrato del proyecto (``how_to_run.md`` secc. 3): compilar y ver los
+Contrato del proyecto (``docs/source/getting_started.md`` secc. 3): compilar y ver los
 diagnósticos EN CONSOLA debe funcionar con una instalación pelada de Python.
 Desde que el ``.phir`` se escribe a mano contra el propio ``hir.proto``
 (``src/HIR/{schema,wire}.py``), eso vale para el compilador ENTERO: ni
@@ -20,7 +20,7 @@ import tempfile
 
 _REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
-# lanzador que bloquea los módulos externos y luego ejecuta V0/main.py
+# lanzador que bloquea los módulos externos y luego ejecuta compiler/main.py
 _BLOCKER = """
 import sys, runpy
 BLOCKED = {"yaml", "google", "google.protobuf", "google._upb"}
@@ -44,7 +44,7 @@ def _run_without_deps(source: str, *args: str):
         with open(src, "w", encoding="utf-8") as fh:
             fh.write(source)
         runner = os.path.join(tmp, "runner.py")
-        main_py = os.path.join(_REPO, "V0", "main.py")
+        main_py = os.path.join(_REPO, "compiler", "main.py")
         with open(runner, "w", encoding="utf-8") as fh:
             fh.write(f"MAIN = {main_py!r}\n" + _BLOCKER)
         proc = subprocess.run([sys.executable, runner, src, *args],
@@ -111,12 +111,12 @@ def test_el_frontend_no_importa_modulos_externos():
     ``yaml`` ni ``google.protobuf`` al espacio de módulos."""
     codigo = (
         "import sys\n"
-        f"sys.path.insert(0, {os.path.join(_REPO, 'V0')!r})\n"
+        f"sys.path.insert(0, {os.path.join(_REPO, 'compiler')!r})\n"
         f"sys.path.insert(0, {_REPO!r})\n"
-        "from src.frontend.lexer.lexer import Lexer\n"
-        "from src.frontend.parser.parser import Parser\n"
-        "from src.frontend.parser.typed_ast import resolve_types\n"
-        "from src.frontend.semantic import analyze\n"
+        "from suriax_lexer.lexer import Lexer\n"
+        "from suriax_parse.parser import Parser\n"
+        "from suriax_parse.typed_ast import resolve_types\n"
+        "from suriax_sema import analyze\n"
         "externos = [m for m in sys.modules if m.split('.')[0] in ('yaml', 'google')]\n"
         "print('EXTERNOS:', externos)\n"
     )

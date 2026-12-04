@@ -1,6 +1,6 @@
 """unit/llamadas_al_host — el contrato de lo que un programa le pide al host.
 
-``lib/LLAMADAS_AL_HOST.md`` dice, de cada llamada, su firma y qué motor la
+``stdlib/LLAMADAS_AL_HOST.md`` dice, de cada llamada, su firma y qué motor la
 cumple. Esa lista estaba repartida en tres sitios (la librería, el
 intérprete y la VM) y nada comprobaba que dijeran lo mismo: una llamada
 nueva podía existir en uno y faltar en otro sin que nadie se enterase hasta
@@ -19,7 +19,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 _REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-for _p in (_REPO, os.path.join(_REPO, "V0")):
+for _p in (_REPO, os.path.join(_REPO, "compiler")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -49,9 +49,9 @@ def _leer(*partes):
 def _de_la_libreria() -> dict:
     """``{nombre: (unidad, firma)}`` de cada llamada declarada en ``lib/``."""
     vistas: dict = {}
-    for ruta in sorted(glob.glob(os.path.join(_REPO, "lib", "**", "*.libsrx"),
+    for ruta in sorted(glob.glob(os.path.join(_REPO, "stdlib", "**", "*.libsrx"),
                                  recursive=True)):
-        unidad = os.path.relpath(ruta, os.path.join(_REPO, "lib")).replace(os.sep, "/")
+        unidad = os.path.relpath(ruta, os.path.join(_REPO, "stdlib")).replace(os.sep, "/")
         for m in _PROTOTIPO.finditer(_leer(ruta)):
             firma = (f"{m.group(2) or ''}({m.group(3).strip()}) -> "
                      f"{(m.group(4) or 'void').strip()}")
@@ -65,7 +65,7 @@ def _de_la_libreria() -> dict:
 def _de_la_tabla() -> dict:
     """``{nombre: (firma, intérprete, vm, web)}`` de ``LLAMADAS_AL_HOST.md``."""
     filas = {}
-    for m in _FILA.finditer(_leer("lib", "LLAMADAS_AL_HOST.md")):
+    for m in _FILA.finditer(_leer("stdlib", "LLAMADAS_AL_HOST.md")):
         assert m.group(1) not in filas, f"fila repetida: {m.group(1)}"
         filas[m.group(1)] = (m.group(2), m.group(3) == "sí",
                              m.group(4) == "sí", m.group(5) == "sí")
@@ -128,7 +128,7 @@ def test_las_llamadas_no_se_ven_fuera_de_su_archivo():
     librería puede cambiar cómo usa al host sin cambiar su interfaz. Las de
     ``mem`` son ``private`` (las comparte su paquete); el resto, ``internal``."""
     publicas = []
-    for ruta in glob.glob(os.path.join(_REPO, "lib", "**", "*.libsrx"), recursive=True):
+    for ruta in glob.glob(os.path.join(_REPO, "stdlib", "**", "*.libsrx"), recursive=True):
         for linea in _leer(ruta).splitlines():
             m = _PROTOTIPO.match(linea)
             if m and not linea.lstrip().startswith(("internal ", "private ")):

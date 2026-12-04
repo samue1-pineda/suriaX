@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "documentation/**"
+      - "docs/**"
       - "docs/**"
       - "*.md"
       # conf.py PUBLICA estos archivos, que viven junto al código que
@@ -13,24 +13,24 @@ on:
       # avisara — con 'test_docs_al_dia' comprobando, encima, que el texto del
       # repositorio SÍ estaba al día. Un test de la suite exige que esta lista
       # cubra todo REPO_DOCS.
-      - "lib/HOOKS.md"
+      - "stdlib/HOOKS.md"
       - "web/README.md"
-      - "htims/readme.md"
-      - "V0/src/HIR/PROTOBUF_BRIDGE.md"
+      - "compiler/suriax_htims/readme.md"
+      - "compiler/suriax_hir/PROTOBUF_BRIDGE.md"
       - "runtime/interpreter/ARQUITECTURA.md"
       # el título del sitio lleva la versión, que sale de aquí
       - "version.py"
       - ".github/workflows/docs.yml"
   pull_request:
     paths:
-      - "documentation/**"
+      - "docs/**"
       - "docs/**"
       - "*.md"
       # los mismos REPO_DOCS de arriba
-      - "lib/HOOKS.md"
+      - "stdlib/HOOKS.md"
       - "web/README.md"
-      - "htims/readme.md"
-      - "V0/src/HIR/PROTOBUF_BRIDGE.md"
+      - "compiler/suriax_htims/readme.md"
+      - "compiler/suriax_hir/PROTOBUF_BRIDGE.md"
       - "runtime/interpreter/ARQUITECTURA.md"
       - "version.py"
   workflow_dispatch:
@@ -60,26 +60,26 @@ jobs:
         with:
           python-version: "3.12"
           cache: "pip"
-          cache-dependency-path: documentation/requirements.txt
+          cache-dependency-path: docs/requirements.txt
 
       - name: Install dependencies
-        run: python -m pip install --upgrade pip -r documentation/requirements.txt
+        run: python -m pip install --upgrade pip -r docs/requirements.txt
 
       # No se comprueban enlaces aquí a propósito: la documentación enlaza al
       # código en github.com, y las peticiones desde un runner chocan con el
       # límite de tasa. El comprobador se queda dormido esperando y el job se
       # CANCELA — y una cancelación no la cubre 'continue-on-error'. Para
-      # revisarlos a mano: sphinx-build -b linkcheck documentation/source /tmp/lc
+      # revisarlos a mano: sphinx-build -b linkcheck docs/source /tmp/lc
       - name: Build
         run: |
           sphinx-build -b html -W --keep-going \
-            documentation/source documentation/build/html
+            docs/source docs/build/html
 
       - name: Upload artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
-          path: documentation/build/html
+          path: docs/build/html
 
   deploy:
     name: Publicar en GitHub Pages

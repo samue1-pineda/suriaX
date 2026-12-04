@@ -3,7 +3,7 @@
  NO se compila durante los tests (eso exigiría protoc + protobuf en cada
  corrida): los .phir de este directorio se generaron UNA vez con
 
-     python V0/main.py prog.srcx --emit-hir
+     python compiler/main.py prog.srcx --emit-hir
 
  y se versionan como golden fixtures. Si el esquema del HIR cambia, hay que
  regenerarlos — y que los tests fallen mientras tanto es justamente lo que

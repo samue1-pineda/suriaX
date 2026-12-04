@@ -1,6 +1,6 @@
 /- Banco de la VM: STRUCTS en un vector de libreria.
 
- 'Vector<Punto>' de 'lib/array': cada 'push' y cada 'get' es una llamada a
+ 'Vector<Punto>' de 'stdlib/array': cada 'push' y cada 'get' es una llamada a
  la libreria, que crece reservando y copiando bloques de 'mem'. Mide el
  camino tipico de un programa real: tipos del usuario, genericos y hooks.
 -/

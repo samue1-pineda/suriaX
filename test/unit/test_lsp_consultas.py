@@ -11,7 +11,7 @@ import os
 import sys
 
 _REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-for _p in (_REPO, os.path.join(_REPO, "V0")):
+for _p in (_REPO, os.path.join(_REPO, "compiler")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -19,7 +19,7 @@ for _p in (_REPO, os.path.join(_REPO, "V0")):
 def test_cada_tipo_de_simbolo_del_compilador_tiene_su_traduccion():
     """Un ``SymbolKind`` nuevo sin traducir tiene que romper aquí, no salir
     en el esquema del editor con un icono cualquiera."""
-    from src.frontend.semantic.symbol_table import SymbolKind
+    from suriax_sema.symbol_table import SymbolKind
     from tooling.lsp import consultas
 
     del_compilador = {k.name.lower() for k in SymbolKind} | {"method"}
@@ -28,7 +28,7 @@ def test_cada_tipo_de_simbolo_del_compilador_tiene_su_traduccion():
 
 
 def test_la_version_del_indice_es_la_que_el_servidor_sabe_leer():
-    from src.frontend.semantic.index import INDEX_VERSION
+    from suriax_sema.index import INDEX_VERSION
     from tooling.lsp import consultas
 
     assert consultas.INDEX_VERSION_SOPORTADA == INDEX_VERSION, (
@@ -50,7 +50,7 @@ def test_columnas_utf16_ida_y_vuelta():
 def test_uri_y_ruta_ida_y_vuelta():
     from tooling.lsp.consultas import misma_ruta, ruta_a_uri, uri_a_ruta
 
-    ruta = os.path.join(_REPO, "lib", "io", "año con espacio.libsrx")
+    ruta = os.path.join(_REPO, "stdlib", "io", "año con espacio.libsrx")
     assert misma_ruta(uri_a_ruta(ruta_a_uri(ruta)), ruta)
     if sys.platform == "win32":
         # así lo escribe VS Code: unidad en minúscula y ':' codificado

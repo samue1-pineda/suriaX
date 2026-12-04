@@ -14,7 +14,7 @@
  *   - `calc.phir` / `calc_v1.phir`: un programa que el target web SÍ compila,
  *     para comparar el WASM. `calc_v1.phir` se regenera desde esta carpeta
  *     emitiendo a OTRA (para no pisar los `IO*.phir`, que siguen en el 2):
- *       python ../../../V0/main.py calc.srcx --emit-hir <tmp>/calc_v1.phir --hir-schema 1
+ *       python ../../../compiler/main.py calc.srcx --emit-hir <tmp>/calc_v1.phir --hir-schema 1
  *     y copiando solo `calc_v1.phir` aquí.
  */
 

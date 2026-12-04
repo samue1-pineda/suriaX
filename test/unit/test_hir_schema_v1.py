@@ -3,7 +3,7 @@
 El esquema del HIR está VERSIONADO: el 2 (pool de tipos) rinde más que el 1
 (cada tipo inline), y precisamente por estar versionado el 1 puede seguir
 funcionando. ``--hir-schema 1`` lo emite y los lectores aceptan los dos. Ver
-la cabecera de ``V0/src/HIR/proto/hir.proto`` y ``V0/src/HIR/schema_v1/``.
+la cabecera de ``compiler/suriax_hir/proto/hir.proto`` y ``compiler/suriax_hir/schema_v1/``.
 
 Lo que se sostiene aquí:
 
@@ -30,7 +30,7 @@ import sys
 import tempfile
 
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-_V0 = os.path.join(_REPO_ROOT, "V0")
+_V0 = os.path.join(_REPO_ROOT, "compiler")
 for _p in (_REPO_ROOT, _V0):
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -81,10 +81,10 @@ fn area(Forma ptr f) -> int {
 
 def _modulo(source: str = _PROGRAMA, schema_version: int = 2):
     """Fuente -> ``Module`` por el camino real del emisor."""
-    from src.frontend.parser.parser import Parser
-    from src.frontend.parser.typed_ast import resolve_types
-    from src.frontend.semantic import analyze
-    from src.HIR.emmit_IR import build_module
+    from suriax_parse.parser import Parser
+    from suriax_parse.typed_ast import resolve_types
+    from suriax_sema import analyze
+    from suriax_hir.emmit_IR import build_module
 
     tokens, lex_errors = lex(source)
     assert not lex_errors, [e.code for e in lex_errors]
@@ -101,7 +101,7 @@ def _modulo(source: str = _PROGRAMA, schema_version: int = 2):
 
 
 def _leer(datos: bytes):
-    from src.HIR.stubs import load_hir_pb2
+    from suriax_hir.stubs import load_hir_pb2
     module = load_hir_pb2().Module()
     module.ParseFromString(datos)
     return module
@@ -109,8 +109,8 @@ def _leer(datos: bytes):
 
 def _normalizado_como_v2(datos_v1: bytes) -> bytes:
     """Bytes v1 -> normalizados -> serializados con ``schema_version`` 2."""
-    from src.HIR.emmit_IR import serialize
-    from src.HIR.schema_v1 import normalize_v1
+    from suriax_hir.emmit_IR import serialize
+    from suriax_hir.schema_v1 import normalize_v1
     module = normalize_v1(_leer(datos_v1))
     module.schema_version = 2
     return serialize(module)
@@ -118,7 +118,7 @@ def _normalizado_como_v2(datos_v1: bytes) -> bytes:
 
 def _campos_de_tipo(module):
     """Cuántos campos de tipo inline e índices lleva el árbol de ``module``."""
-    from src.HIR.schema_v1 import TYPE_FIELDS, _recorrer
+    from suriax_hir.schema_v1 import TYPE_FIELDS, _recorrer
     cuenta = {"inline": 0, "indices": 0}
 
     def contar(msg, id_campo, inline, repetido):
@@ -140,7 +140,7 @@ def _campos_de_tipo(module):
 # --------------------------------------------------------------------------- #
 
 def test_un_phir_v1_no_lleva_pool_y_cada_tipo_va_inline():
-    from src.HIR.emmit_IR import serialize
+    from suriax_hir.emmit_IR import serialize
     v1 = _leer(serialize(_modulo(schema_version=1)))
     assert v1.schema_version == 1
     assert len(v1.types) == 0, "un .phir del esquema 1 no lleva Module.types"
@@ -159,8 +159,8 @@ def test_un_phir_v1_no_lleva_pool_y_cada_tipo_va_inline():
 
 def test_cada_campo_de_tipo_del_esquema_1_aparece_inline():
     """Ninguno de los siete se queda sin cubrir por el programa de prueba."""
-    from src.HIR.emmit_IR import serialize
-    from src.HIR.schema_v1 import TYPE_FIELDS, _recorrer
+    from suriax_hir.emmit_IR import serialize
+    from suriax_hir.schema_v1 import TYPE_FIELDS, _recorrer
     vistos = set()
 
     def anotar(msg, _id, inline, repetido):
@@ -177,8 +177,8 @@ def test_cada_campo_de_tipo_del_esquema_1_aparece_inline():
 
 
 def test_emitir_el_v1_no_toca_el_module_del_v2():
-    from src.HIR.emmit_IR import serialize
-    from src.HIR.schema_v1 import to_schema_v1
+    from suriax_hir.emmit_IR import serialize
+    from suriax_hir.schema_v1 import to_schema_v1
     module = _modulo()
     antes = serialize(module)
     to_schema_v1(module)
@@ -186,7 +186,7 @@ def test_emitir_el_v1_no_toca_el_module_del_v2():
 
 
 def test_un_esquema_que_no_se_sabe_emitir_se_rechaza():
-    from src.HIR.emmit_IR import build_module
+    from suriax_hir.emmit_IR import build_module
     try:
         build_module(None, None, schema_version=3)
     except ValueError as exc:
@@ -196,7 +196,7 @@ def test_un_esquema_que_no_se_sabe_emitir_se_rechaza():
 
 
 def test_la_cli_acepta_1_y_2_y_por_defecto_emite_el_2():
-    from cli.args import build_parser
+    from suriax_cli.args import build_parser
     parser = build_parser()
     assert parser.parse_args(["a.srcx"]).hir_schema == 2
     assert parser.parse_args(["a.srcx", "--hir-schema", "1"]).hir_schema == 1
@@ -217,7 +217,7 @@ def test_la_cli_acepta_1_y_2_y_por_defecto_emite_el_2():
 # --------------------------------------------------------------------------- #
 
 def test_normalizar_el_v1_da_el_v2_byte_a_byte():
-    from src.HIR.emmit_IR import serialize
+    from suriax_hir.emmit_IR import serialize
     v2 = serialize(_modulo())
     v1 = serialize(_modulo(schema_version=1))
     assert v1 != v2
@@ -228,8 +228,8 @@ def test_ida_y_vuelta_sobre_los_phir_reales_del_repositorio():
     """Los golden del backend web (bytes REALES del compilador, incluidas las
     unidades de la librería estándar): desplegar el pool y volver a plegarlo
     devuelve exactamente el archivo."""
-    from src.HIR.emmit_IR import serialize
-    from src.HIR.schema_v1 import to_schema_v1
+    from suriax_hir.emmit_IR import serialize
+    from suriax_hir.schema_v1 import to_schema_v1
     archivos = sorted(glob.glob(os.path.join(_FIXTURES_WEB, "*.phir")))
     probados = 0
     for ruta in archivos:
@@ -262,9 +262,9 @@ def test_el_fixture_v1_del_web_es_el_v2_normalizado():
 
 
 def test_la_vista_legible_del_v1_normalizado_es_la_del_v2():
-    from src.HIR.emmit_IR import serialize
-    from src.HIR.pretty import pretty
-    from src.HIR.schema_v1 import normalize_v1
+    from suriax_hir.emmit_IR import serialize
+    from suriax_hir.pretty import pretty
+    from suriax_hir.schema_v1 import normalize_v1
     vista_v2 = pretty(_leer(serialize(_modulo())))
     vista_v1 = pretty(normalize_v1(_leer(serialize(_modulo(schema_version=1)))))
     cabecera_v1, resto_v1 = vista_v1.split("\n", 1)
@@ -279,7 +279,7 @@ def test_la_vista_legible_del_v1_normalizado_es_la_del_v2():
 # --------------------------------------------------------------------------- #
 
 def _escribir(tmp: str, nombre: str, module) -> str:
-    from src.HIR.emmit_IR import serialize
+    from suriax_hir.emmit_IR import serialize
     ruta = os.path.join(tmp, nombre)
     with open(ruta, "wb") as fh:
         fh.write(serialize(module))
@@ -315,7 +315,7 @@ def test_un_v1_con_pool_y_sin_indices_se_rechaza():
     """El pool solo, sin ningún índice que lo use: sigue siendo un v1 mal
     formado (la comprobación no depende de que algún nodo lo delate)."""
     from runtime.interpreter.loader import HIRLoadError, load_module
-    from src.HIR.emmit_IR import serialize
+    from suriax_hir.emmit_IR import serialize
     module = _leer(serialize(_modulo(schema_version=1)))
     module.types.add()
     with tempfile.TemporaryDirectory() as tmp:
@@ -330,10 +330,10 @@ def test_un_v1_con_pool_y_sin_indices_se_rechaza():
 
 def test_un_v1_con_un_indice_de_tipo_se_rechaza():
     from runtime.interpreter.loader import HIRLoadError, load_module
-    from src.HIR.emmit_IR import serialize
+    from suriax_hir.emmit_IR import serialize
     module = _leer(serialize(_modulo(schema_version=1)))
     # un 'type_id' en el primer Expr que se encuentre
-    from src.HIR.schema_v1 import _recorrer
+    from suriax_hir.schema_v1 import _recorrer
     hecho = []
 
     def sembrar(msg, id_campo, _inline, repetido):

@@ -272,8 +272,8 @@ def _diagnosticos_en_proceso(principal: str) -> list:
     import contextlib
     import io
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
-        os.path.abspath(__file__)))), "V0"))
-    from driver.inspect import emit_diagnostics
+        os.path.abspath(__file__)))), "compiler"))
+    from suriax_driver.inspect import emit_diagnostics
     with contextlib.redirect_stdout(io.StringIO()):
         datos = emit_diagnostics(principal)
     return [(os.path.basename(d.get("file") or ""), d["code"]) for d in datos["diagnostics"]]

@@ -23,7 +23,7 @@ bool Machine::system_call(const std::string& nombre, const Inst& inst,
     };
     status = RunStatus{};
 
-    // lib/sistema/rutas: 'os.path' tal cual (ver suriax/mir/rutas.hpp)
+    // stdlib/sistema/rutas: 'os.path' tal cual (ver suriax/mir/rutas.hpp)
     if (nombre == "__directorio_actual__" && inst.args.empty()) {
         devolver(internal_error(rutas::directorio_actual()));
         return true;

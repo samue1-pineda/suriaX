@@ -32,7 +32,7 @@ export const pools: Pools = { type: [], v1: null };
  * MISMO módulo que su v2, los tipos inline entran al pool en el orden del
  * emisor (`emmit_IR._type_id`): el de cada nodo antes que el de sus hijos y,
  * en una lambda, parámetros, retorno y cuerpo (ver `prescanLambdaV1`). Es la
- * misma regla que `V0/src/HIR/schema_v1/` y `backend/src/schema_v1.cpp`.
+ * misma regla que `compiler/suriax_hir/schema_v1/` y `backend/src/schema_v1.cpp`.
  */
 interface Pools {
   /** El pool de tipos del módulo en curso (esquema 2). */

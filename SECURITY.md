@@ -19,7 +19,7 @@ problem is fixed on `main` and listed in the [CHANGELOG](CHANGELOG.md).
 - The compiler, the interpreter or the VM executing something a program did
   not ask for, or reading or writing outside what the program was allowed to
   touch.
-- The playground (`playground/`) running code outside its sandbox, or
+- The playground (`tools/playground/`) running code outside its sandbox, or
   serving files outside `static/`.
 - A crash of the VM on a `.phir` file that the compiler produced.
 

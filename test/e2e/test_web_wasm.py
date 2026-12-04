@@ -2,7 +2,7 @@
 
 El mismo `.srcx`, el mismo `.phir`, dos ejecutores distintos:
 
-    python V0/main.py prog.srcx --run     -> intérprete (tree-walk, Python)
+    python compiler/main.py prog.srcx --run     -> intérprete (tree-walk, Python)
     node   web/main.ts prog.phir --run    -> WebAssembly generado por el web
 
 Si los dos no dan la MISMA salida y el MISMO valor de retorno, uno de los dos
@@ -34,7 +34,7 @@ from helpers import omitir  # noqa: E402
 
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 _WEB_MAIN = os.path.join(_REPO_ROOT, "web", "main.ts")
-_COMPILER = os.path.join(_REPO_ROOT, "V0", "main.py")
+_COMPILER = os.path.join(_REPO_ROOT, "compiler", "main.py")
 
 _MIN_NODE_MAJOR = 22
 _STRIP_TYPES_BY_DEFAULT = 23

@@ -27,8 +27,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from helpers import omitir  # noqa: E402
 
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-for _p in (_REPO_ROOT, os.path.join(_REPO_ROOT, "V0"),
-           os.path.join(_REPO_ROOT, "playground")):
+for _p in (_REPO_ROOT, os.path.join(_REPO_ROOT, "compiler"),
+           os.path.join(_REPO_ROOT, "tools", "playground")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -48,7 +48,7 @@ fn main() -> int {
 
 
 def _collect(source: str):
-    from driver.artifacts import collect
+    from suriax_driver.artifacts import collect
     return collect(source, path="prueba.srcx")
 
 
@@ -302,7 +302,7 @@ def test_el_servidor_compila_y_sirve_la_pagina():
 def test_el_lexer_solo_responde_sin_correr_el_resto():
     """El editor pide los tokens en cada pausa al escribir: correr la
     semántica para colorear sería pagar cien veces lo que cuesta."""
-    from driver.artifacts import lex_only
+    from suriax_driver.artifacts import lex_only
 
     datos = lex_only("fn main() -> int { move x; return 0; }")
     tipos = [t["type"] for t in datos["tokens"]]
@@ -351,8 +351,8 @@ def test_cada_token_trae_su_categoria_del_compilador():
     la gramática". Sin una categoría por token, un editor la adivina — el
     playground llegó a decidir por regex si ``INT`` era un tipo o un literal.
     """
-    from include.lang_info import build_language_info
-    from include.t_types import TokenType
+    from suriax_ast.lang_info import build_language_info
+    from suriax_ast.t_types import TokenType
 
     categorias = build_language_info()["token_categories"]
     faltan = [t.name for t in TokenType if t.name not in categorias]
@@ -368,7 +368,7 @@ def test_el_catalogo_explica_por_que_existe_cada_error():
     """El docstring de cada clase es donde el proyecto explica por qué existe
     ese error y qué hacer. Publicarlo convierte el catálogo en algo que una
     herramienta puede enseñar, y no cuesta mantenerlo: ya estaba escrito."""
-    from include.lang_info import build_language_info
+    from suriax_ast.lang_info import build_language_info
 
     errores = build_language_info()["errors"]
     assert errores, "catálogo vacío"
@@ -890,7 +890,7 @@ def test_por_defecto_el_servidor_solo_escucha_en_esta_maquina():
     entorno = {k: v for k, v in os.environ.items()
                if k not in ("HOST", "PORT") and not k.startswith("SURIAX_")}
     orden = [sys.executable, "-c",
-             "import sys; sys.path.insert(0, 'playground');"
+             "import sys; sys.path.insert(0, 'tools/playground');"
              "from capas import config; print(config.HOST, config.PUERTO)"]
     if os.path.isfile(os.path.join(_REPO_ROOT, ".env")):
         omitir("hay un .env en la raíz: los valores por defecto no se ven")
@@ -914,7 +914,7 @@ def test_por_defecto_el_servidor_solo_escucha_en_esta_maquina():
 # --------------------------------------------------------------------------- #
 
 def _openapi():
-    with open(os.path.join(_REPO_ROOT, "playground", "openapi.json"),
+    with open(os.path.join(_REPO_ROOT, "tools", "playground", "openapi.json"),
               encoding="utf-8") as fh:
         return json.load(fh)
 
@@ -1066,14 +1066,14 @@ def test_la_configuracion_documentada_es_la_que_se_lee():
         with open(os.path.join(_REPO_ROOT, *partes), encoding="utf-8") as fh:
             return fh.read()
 
-    codigo = leer("playground", "capas", "config.py")
+    codigo = leer("tools", "playground", "capas", "config.py")
     leidas = set(re.findall(r'(?:environ\.get|_entero)\("([A-Z_]+)"', codigo))
     assert {"HOST", "PORT", "SURIAX_CORS_ORIGIN"} <= leidas, leidas
 
     plantilla = set(re.findall(r"^([A-Z_]+)=", leer(".env.example"), re.M))
     assert plantilla == leidas, plantilla ^ leidas
 
-    readme = leer("playground", "README.md")
+    readme = leer("tools", "playground", "README.md")
     tabla = readme[readme.index("### Configuración"):readme.index("## Publicarlo")]
     documentadas = set(re.findall(r"^\| `([A-Z_]+)` \|", tabla, re.M))
     assert documentadas == leidas, documentadas ^ leidas
@@ -1085,7 +1085,7 @@ def test_el_procfile_publica_el_servidor():
     servidor arrancaría y nadie llegaría a él."""
     with open(os.path.join(_REPO_ROOT, "Procfile"), encoding="utf-8") as fh:
         orden = fh.read().strip()
-    assert orden == "web: HOST=0.0.0.0 python playground/server.py", orden
+    assert orden == "web: HOST=0.0.0.0 python tools/playground/server.py", orden
 
 
 # --------------------------------------------------------------------------- #
@@ -1185,7 +1185,7 @@ def test_los_mensajes_no_publican_las_rutas_del_servidor():
 # --------------------------------------------------------------------------- #
 
 def _estatico(nombre):
-    with open(os.path.join(_REPO_ROOT, "playground", "static", nombre),
+    with open(os.path.join(_REPO_ROOT, "tools", "playground", "static", nombre),
               encoding="utf-8") as fh:
         return fh.read()
 
@@ -1317,7 +1317,7 @@ def test_el_lector_del_target_admite_lo_que_el_parser_deja_pasar():
     mensajes. Valía 200 "porque el frontend no produce árboles tan hondos",
     y nadie comprobaba esa frase."""
     import re
-    from src.frontend.parser.grammar.program import MAX_NESTING
+    from suriax_parse.grammar.program import MAX_NESTING
 
     with open(os.path.join(_REPO_ROOT, "web", "src", "hir", "wire.ts"),
               encoding="utf-8") as fh:

@@ -14,15 +14,16 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _REPO = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
-if _REPO not in sys.path:
-    sys.path.insert(0, _REPO)
+for _p in (_REPO, os.path.join(_REPO, "tools")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 from suri import command  # noqa: E402
 
 
 def _run(args, cwd=None, env=None):
     entorno = dict(os.environ)
-    entorno["PYTHONPATH"] = _REPO
+    entorno["PYTHONPATH"] = os.pathsep.join([os.path.join(_REPO, "tools"), _REPO])
     entorno.update(env or {})
     return subprocess.run([sys.executable, "-m", "suri", *args],
                           capture_output=True, text=True,
@@ -45,13 +46,13 @@ def test_no_declara_ninguna_bandera():
             fuente = fh.read()
         assert "add_argument" not in fuente, (
             f"suri/{nombre} declara banderas: las del compilador viven en "
-            "V0/cli/args.py y se reutilizan, no se copian")
+            "compiler/suriax_cli/args.py y se reutilizan, no se copian")
 
 
 def test_la_ayuda_es_la_del_compilador():
     propia = _run(["--help"])
     del_compilador = subprocess.run(
-        [sys.executable, os.path.join(_REPO, "V0", "main.py"), "--help"],
+        [sys.executable, os.path.join(_REPO, "compiler", "main.py"), "--help"],
         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, cwd=_REPO)
     assert propia.returncode == 0, propia.stderr
     # el 'prog' difiere (lo pone argparse con el nombre del proceso); lo que
@@ -123,8 +124,8 @@ def test_sin_compilador_dice_donde_busco(capsys=None):
 def test_la_raiz_del_entorno_manda():
     """'SURIAX_ROOT' va primero: apuntar a un árbol concreto sin instalar."""
     with tempfile.TemporaryDirectory(prefix="suriax-suri-") as tmp:
-        os.makedirs(os.path.join(tmp, "V0"))
-        with open(os.path.join(tmp, "V0", "main.py"), "w", encoding="utf-8") as fh:
+        os.makedirs(os.path.join(tmp, "compiler"))
+        with open(os.path.join(tmp, "compiler", "main.py"), "w", encoding="utf-8") as fh:
             fh.write("")
         previo = os.environ.get(command.ENV_ROOT)
         os.environ[command.ENV_ROOT] = tmp

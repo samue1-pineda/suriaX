@@ -1,4 +1,4 @@
-"""grammar/ast — cada producción de ``docs/gramar/grammar.ebnf``, aislada.
+"""grammar/ast — cada producción de ``docs/source/reference/grammar.ebnf``, aislada.
 
 Un caso MÍNIMO por regla de la gramática, afirmando la forma del AST. La
 diferencia con ``unit/test_parser.py`` (que cubre las construcciones más
@@ -20,7 +20,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from helpers import parse  # noqa: E402
-from include import ast_nodes as ast  # noqa: E402
+from suriax_ast import ast_nodes as ast  # noqa: E402
 
 
 def _items(source: str):

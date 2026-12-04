@@ -1,4 +1,4 @@
-"""La vista legible del HIR (``--hir-pretty``, ``V0/src/HIR/pretty/``).
+"""La vista legible del HIR (``--hir-pretty``, ``compiler/suriax_hir/pretty/``).
 
 Lo que se fija aquí no es el formato exacto —cambiará— sino las propiedades
 que la hacen útil: que muestre el PROGRAMA (no el árbol del protobuf), que
@@ -12,7 +12,7 @@ import os
 import sys
 
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-_V0 = os.path.join(_REPO_ROOT, "V0")
+_V0 = os.path.join(_REPO_ROOT, "compiler")
 for _p in (_REPO_ROOT, _V0):
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -38,11 +38,11 @@ fn main() -> int {
 
 
 def _pretty(source: str = _PROGRAMA) -> str:
-    from src.frontend.parser.parser import Parser
-    from src.frontend.parser.typed_ast import resolve_types
-    from src.frontend.semantic import analyze
-    from src.HIR.emmit_IR import build_module
-    from src.HIR.pretty import pretty
+    from suriax_parse.parser import Parser
+    from suriax_parse.typed_ast import resolve_types
+    from suriax_sema import analyze
+    from suriax_hir.emmit_IR import build_module
+    from suriax_hir.pretty import pretty
 
     tokens, lex_errors = lex(source)
     assert not lex_errors, [e.code for e in lex_errors]
@@ -194,7 +194,7 @@ def test_una_variante_con_payload_no_se_lee_como_un_entero():
 def test_escribe_en_streaming_sin_armar_la_cadena():
     """El defecto que motivó esta vista: 'module_to_text' construía 20 MB en
     memoria. ``write_pretty`` escribe sobre el archivo a medida que recorre."""
-    from src.HIR.pretty import write_pretty
+    from suriax_hir.pretty import write_pretty
 
     escrituras: list[str] = []
 
@@ -203,10 +203,10 @@ def test_escribe_en_streaming_sin_armar_la_cadena():
             escrituras.append(text)
             return len(text)
 
-    from src.frontend.parser.parser import Parser
-    from src.frontend.parser.typed_ast import resolve_types
-    from src.frontend.semantic import analyze
-    from src.HIR.emmit_IR import build_module
+    from suriax_parse.parser import Parser
+    from suriax_parse.typed_ast import resolve_types
+    from suriax_sema import analyze
+    from suriax_hir.emmit_IR import build_module
 
     tokens, _ = lex(_PROGRAMA)
     program = Parser(tokens).parse()

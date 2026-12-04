@@ -7,8 +7,8 @@ from __future__ import annotations
 # de allá aprendió a escribir 'error int' y 'Vector<int>' y esta se quedó
 # diciendo 'error' y 'Vector'. Un resumen y una vista legible del MISMO
 # artefacto no pueden discrepar sobre cómo se llama un tipo.
-from V0.src.HIR.pretty import format_type
-from V0.src.HIR.stubs import load_hir_pb2
+from suriax_hir.pretty import format_type
+from suriax_hir.stubs import load_hir_pb2
 
 
 # ---------------------------------------------------------------------- #

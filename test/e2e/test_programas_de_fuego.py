@@ -96,7 +96,7 @@ def test_los_bloques_test_del_programa_pasan_con_el_runner_del_interprete():
         fuente = os.path.join(copia, "estadistica.srcx")
         phir = os.path.join(copia, "estadistica.phir")
         emit = subprocess.run(
-            [sys.executable, os.path.join(_REPO, "V0", "main.py"), fuente,
+            [sys.executable, os.path.join(_REPO, "compiler", "main.py"), fuente,
              "--emit-hir", phir],
             capture_output=True, text=True,
             encoding="utf-8", errors="replace", timeout=300, cwd=copia)
@@ -189,11 +189,11 @@ def test_los_errores_de_una_unidad_de_libreria_se_muestran():
     """Antes solo salía "la unidad 'x' tiene errores; su .phir no se emitió",
     sin decir CUÁLES. Se provoca con la librería rota a propósito y se llama
     directo al constructor de unidades."""
-    for p in (_REPO, os.path.join(_REPO, "V0")):
+    for p in (_REPO, os.path.join(_REPO, "compiler")):
         if p not in sys.path:
             sys.path.insert(0, p)
-    from driver.pipeline import build_library_units
-    from driver.reporting import SilentReporter
+    from suriax_driver.pipeline import build_library_units
+    from suriax_driver.reporting import SilentReporter
 
     class Captura(SilentReporter):
         def __init__(self):

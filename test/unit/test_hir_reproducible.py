@@ -10,7 +10,7 @@ Python).
 Eso rompe todo lo que compare artefactos: los golden ``.phir`` del backend
 web, una caché de build por hash, y cualquier diferencial que quiera
 demostrar que un cambio del emisor NO alteró la salida — que es justo la
-herramienta que necesita el plan de ``docs/hir_schema_v2.md``.
+herramienta que necesita el plan de ``docs/source/internals/hir_schema_v2.md``.
 
 ``emmit_IR.serialize`` es ahora el único sitio que serializa y usa la
 serialización determinista de protobuf. Este archivo lo mantiene así.
@@ -22,7 +22,7 @@ import os
 import sys
 
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-_V0 = os.path.join(_REPO_ROOT, "V0")
+_V0 = os.path.join(_REPO_ROOT, "compiler")
 for _p in (_REPO_ROOT, _V0):
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -51,10 +51,10 @@ fn main() -> int {
 
 def _emitir(source: str = _PROGRAMA):
     """Fuente -> (bytes del .phir, Module), por el camino real del emisor."""
-    from src.frontend.parser.parser import Parser
-    from src.frontend.parser.typed_ast import resolve_types
-    from src.frontend.semantic import analyze
-    from src.HIR.emmit_IR import build_module, serialize
+    from suriax_parse.parser import Parser
+    from suriax_parse.typed_ast import resolve_types
+    from suriax_sema import analyze
+    from suriax_hir.emmit_IR import build_module, serialize
 
     tokens, lex_errors = lex(source)
     assert not lex_errors, [e.code for e in lex_errors]
@@ -78,8 +78,8 @@ def test_el_phir_reserializado_es_identico():
     construye tablas NUEVAS, así que re-serializarlo solo devuelve los mismos
     bytes si el orden no depende de ellas.
     """
-    from src.HIR.emmit_IR import serialize
-    from src.HIR.stubs import load_hir_pb2
+    from suriax_hir.emmit_IR import serialize
+    from suriax_hir.stubs import load_hir_pb2
 
     data, _ = _emitir()
     module = load_hir_pb2().Module()
@@ -100,11 +100,11 @@ def test_dos_procesos_emiten_los_mismos_bytes():
     script = textwrap.dedent(f"""
         import hashlib, sys
         sys.path[:0] = [{_V0!r}, {_REPO_ROOT!r}]
-        from src.frontend.lexer.lexer import Lexer
-        from src.frontend.parser.parser import Parser
-        from src.frontend.parser.typed_ast import resolve_types
-        from src.frontend.semantic import analyze
-        from src.HIR.emmit_IR import build_module, serialize
+        from suriax_lexer.lexer import Lexer
+        from suriax_parse.parser import Parser
+        from suriax_parse.typed_ast import resolve_types
+        from suriax_sema import analyze
+        from suriax_hir.emmit_IR import build_module, serialize
         program = Parser(Lexer({_PROGRAMA!r}, file="<t>").tokenize()).parse()
         resolve_types(program)
         table, _ = analyze(program, source_path="<t>")
@@ -139,7 +139,7 @@ def test_el_codec_propio_coincide_con_google_protobuf():
 
     La referencia se genera AQUÍ, con ``protoc``, en un temporal: el proyecto
     ya no genera stubs (ver ``src/HIR/stubs.py``). Antes esta prueba buscaba
-    el stub en ``V0/src/HIR/gen/``, que nada volvió a crear, y hacía
+    el stub en ``compiler/suriax_hir/gen/``, que nada volvió a crear, y hacía
     ``return`` — así que "pasaba" en todas partes, también en la CI, sin
     haber comparado nunca un byte.
 
@@ -161,7 +161,7 @@ def test_el_codec_propio_coincide_con_google_protobuf():
         omitir("protoc no está en el PATH: hace falta para generar desde "
                "hir.proto el descriptor de referencia")
 
-    proto = os.path.join(_V0, "src", "HIR", "proto", "hir.proto")
+    proto = os.path.join(_V0, "suriax_hir", "proto", "hir.proto")
     with tempfile.TemporaryDirectory(prefix="suriax-pb2-") as tmp:
         gen = subprocess.run(
             [protoc, f"--proto_path={os.path.dirname(proto)}",
@@ -194,14 +194,14 @@ def test_el_codec_propio_coincide_con_google_protobuf():
 def test_el_emisor_es_el_unico_que_serializa():
     """Frontera: el conocimiento de ``google.protobuf`` se queda en el
     paquete HIR (lo dice el docstring de ``module_to_text``, y durante un
-    tiempo ``V0/main.py`` lo incumplía llamando a ``SerializeToString``)."""
+    tiempo ``compiler/main.py`` lo incumplía llamando a ``SerializeToString``)."""
     fuera = []
     # Fuera de la regla: las pruebas, la documentación y las herramientas que
     # MIDEN la serialización (utils/bench/bench_hir.py la llama a propósito).
     # Se compara la carpeta de PRIMER nivel: antes bastaba con que la ruta
     # CONTUVIERA 'dev' o 'test', y una carpeta como 'latest/' se saltaba sin
     # decirlo.
-    excluidas = {".git", "node_modules", "documentation", "dev", "test", "utils"}
+    excluidas = {".git", "node_modules", "docs", "dev", "test", "utils"}
     for carpeta, _dirs, files in os.walk(_REPO_ROOT):
         partes = os.path.relpath(carpeta, _REPO_ROOT).split(os.sep)
         if partes[0] in excluidas or "__pycache__" in partes:
@@ -214,8 +214,8 @@ def test_el_emisor_es_el_unico_que_serializa():
             # 'SerializeToString'. La regla es sobre quien lo LLAMA —nadie
             # debe saltarse el emisor— no sobre quien lo define.
             # (los dos son paquetes: cualquier archivo dentro de ellos)
-            if os.path.join("HIR", "emmit_IR", "") in path \
-                    or os.path.join("HIR", "wire", "") in path:
+            if os.path.join("suriax_hir", "emmit_IR", "") in path \
+                    or os.path.join("suriax_hir", "wire", "") in path:
                 continue
             with open(path, encoding="utf-8") as fh:
                 if "SerializeToString" in fh.read():

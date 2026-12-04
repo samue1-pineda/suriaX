@@ -7,7 +7,7 @@
    - sentencias de nivel de módulo (van a __module_init)
    - impresión de literales por la única librería permitida en el web
 
- Se regenera con:  python V0/main.py calc.srcx --emit-hir
+ Se regenera con:  python compiler/main.py calc.srcx --emit-hir
 -/
 
 #from io #import stdp

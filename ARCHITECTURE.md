@@ -10,12 +10,31 @@ explícitas.
 > intérprete están completos; el target web ejecuta un subconjunto del
 > lenguaje; el backend C++ (`backend/`) lee el HIR, lo baja a **MIR** y lo
 > ejecuta en una **VM de registros** con verificación de propiedad. El
-> compilador escrito en suriaX (la V1, `src/`) se compiló a sí mismo con
+> compilador escrito en suriaX (la V1, `selfhost/`) se compiló a sí mismo con
 > resultados idénticos a los de la V0 (el punto fijo, en la 0.4.0); hoy está
 > atrasado respecto del lenguaje de la 0.4.1 y el punto fijo está roto hasta
 > que se ponga al día. Falta el JIT y
 > cualquier artefacto nativo. Lo que falla en la versión vigente está en
 > [c_errorstfix.md](c_errorstfix.md).
+
+## Mapa del repositorio
+
+La organización sigue a rustc (un paquete por responsabilidad del
+compilador) y a LLVM (documentación, herramientas y pruebas).
+
+| Carpeta | Qué contiene |
+|---|---|
+| `compiler/` | El compilador de referencia (la V0, en Python), un paquete por responsabilidad: `suriax_lexer`, `suriax_parse`, `suriax_ast`, `suriax_sema`, `suriax_hir`, `suriax_linker`, `suriax_errors`, `suriax_htims`, `suriax_driver`, `suriax_cli` y `suriax_config`. La entrada es `compiler/main.py`. |
+| `runtime/` | El intérprete del HIR, la memoria nativa y el puente a C++. |
+| `backend/` | La VM en C++: lector del HIR, MIR (`src/mir/`), VM (`src/vm/`) y la herramienta `suriax-hir`. |
+| `web/` | El target web (TypeScript): HIR → WIR → WebAssembly. |
+| `stdlib/` | La librería estándar, escrita en suriaX. |
+| `selfhost/` | La V1 (el compilador escrito en suriaX) y `selfhost/seed/`, la V2 en `.phir`. |
+| `tools/` | Lo que usa quien programa en suriaX: el comando `suri` y el playground. |
+| `utils/` | Herramientas internas: el diferencial, los bancos de medida, las sondas y el generador del modelo C++ del HIR. |
+| `test/` | Las pruebas (`python test/main.py`), con los fallos conocidos en `test/known_issues/`. |
+| `docs/` | La documentación (Sphinx): la referencia del lenguaje y de la librería, el uso y, en `docs/source/internals/`, cómo está hecho cada componente y la guía de desarrollo. |
+| `cmake/` | Los módulos de CMake del lado nativo. |
 
 ## Visión general del pipeline
 
@@ -76,25 +95,25 @@ dónde van los volcados, enseñarla en una página). El tooling se llama
 
 | | qué es | quién |
 |---|---|---|
-| **Compilador** | fuente -> artefactos | `V0/src/` (frontend, HIR, linker), `V0/include/`, `V0/error_handler/`, `V0/driver/`, `runtime/`, `backend/`, `web/`, `htims/`, `lib/` |
-| **suriniX** | todo lo que rodea a compilar | `suri/` (el comando), `V0/cli/` (argparse y formato de terminal), `config/` (el `.suriaX_config.yaml`, los logs, los volcados y la caché de build), `playground/`, `tooling/` (el servidor de lenguaje y la extensión de VS Code) |
+| **Compilador** | fuente -> artefactos | `compiler/suriax_{lexer,parse,ast,sema,hir,linker,errors,htims,driver}/`, `runtime/`, `backend/`, `web/`, `stdlib/` |
+| **suriniX** | todo lo que rodea a compilar | `tools/suri/` (el comando), `compiler/suriax_cli/` (argparse y formato de terminal), `compiler/suriax_config/` (el `.suriaX_config.yaml`, los logs, los volcados y la caché de build), `tools/playground/`, `tooling/` (el servidor de lenguaje y la extensión de VS Code, fuera del repositorio) |
 
 **La dirección de la dependencia es una sola: suriniX conoce al compilador, y
 el compilador no conoce a suriniX.** Un compilador que sabe formatear para una
 terminal o que lee el yaml del proyecto no se puede embeber en un editor, en
-un servidor ni en otra herramienta sin arrastrar esas decisiones. `V0/driver/`
+un servidor ni en otra herramienta sin arrastrar esas decisiones. `compiler/suriax_driver/`
 se queda del lado del compilador porque es su API —*el compilador como
 librería*—, no una herramienta sobre él.
 
 Hoy la frontera se cruza en **un solo sitio**, y está anotado como tal:
-`V0/driver/pipeline/tooling_bridge.py` importa `config/` (el resto del
+`compiler/suriax_driver/pipeline/tooling_bridge.py` importa `config/` (el resto del
 paquete toma `compilerconfig` de ese archivo). Cerrarlo significa que el driver
 reciba la configuración ya cargada y un destino para sus volcados en vez de ir
 a buscarlos, que es el trabajo pendiente de la separación.
 
 Que no se cruce en ningún sitio más lo comprueba
 `test/unit/test_frontera_tooling.py` sobre el código fuente, igual que la
-frontera de `htims/` (que no puede importar `V0/`). La lista de cruces
+frontera de `compiler/suriax_htims/` (que no puede importar `compiler/`). La lista de cruces
 conocidos solo puede ENCOGER: añadir uno nuevo rompe la prueba.
 
 ## El entrypoint: `cli/` y `driver/`
@@ -104,15 +123,15 @@ El compilador se invoca hoy por línea de comandos y mañana por suriniX
 
 | Paquete | Responsabilidad |
 |---------|-----------------|
-| [`V0/cli/`](V0/cli/) | Qué se pide (`argparse`), cómo se muestra (hechos a stdout, diagnósticos a stderr) y con qué código termina el proceso. |
-| [`V0/driver/`](V0/driver/) | El compilador **como librería**: compila y ejecuta sin terminal. `compile_source()` devuelve un `CompileResult` (métricas, artefactos, diagnósticos, tiempos) y no imprime nada; lo que quiera contar sale por un `Reporter` que pasa el llamador. |
+| [`compiler/suriax_cli/`](compiler/suriax_cli/) | Qué se pide (`argparse`), cómo se muestra (hechos a stdout, diagnósticos a stderr) y con qué código termina el proceso. |
+| [`compiler/suriax_driver/`](compiler/suriax_driver/) | El compilador **como librería**: compila y ejecuta sin terminal. `compile_source()` devuelve un `CompileResult` (métricas, artefactos, diagnósticos, tiempos) y no imprime nada; lo que quiera contar sale por un `Reporter` que pasa el llamador. |
 
-`V0/main.py` solo prepara `sys.path` y cede el control. La frontera existe
+`compiler/main.py` solo prepara `sys.path` y cede el control. La frontera existe
 para que suriniX reutilice el pipeline entero en vez de invocar al proceso o
 reimplementarlo, y para que ejecutar sea una decisión del llamador: el driver
 deja el `.phir` y dice si el target lo pide, pero no lo lanza.
 
-El segundo consumidor de esa frontera ya existe: [`playground/`](playground/README.md),
+El segundo consumidor de esa frontera ya existe: [`tools/playground/`](tools/playground/README.md),
 la página que enseña **cada fase** sobre el código de quien la visita. Pide los
 artefactos con `driver/artifacts.collect()` y no analiza nada por su cuenta —
 reimplementar el frontend en TypeScript para que corriera en el navegador
@@ -122,26 +141,26 @@ habría sido un segundo compilador que mantener sincronizado con este.
 
 | Fase | Entrada → Salida | Responsabilidad |
 |------|------------------|-----------------|
-| **HTIMS** | proyecto → `ExtensionSet` | Capa **previa al léxico**: descubre y valida las extensiones del proyecto (`extends.srcx` + `extensions:` del yaml) para que el vocabulario de hooks pueda declararlo el usuario. Vive en [htims/](htims/readme.md), fuera de `V0/`; no importa nada del frontend y nunca ejecuta el `.py` del usuario. |
+| **HTIMS** | proyecto → `ExtensionSet` | Capa **previa al léxico**: descubre y valida las extensiones del proyecto (`extends.srcx` + `extensions:` del yaml) para que el vocabulario de hooks pueda declararlo el usuario. Vive en [compiler/suriax_htims/](compiler/suriax_htims/readme.md); no importa nada del frontend y nunca ejecuta el `.py` del usuario. |
 | **source_reader** | bytes → `str` Unicode | Decodifica UTF-8 (una vez), normaliza saltos de línea. No tokeniza. |
 | **Lexer** | `str` → `list[Token]` | Tokeniza en una pasada; salta comentarios; reconoce f-strings (`f"..."`, única forma con interpolación) y el bloque crudo `#extern cpp{}`. Termina en `EOF`. Recupera ante caracteres inválidos en vez de abortar. |
 | **Parser** | `list[Token]` → AST | Descenso recursivo + Pratt para expresiones. Recuperación en modo pánico: ante un error anota y resincroniza, así un fallo no oculta los demás. |
 | **AST-tipado** | AST → AST con tipos | Anota el `restype` de **toda** expresión (sistema **estático, fuerte y nominal**). |
 | **Semántica** | AST-tipado → AST validado | Símbolos y scopes, visibilidad, reglas de punteros y `mutable`/`const`, move-semantics, enlace de hooks, resolución de librerías `.libsrx`. |
-| **HIR (protobuf)** | AST validado → `.phir` | Representación intermedia **serializada**, frontera única hacia todos los backends. Ver [docs/hir.md](docs/hir.md) y [PROTOBUF_BRIDGE.md](V0/src/HIR/PROTOBUF_BRIDGE.md). |
+| **HIR (protobuf)** | AST validado → `.phir` | Representación intermedia **serializada**, frontera única hacia todos los backends. Ver [docs/source/internals/hir.md](docs/source/internals/hir.md) y [PROTOBUF_BRIDGE.md](compiler/suriax_hir/PROTOBUF_BRIDGE.md). |
 
-El **linker de librerías** (`V0/src/linker_p/`) resuelve `#import`/`#from`
+El **linker de librerías** (`compiler/suriax_linker/`) resuelve `#import`/`#from`
 contra archivos `.libsrx` y paquetes, con caché por ruta. Cada unidad compila
 a **su propio `.phir`**; el módulo principal solo las referencia.
 
 ## El compilador escrito en suriaX (la V1)
 
-[`src/`](src/readme.md) es el MISMO frontend reescrito en suriaX: lexer,
+[`src/`](selfhost/readme.md) es el MISMO frontend reescrito en suriaX: lexer,
 parser, Semántica (tipos, símbolos, propiedad, genéricos, métodos,
 excepciones), linker y emisor del HIR. La V0 lo compila a `.phir` y la VM lo
 ejecuta. Su contrato es producir el MISMO `.phir`, byte a byte, que la V0:
 qué emite la V0 y por qué está escrito regla por regla en
-[`src/hir/contrato.md`](src/hir/contrato.md).
+[`selfhost/hir/contrato.md`](selfhost/hir/contrato.md).
 
 Se verifica en dos niveles: un corpus de programas y proyectos que la V0 y la
 V1 compilan por igual (`test/bootstrap/test_bootstrap_v1.py`) y el **punto
@@ -220,7 +239,7 @@ protobuf. El frontend en Python no depende de este lado.
 |------|------------------|-----------------|
 | **Lector HIR** ✅ | `.phir` → `Module` + índices | Valida `schema_version` fail-fast, reconstruye la tabla de símbolos, liga las N unidades y recorre el árbol con un `switch` exhaustivo por `oneof`. Sus dos vistas (`--pretty`, `--summary`) son **byte-idénticas** a las de Python: eso convierte `test/backend/test_backend_cpp_*.py` en un diferencial entre consumidores. |
 | **Resolución** ✅ | `Image` → funciones resueltas | Cada función con sus slots, a qué se resuelve cada llamada y qué destruye cada bloque (`--resolve`). Falla si queda una llamada sin resolver. |
-| **MIR lowering** ✅ | HIR → **MIR** | IR de **registros virtuales** con control de flujo explícito (bloques con terminador). Los locales viven en el marco (`LoadLocal`/`StoreLocal`), los structs son handles con campos por índice y un `throw` es una arista del grafo. Lo que no sabe bajar lo nombra con su posición (hoy: lo que añadió la 0.4.1, con `VM001`–`VM005`: ver [c_errorstfix.md](c_errorstfix.md), sección 1). Ver [docs/mir.md](docs/mir.md). |
+| **MIR lowering** ✅ | HIR → **MIR** | IR de **registros virtuales** con control de flujo explícito (bloques con terminador). Los locales viven en el marco (`LoadLocal`/`StoreLocal`), los structs son handles con campos por índice y un `throw` es una arista del grafo. Lo que no sabe bajar lo nombra con su posición (hoy: lo que añadió la 0.4.1, con `VM001`–`VM005`: ver [c_errorstfix.md](c_errorstfix.md), sección 1). Ver [docs/source/internals/mir.md](docs/source/internals/mir.md). |
 | **Verificación de propiedad** ✅ | MIR → hallazgos | Análisis de flujo hacia adelante sobre el CFG: uso tras `move` por **todos** los caminos que llegan a un punto (`--mir`). Los préstamos se siguen dentro de un bloque; entre bloques, todavía no. |
 | **VM** ✅ | MIR → ejecución | Intérprete de **registros** del MIR (`--run`), con la MISMA semántica que el intérprete de Python (enteros de 64 bits que envuelven, división que trunca). Lo comprueba un diferencial. Límites para máquinas modestas: `--pasos N` y `--memoria-max` (la memoria del programa; `RT023`). |
 | **JIT** | MIR → código de máquina | Pendiente. La VM es su requisito, no su sustituto. |
@@ -279,7 +298,7 @@ valor al cerrar su ámbito) funcionan de punta a punta por este runtime. Las
 **arenas**, como tipo de librería, se construirán encima de estas primitivas.
 
 El build del lado nativo es **único**: un `CMakeLists.txt` en la raíz y la
-lógica reutilizable en [`CMake/`](CMake/), que descubre los módulos de
+lógica reutilizable en [`cmake/`](cmake/), que descubre los módulos de
 `runtime/*/` sin registro manual.
 
 ## Interoperabilidad C++: `#extern cpp{ ... }`
@@ -302,7 +321,7 @@ lo **rechaza** (`WEB001`): no hay toolchain C++ en el navegador.
 
 ## `compilerconfig` y la selección de target
 
-`config/compilerconfig.py` es transversal a la compilación:
+`compiler/suriax_config/compilerconfig.py` es transversal a la compilación:
 
 - detecta plataforma, dependencias opcionales (pyyaml, protobuf, pybind11) y
   el toolchain de C++ que usa `#extern cpp{}`. LLVM no se detecta: no forma
@@ -316,15 +335,15 @@ lo **rechaza** (`WEB001`): no hay toolchain C++ en el navegador.
 Cada fase tiene su familia de códigos estables (`CFGxxx`, `EXTxxx`,
 `LEXxxx`, `PARxxx`, `ASTxxx`, `SEMxxx`, `HIRxxx`, `RTxxx`, `EXCxxx`,
 `VMxxx`, `WEBxxx`, `ICE000`; el catálogo completo está en
-[errors.rst](documentation/source/errors.rst)). Los del frontend viven bajo
-`V0/error_handler/`, todos derivados de `CompilerError`. Ninguna fase lanza
+[errors.rst](docs/source/errors.rst)). Los del frontend viven bajo
+`compiler/suriax_errors/`, todos derivados de `CompilerError`. Ninguna fase lanza
 por construcciones del programa: **acumulan** diagnósticos con posición y los
 devuelven, de modo que una compilación reporta todo lo que está mal de una
 vez. `--emit-diagnostics` los expone en JSON para el editor.
 
 Un fallo **del compilador** —una excepción que ninguna fase esperaba— no es
 un diagnóstico del programa y no se mezcla con ellos: es `ICE000`
-([`InternalCompilerError`](V0/error_handler/InternalCompilerError.py)). El
+([`InternalCompilerError`](compiler/suriax_errors/InternalCompilerError.py)). El
 driver lo lanza con la fase en la que ocurrió y la excepción original
 encadenada; la CLI lo muestra como un traceback de Python seguido de la fase y
 el archivo, y termina con el código **6** (distinto del `1` de "el programa

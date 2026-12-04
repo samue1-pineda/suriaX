@@ -112,7 +112,7 @@ def test_las_vistas_del_v1_son_las_de_python_sobre_el_mismo_archivo():
     cabecera difieren."""
     def comprobar(binario, v1, _v2, _tmp):
         _en_el_path()
-        from src.HIR.pretty import pretty
+        from suriax_hir.pretty import pretty
         from runtime.interpreter.loader import summarize
         module = _cargar(v1)          # el lector de Python, normalizado
         assert module.schema_version == 1
@@ -130,8 +130,8 @@ def test_las_vistas_del_v1_son_las_de_python_sobre_el_mismo_archivo():
 def test_la_vm_rechaza_un_v1_mezclado_y_las_versiones_desconocidas():
     def comprobar(binario, v1, v2, tmp):
         _en_el_path()
-        from src.HIR.emmit_IR import serialize
-        from src.HIR.stubs import load_hir_pb2
+        from suriax_hir.emmit_IR import serialize
+        from suriax_hir.stubs import load_hir_pb2
         # un v1 de verdad (sin índices) al que se le añade un pool: el rechazo
         # no puede depender de que algún nodo traiga un índice
         crudo = load_hir_pb2().Module()

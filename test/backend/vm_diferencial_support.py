@@ -37,7 +37,7 @@ from helpers import omitir  # noqa: E402
 _REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 _COMPILER = os.path.join(_REPO, "main.py")
 _INTERP = os.path.join(_REPO, "runtime", "interpreter", "main.py")
-_FRONTEND = os.path.join(_REPO, "src", "frontend")
+_FRONTEND = os.path.join(_REPO, "selfhost", "frontend")
 _ENV = {**os.environ, "PYTHONUTF8": "1"}
 _CODIGO = re.compile(r"\b(RT\d{3}|EXC\d{3}|ICE\d{3})\b")
 
@@ -70,7 +70,7 @@ def _comparar(preparar, argumentos=(), esperado=None) -> None:
         # al .phir, que es donde las buscan los dos motores
         raiz = os.path.dirname(fuente)
         if not os.path.isdir(os.path.join(raiz, "lib")):
-            shutil.copytree(os.path.join(_REPO, "lib"), os.path.join(raiz, "lib"))
+            shutil.copytree(os.path.join(_REPO, "stdlib"), os.path.join(raiz, "lib"))
         with open(os.path.join(raiz, ".suriaX_config.yaml"), "w",
                   encoding="utf-8") as fh:
             fh.write("version: 1\ntarget: native\n")
@@ -140,10 +140,10 @@ def _hay_cxx() -> bool:
 
 
 def _del_bootstrap(archivo: str):
-    """Prepara un programa del bootstrap (src/frontend) con su librería: lo
+    """Prepara un programa del bootstrap (selfhost/frontend) con su librería: lo
     usa la categoría 'bootstrap' (test_bootstrap_en_la_vm.py)."""
     def preparar(tmp: str) -> str:
-        shutil.copytree(os.path.join(_REPO, "lib"), os.path.join(tmp, "lib"))
+        shutil.copytree(os.path.join(_REPO, "stdlib"), os.path.join(tmp, "lib"))
         shutil.copytree(_FRONTEND, os.path.join(tmp, "lib", "frontend"))
         shutil.copy(os.path.join(_FRONTEND, archivo), tmp)
         return os.path.join(tmp, archivo)

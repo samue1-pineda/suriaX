@@ -1,5 +1,5 @@
 // 08 — desbordamiento de int. 'int' tiene 64 bits con signo y ENVUELVE al
-// desbordar (documentation/source/type_system.rst): no es un error. Se mide si
+// desbordar (docs/source/type_system.rst): no es un error. Se mide si
 // los tres targets envuelven igual.
 #from io #import stdp
 

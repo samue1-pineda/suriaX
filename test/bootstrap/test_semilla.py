@@ -1,7 +1,7 @@
-"""bootstrap/semilla — la V2 versionada en ``src/semilla/`` está al día.
+"""bootstrap/semilla — la V2 versionada en ``selfhost/seed/`` está al día.
 
 La SEMILLA es el compilador de suriaX compilado por sí mismo (la V2): con ella
-y la VM se reconstruye el compilador SIN la V0 (``src/semilla/regenera.py``).
+y la VM se reconstruye el compilador SIN la V0 (``selfhost/seed/regenera.py``).
 Dos promesas:
 
 1. es la V1 de HOY: unidad por unidad, idéntica a lo que la V0 hace con
@@ -26,8 +26,8 @@ sys.path.insert(0, os.path.dirname(_AQUI))
 from helpers import omitir, vm_sanitizada  # noqa: E402
 from test_bootstrap_v1 import _REPO, _STDLIB, _correr, _igual, _v1  # noqa: E402
 
-_SEMILLA = os.path.join(_REPO, "src", "semilla")
-_REGENERA = "python src/semilla/regenera.py"
+_SEMILLA = os.path.join(_REPO, "selfhost", "seed")
+_REGENERA = "python selfhost/seed/regenera.py"
 
 
 def _unidades(carpeta: str) -> list:

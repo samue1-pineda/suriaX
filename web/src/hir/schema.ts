@@ -1,5 +1,5 @@
 /**
- * Modelo TypeScript del HIR — espejo 1:1 de `V0/src/HIR/proto/hir.proto`.
+ * Modelo TypeScript del HIR — espejo 1:1 de `compiler/suriax_hir/proto/hir.proto`.
  *
  * Reglas del espejo (las mismas que sigue `include/types_ast.py` respecto a
  * `message Type`):
@@ -77,7 +77,7 @@ export const SymbolKind = {
 } as const;
 export type SymbolKind = (typeof SymbolKind)[keyof typeof SymbolKind];
 
-// Espejo EXACTO de 'HookKind' en 'V0/src/HIR/proto/hir.proto'. El 2 no está:
+// Espejo EXACTO de 'HookKind' en 'compiler/suriax_hir/proto/hir.proto'. El 2 no está:
 // era '__make__', que se retiró con el modelo por regiones y quedó 'reserved'
 // — un número retirado no se reutiliza nunca (ver PROTOBUF_BRIDGE.md).
 export const HookKind = {
@@ -546,7 +546,7 @@ export const EMPTY_BLOCK: Block = { statements: [] };
 
 /**
  * `Type` -> notación de suriaX (`int ptr mutable`, `T?`, `Vector<int>`).
- * Espejo de `V0/src/HIR/pretty.format_type`, que es la definición de
+ * Espejo de `compiler/suriax_hir/pretty.format_type`, que es la definición de
  * referencia. Se escribe TODO lo que participa de la identidad del tipo: los
  * argumentos de un genérico incluidos, porque `Vector<int>` y `Vector<str>`
  * son tipos distintos.

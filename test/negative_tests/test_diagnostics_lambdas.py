@@ -22,7 +22,7 @@ tipos SIEMPRE escritos.
   ``break``/``continue`` no la cruzan (``PAR013``).
 
 Todo va por ``analyze`` y no por ``helpers.error_codes``/``assert_ok``: lo
-que pasa por ``error_codes`` entra en el corpus del diferencial V0/V1
+que pasa por ``error_codes`` entra en el corpus del diferencial compiler/V1
 (``bootstrap/test_diagnosticos_v1``), y la V1 todavía no conoce esta sintaxis.
 
 Se comprueban el CÓDIGO, la POSICIÓN y que no salga NADA más.
@@ -64,7 +64,7 @@ R = ("struct { int id; } R;\n"                                              # 1
 # --------------------------------------------------------------------------- #
 
 def test_both_forms_parse_into_one_node_with_a_block_body():
-    from include import ast_nodes as ast
+    from suriax_ast import ast_nodes as ast
     program, errors, lex_errors = parse(_main(
         "    apply(lambda (int x) -> int: x + 1, 2);\n"
         "    apply(lambda (int x) -> int { var int y = x; return y; }, 2);",
@@ -82,7 +82,7 @@ def test_both_forms_parse_into_one_node_with_a_block_body():
 
 
 def test_a_short_void_lambda_is_its_expression_alone():
-    from include import ast_nodes as ast
+    from suriax_ast import ast_nodes as ast
     program, errors, lex_errors = parse(_main(
         "    each(lambda (int x) -> void: show(x));",
         before="fn each(fn(int) -> void f) -> void { f(1); }\n"

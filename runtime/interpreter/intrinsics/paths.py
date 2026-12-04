@@ -6,7 +6,7 @@ import os
 from typing import Any, Callable, Dict
 
 
-# --- lib/sistema/rutas: 'os.path' tal cual --------------------------------- #
+# --- stdlib/sistema/rutas: 'os.path' tal cual --------------------------------- #
 # Son las MISMAS funciones que usa el compilador (V0) para ubicar librerías y
 # escribir sus rutas en el .phir: la V1, que compila en suriaX, tiene que
 # producir exactamente las mismas cadenas. La VM las reimplementa en C++ con

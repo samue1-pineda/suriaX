@@ -100,7 +100,7 @@ enum class Op : std::uint8_t {
     // calcula el programa.
     //
     // Reservar y liberar ese bloque NO son instrucciones: son primitivas del
-    // host ('__reserve__', '__copy__', '__release__' de 'lib/mem'), por la
+    // host ('__reserve__', '__copy__', '__release__' de 'stdlib/mem'), por la
     // misma razon que lo es '__write__'. Meterlas aqui obligaria a cada
     // consumidor del MIR a implementar el asignador, que es justo lo que el
     // patron prototipo+intrinseco existe para evitar.
@@ -347,7 +347,7 @@ struct Layout {
 };
 
 // Como cruza un valor a C++ en un '#extern cpp'. Es la tabla de
-// 'runtime/extern_cpp.py' (y la de 'htims/utils/cxx.py', que genera el
+// 'runtime/extern_cpp.py' (y la de 'compiler/suriax_htims/utils/cxx.py', que genera el
 // prototipo que el usuario implementa): 'int' es int64, 'float' double,
 // 'char' un code point (uint32), 'str' un 'const char*' UTF-8 y un puntero
 // el buffer de sus celdas.

@@ -447,7 +447,7 @@ export async function instantiate(io = {}) {
   const decoder = new TextDecoder();
   const { instance } = await WebAssembly.instantiate(bytes, {
     env: {
-      // contrato de lib/io/stdp.libsrx: __write__(puntero, longitud).
+      // contrato de stdlib/io/stdp.libsrx: __write__(puntero, longitud).
       __write__(ptr, len) {
         const view = new Uint8Array(memory.buffer, ptr, len);
         write(decoder.decode(view));

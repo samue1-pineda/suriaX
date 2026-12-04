@@ -1,9 +1,9 @@
 """bootstrap/bootstrap_v1 — la V1 (el compilador escrito en suriaX) contra la
 V0: el MISMO ``.phir``, byte a byte.
 
-``src/main.srcx`` es la V1: lee un fuente y escribe su HIR con el lexer y el
-parser de ``src/frontend/``, la Semántica de ``src/semantica/`` y el emisor de
-``src/hir/``. Aquí la compila la V0, la ejecuta la VM, y el ``.phir`` que
+``selfhost/main.srcx`` es la V1: lee un fuente y escribe su HIR con el lexer y el
+parser de ``selfhost/frontend/``, la Semántica de ``selfhost/semantica/`` y el emisor de
+``selfhost/hir/``. Aquí la compila la V0, la ejecuta la VM, y el ``.phir`` que
 produce sobre cada programa de ``test/bootstrap/v1/`` se compara con el que
 produce la V0 sobre el mismo programa. Cada PROYECTO de
 ``test/bootstrap/v1_proyectos/`` (un ``main.srcx`` con sus librerías en
@@ -31,13 +31,13 @@ sys.path.insert(0, os.path.dirname(_AQUI))
 
 from helpers import hir_binary, omitir  # noqa: E402
 
-# V0/main.py y no el main.py de la raíz: ese agrega --run (compilar la V1
+# compiler/main.py y no el main.py de la raíz: ese agrega --run (compilar la V1
 # la EJECUTARÍA sin argumentos)
-_MAIN = os.path.join(_REPO, "V0", "main.py")
+_MAIN = os.path.join(_REPO, "compiler", "main.py")
 _CORPUS = os.path.join(_AQUI, "v1")
 _PROYECTOS = os.path.join(_AQUI, "v1_proyectos")
 #: la stdlib que usan las dos: la V0 la deduce de donde está; la V1 la recibe
-_STDLIB = os.path.join(_REPO, "lib")
+_STDLIB = os.path.join(_REPO, "stdlib")
 #: los paquetes de la V1 (cada uno va a la 'lib/' del proyecto de prueba)
 _PAQUETES = ("frontend", "semantica", "hir")
 
@@ -61,11 +61,11 @@ def _v1() -> tuple[str, str]:
     if "tmp" not in _estado:
         tmp = tempfile.mkdtemp(prefix="suriax-v1-")
         atexit.register(shutil.rmtree, tmp, ignore_errors=True)
-        shutil.copytree(os.path.join(_REPO, "lib"), os.path.join(tmp, "lib"))
+        shutil.copytree(os.path.join(_REPO, "stdlib"), os.path.join(tmp, "lib"))
         for paquete in _PAQUETES:
-            shutil.copytree(os.path.join(_REPO, "src", paquete),
+            shutil.copytree(os.path.join(_REPO, "selfhost", paquete),
                             os.path.join(tmp, "lib", paquete))
-        shutil.copy(os.path.join(_REPO, "src", "main.srcx"), tmp)
+        shutil.copy(os.path.join(_REPO, "selfhost", "main.srcx"), tmp)
         # 'native': las unidades de librería se emiten junto al .phir
         with open(os.path.join(tmp, ".suriaX_config.yaml"), "w", encoding="utf-8") as fh:
             fh.write("version: 1\ntarget: native\n")

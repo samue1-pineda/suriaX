@@ -1,11 +1,11 @@
 // ============================================================================
-// GENERADO por backend/tools/gen_hir_cpp.py desde V0/src/HIR/proto/hir.proto.
+// GENERADO por utils/gen_hir_cpp.py desde compiler/suriax_hir/proto/hir.proto.
 // NO EDITAR A MANO: cambia el .proto y vuelve a correr el script. Una prueba
 // (test_backend_cpp) falla si este archivo no es lo que el script genera.
 //
 // El modelo del HIR en C++, sin libprotobuf: la misma API que genera protoc
 // (x(), has_x(), x(i), x_size(), node_case()...) y un lector del formato de
-// protobuf que hace lo mismo que V0/src/HIR/wire.py.
+// protobuf que hace lo mismo que compiler/suriax_hir/wire.py.
 // ============================================================================
 #pragma once
 

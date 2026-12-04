@@ -51,7 +51,7 @@ def test_un_ciclo_real_entre_submodulos_se_sigue_detectando():
 
 def test_un_fuente_dentro_de_su_paquete_importa_sus_submodulos():
     """Regresion: un '.srcx' guardado DENTRO de la carpeta del paquete (como
-    'src/aritmetica/calc.srcx') no encontraba 'pk.b': se buscaba 'pk/' junto
+    'selfhost/aritmetica/calc.srcx') no encontraba 'pk.b': se buscaba 'pk/' junto
     al fuente, y el fuente ya estaba dentro. El linker busca ahora tambien en
     la raiz que CONTIENE al paquete del fuente."""
     assert_project_output({**_pk_hermanos(), "lib/pk/app.srcx": _USA_B},
@@ -230,7 +230,7 @@ def test_toda_libreria_del_repositorio_es_un_paquete():
     Un ``.libsrx`` suelto en la raíz de ``lib/`` no se podría extender sin
     romper a quien lo importa."""
     repo = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-    raiz = os.path.join(repo, "lib")
+    raiz = os.path.join(repo, "stdlib")
     sueltos = [n for n in os.listdir(raiz) if n.endswith(".libsrx")]
     assert not sueltos, f"librerías sueltas en lib/ (hazlas paquete): {sueltos}"
     sin_padre = []

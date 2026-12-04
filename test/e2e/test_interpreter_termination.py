@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from helpers import run_project, run_source  # noqa: E402
 
 _V0 = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__)))), "V0", "main.py")
+    os.path.abspath(__file__)))), "compiler", "main.py")
 
 _PROGRESS = ("frontend OK", "HIR (", "  unidad '")
 

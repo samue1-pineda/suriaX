@@ -19,8 +19,8 @@
 
  Se regeneran con (desde esta carpeta; no importa nada, así que no toca los
  .phir de IO):
-   python ../../../V0/main.py rollback.srcx --emit-hir rollback.phir
-   python ../../../V0/main.py rollback.srcx --emit-hir rollback_v1.phir --hir-schema 1
+   python ../../../compiler/main.py rollback.srcx --emit-hir rollback.phir
+   python ../../../compiler/main.py rollback.srcx --emit-hir rollback_v1.phir --hir-schema 1
 -/
 
 fn main() -> int {

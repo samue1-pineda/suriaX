@@ -22,7 +22,7 @@ una VM de registros. Falta el JIT y cualquier artefacto nativo (ver
 
 ## Por qué el lector existió antes que el MIR
 
-Es el paso 3 de [`PROTOBUF_BRIDGE.md`](../V0/src/HIR/PROTOBUF_BRIDGE.md)
+Es el paso 3 de [`PROTOBUF_BRIDGE.md`](../compiler/suriax_hir/PROTOBUF_BRIDGE.md)
 secc. 4, y su propósito no es ejecutar nada: es **congelar el contrato de la
 frontera**. Mientras exista un consumidor C++ que lee *todo* lo que el emisor
 escribe —y una prueba que lo comprueba contra el lector de Python— el HIR no
@@ -40,7 +40,7 @@ entrada ya está probada.
 | Vistas | [`include/suriax/hir/view.hpp`](include/suriax/hir/view.hpp) | La legible y el resumen — **byte-idénticas** a las de Python. |
 | `#extern cpp` | [`include/suriax/hir/view.hpp`](include/suriax/hir/view.hpp) | Recoge los bloques de todas las unidades y los escribe como una unidad de traducción de C++. |
 | Resolución | [`include/suriax/hir/resolve.hpp`](include/suriax/hir/resolve.hpp) | Cada función con sus slots, a qué se resuelve cada llamada y qué destruye cada bloque. Falla si queda una llamada sin resolver. |
-| MIR | [`include/suriax/mir/mir.hpp`](include/suriax/mir/mir.hpp) | Lowering HIR → MIR: registros virtuales, bloques con terminador, locales en el marco. Lo que no sabe bajar lo nombra con su posición. Ver [docs/mir.md](../docs/mir.md). |
+| MIR | [`include/suriax/mir/mir.hpp`](include/suriax/mir/mir.hpp) | Lowering HIR → MIR: registros virtuales, bloques con terminador, locales en el marco. Lo que no sabe bajar lo nombra con su posición. Ver [docs/source/internals/mir.md](../docs/source/internals/mir.md). |
 | Verificación | [`include/suriax/mir/verify.hpp`](include/suriax/mir/verify.hpp) | Propiedad sobre el CFG (uso tras `move` por todos los caminos). Préstamos: dentro de un bloque. |
 | VM | [`include/suriax/mir/vm.hpp`](include/suriax/mir/vm.hpp) | Ejecuta el MIR con la MISMA semántica que el intérprete de Python; un diferencial lo comprueba. |
 | `#extern cpp` en la VM | [`include/suriax/mir/externo.hpp`](include/suriax/mir/externo.hpp) | Construye el C++ del programa, lo carga (`LoadLibrary`/`dlopen`) y llama a sus funciones con una firma tipada, sin libffi. |
@@ -68,7 +68,7 @@ grande declara sus métodos allí; cada `.cpp` define una familia.
 
 | `src/vm/` (ejecuta el MIR) | Qué hace |
 |---|---|
-| `machine.hpp` | La clase `Machine`. Los métodos chicos que usa el bucle de despacho se quedan inline aquí. Los `.cpp` de la VM se compilan como UNA unidad de traducción (grupo unity de CMake): separados, el despacho perdía entre un 4 y un 6 % (ver `CMake/SuriaXBackend.cmake`) |
+| `machine.hpp` | La clase `Machine`. Los métodos chicos que usa el bucle de despacho se quedan inline aquí. Los `.cpp` de la VM se compilan como UNA unidad de traducción (grupo unity de CMake): separados, el despacho perdía entre un 4 y un 6 % (ver `cmake/SuriaXBackend.cmake`) |
 | `execution.cpp`, `dispatch.cpp` | Llamadas y el recorrido de bloques; el despacho de una instrucción |
 | `exceptions.cpp`, `heap.cpp`, `memory_blocks.cpp`, `string_pool.cpp` | Excepciones del runtime; el montón; los bloques de `mem`; el barrido de cadenas |
 | `formatting.cpp` | El texto de un valor (`print`, formatos, `hash`) |
@@ -100,7 +100,7 @@ palabras reservadas de C++ llevan un `_` final (`sizeof_()`, `mutable_()`).
 fácil, y sin ella el backend quedaba sin construir y sus pruebas se
 omitían. Los otros dos consumidores ya leían el wire format con un
 decodificador propio:
-- Python, con [`V0/src/HIR/stubs.py`](../V0/src/HIR/stubs.py);
+- Python, con [`compiler/suriax_hir/stubs.py`](../compiler/suriax_hir/stubs.py);
 - el target web, con `web/src/hir/decode.ts`.
 
 El backend era el único que arrastraba la dependencia.
@@ -119,14 +119,14 @@ cmake --build build --target suriax-hir -j
 Solo necesita **CMake 3.20+ y un compilador de C++20**, sin dependencias. El
 estándar es uno solo para todo el proyecto y lo fija `version.py`. Windows
 (MSVC con `vcvars64`), el editor y cómo añadir un binario nuevo: ver la guía
-[`CMake/README.md`](../CMake/README.md).
+[`cmake/README.md`](../CMake/README.md).
 
-Cuando cambia `V0/src/HIR/proto/hir.proto`, se regenera el modelo y se hace
+Cuando cambia `compiler/suriax_hir/proto/hir.proto`, se regenera el modelo y se hace
 commit de los dos juntos:
 
 ```bash
-python backend/tools/gen_hir_cpp.py            # regenera hir_modelo.hpp
-python backend/tools/gen_hir_cpp.py --check    # ¿está al día?
+python utils/gen_hir_cpp.py            # regenera hir_modelo.hpp
+python utils/gen_hir_cpp.py --check    # ¿está al día?
 ```
 
 ## Usar
@@ -156,13 +156,13 @@ programa por programa:
 - el lexer y el parser del bootstrap.
 
 Cuánto más rápida es, y por qué existe, está medido en
-[`documentation/source/vm_decision.rst`](../documentation/source/vm_decision.rst).
+[`docs/source/vm_decision.rst`](../docs/source/vm_decision.rst).
 Esa medición se repite con `python utils/bench/bench_vm.py`.
 
 Las dos vistas son **byte-idénticas** a las de Python:
 
 ```
---pretty   ==  python V0/main.py <fuente> --emit-hir --hir-pretty
+--pretty   ==  python compiler/main.py <fuente> --emit-hir --hir-pretty
 --summary  ==  python runtime/interpreter/main.py <archivo>.phir
 ```
 

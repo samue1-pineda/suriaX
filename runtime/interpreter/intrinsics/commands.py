@@ -7,7 +7,7 @@ from ..errors import FileAccessError
 from ..memory.block import Block
 
 
-# --- lib/sistema/comandos: lanzar otro programa ----------------------------- #
+# --- stdlib/sistema/comandos: lanzar otro programa ----------------------------- #
 # Sin intérprete de órdenes de por medio: el primer argumento es el programa
 # y los demás le llegan tal cual, sin comillas ni expansiones. Así un nombre
 # de archivo con espacios o con ';' no se convierte en otra orden.

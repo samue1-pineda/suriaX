@@ -1,6 +1,6 @@
 import json, subprocess, sys, threading, queue, os, time, pathlib
 f = os.path.abspath(sys.argv[1]); uri = pathlib.Path(f).as_uri(); txt = open(f, encoding="utf-8").read()
-p = subprocess.Popen([sys.executable, "V0/main.py", "--lsp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+p = subprocess.Popen([sys.executable, "compiler/main.py", "--lsp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 q = queue.Queue()
 def lector():
     while True:

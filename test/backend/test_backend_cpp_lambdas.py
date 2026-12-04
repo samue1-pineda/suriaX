@@ -45,7 +45,7 @@ fn main() -> int {
 
 _TAIL = ("' usa una lambda: la VM todavia no las ejecuta (ni el valor funcion ni "
          "lo que lee de su entorno). Ejecutalo con el interprete: python "
-         "V0/main.py <fuente>.srcx --run interpreter")
+         "compiler/main.py <fuente>.srcx --run interpreter")
 
 
 def test_the_vm_rejects_a_lambda_with_vm004_at_its_position():
@@ -72,7 +72,7 @@ def test_the_vm_rejects_a_lambda_with_vm004_at_its_position():
 def test_the_views_read_a_lambda_like_python():
     def check(binary, phir, _run):
         _en_el_path()
-        from src.HIR.pretty import pretty
+        from suriax_hir.pretty import pretty
         from runtime.interpreter.loader import summarize
         module = _cargar(phir)
         view = _cpp(binary, phir, "--pretty")
@@ -108,7 +108,7 @@ def test_the_vm_rejects_print_of_a_primitive_with_vm005():
         assert checked.stderr == (
             f"2:5  VM005: '{unit}' escribe un 'int' con 'print(x)': la VM "
             "todavia no lo ejecuta. Usa un f-string ('stdp.print(f\"{x}\")') o "
-            "ejecutalo con el interprete: python V0/main.py <fuente>.srcx --run "
+            "ejecutalo con el interprete: python compiler/main.py <fuente>.srcx --run "
             "interpreter\n"), checked.stderr
         verified = _cpp(binary, phir, "--verify")
         assert verified.returncode == 0, verified.stderr

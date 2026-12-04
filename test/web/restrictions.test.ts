@@ -462,7 +462,7 @@ test("intLiteral/identifier del helper producen HIR que el lector entiende", () 
 const FUNCTION_VALUE_MESSAGE =
   "usa una función como valor (tipo 'fn(int) -> int'): el target web todavía " +
   "no ejecuta funciones como valores; ejecútalo con el intérprete " +
-  "(python V0/main.py <fuente>.srcx --run interpreter)";
+  "(python compiler/main.py <fuente>.srcx --run interpreter)";
 
 test("una función como valor se rechaza con WEB103, con posición y mensaje exacto", () => {
   const image = linkImage(fixture("funciones_valor.phir"),

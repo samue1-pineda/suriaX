@@ -97,7 +97,7 @@ export const Host = {
 /**
  * Funciones de la librería `IO` y su traducción. `newline` indica si tras
  * escribir el argumento hay que escribir un salto de línea — es toda la
- * diferencia entre `print` y `println` en `lib/io/stdp.libsrx`.
+ * diferencia entre `print` y `println` en `stdlib/io/stdp.libsrx`.
  */
 export const IO_INTRINSICS: ReadonlyMap<string, { readonly newline: boolean }> = new Map([
   ["print", { newline: false }],
@@ -1165,7 +1165,7 @@ class Lowering {
   /**
    * `print`/`println`/`printf` de un literal de cadena. El texto va a la
    * memoria lineal y la llamada pasa `(offset, longitud)` al host — el mismo
-   * contrato que `__write__` en `lib/io/stdp.libsrx`.
+   * contrato que `__write__` en `stdlib/io/stdp.libsrx`.
    */
   /**
    * `print` / `println` / `printf`: escribe el argumento y, si toca, el salto.

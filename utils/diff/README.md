@@ -16,7 +16,7 @@ póster). Hay dos comparaciones, y conviene no confundirlas:
    Los tres lectores aceptan los dos esquemas: al cargar un 1, lo normalizan
    al pool. Qué cambió exactamente está en [schema/README.md](schema/README.md).
 2. **Compilador V0 frente a compilador V1** (un apartado aparte). La V0
-   (Python, `V0/main.py`) y la V1 (el compilador escrito en suriaX, `src/`,
+   (Python, `compiler/main.py`) y la V1 (el compilador escrito en suriaX, `src/`,
    que corre en la VM) compilan el mismo programa, las dos al esquema 2. Se
    compara su `.phir` byte a byte y lo que pasa al ejecutarlo.
 
@@ -107,7 +107,7 @@ cmake --build build --target suriax-hir -j 1
 `SURIAX_BUILD_NATIVE=OFF` deja fuera la memoria nativa del intérprete, que
 pide pybind11 y aquí no se usa. Si la VM está en otro lugar, pásala con
 `--vm <ruta>` o con la variable `SURIAX_HIR_BIN`. Las trampas de Windows están
-en [CMake/README.md](../../CMake/README.md).
+en [cmake/README.md](../../CMake/README.md).
 
 ## 3. Tener node a mano
 
@@ -142,8 +142,8 @@ printf 'version: 1\ntarget: native\n' > utils/diff/work/manual/.suriaX_config.ya
 cd utils/diff/work/manual
 
 # esquema 1 (tipos inline) y esquema 2 (pool de tipos), cada uno con sus librerías al lado
-python ../../../../V0/main.py 02_aritmetica.srcx --emit-hir s1/02_aritmetica.srcx.phir --hir-schema 1
-python ../../../../V0/main.py 02_aritmetica.srcx --emit-hir s2/02_aritmetica.srcx.phir --hir-schema 2
+python ../../../../compiler/main.py 02_aritmetica.srcx --emit-hir s1/02_aritmetica.srcx.phir --hir-schema 1
+python ../../../../compiler/main.py 02_aritmetica.srcx --emit-hir s2/02_aritmetica.srcx.phir --hir-schema 2
 ls -l s1 s2                                                    # tamaños
 
 # los tres targets, con cada esquema
@@ -159,7 +159,7 @@ En PowerShell los comandos son los mismos, salvo:
   `Set-Content -Encoding utf8 .suriaX_config.yaml "version: 1`ntarget: native"`;
 - la VM se llama `..\..\..\..\build\bin\suriax-hir.exe`.
 
-La bandera también se documenta en [FLAGS.md](../../FLAGS.md):
+La bandera también se documenta en [docs/source/flags.md](../../FLAGS.md):
 
 - `--hir-schema 2` es el valor por defecto;
 - cualquier valor distinto de 1 o 2 lo rechaza la CLI con el código 2.
@@ -229,7 +229,7 @@ Qué hace el arnés, en orden:
    cambios sin commit.
 2. **Arma la V1** como `test/bootstrap/test_bootstrap_v1.py`: copia `lib/` y
    los paquetes `frontend`, `semantica` y `hir` de `src/` en
-   `work/v1/lib/`, y la V0 compila `src/main.srcx`.
+   `work/v1/lib/`, y la V0 compila `selfhost/main.srcx`.
 3. **Mide el arranque** de Python, node y la VM, sin hacer nada. Es la línea
    base.
 4. **Mide cada programa** de `programs/`, en `work/programs/<programa>/`.
@@ -237,8 +237,8 @@ Qué hace el arnés, en orden:
 
    | Carpeta | Comando |
    |---|---|
-   | `s1/` | `python V0/main.py prog.srcx --emit-hir s1/prog.srcx.phir --hir-schema 1` |
-   | `s2/` | `python V0/main.py prog.srcx --emit-hir s2/prog.srcx.phir --hir-schema 2` |
+   | `s1/` | `python compiler/main.py prog.srcx --emit-hir s1/prog.srcx.phir --hir-schema 1` |
+   | `s2/` | `python compiler/main.py prog.srcx --emit-hir s2/prog.srcx.phir --hir-schema 2` |
    | `v1/` | `build/bin/suriax-hir work/v1/dumps/main.srcx.phir --run --quiet --pasos 0 -- prog.srcx v1/prog.srcx.phir --stdlib <repo>/lib` |
 
    Luego, con cada `.phir` y en cada target, mide la lectura y la ejecución:
@@ -351,7 +351,7 @@ sale de ninguna corrida y se edita a mano.
 | `05_funciones.srcx` | recursión (factorial, fibonacci, mcd, Ackermann, recursión mutua) |
 | `06_sintetico_{10,1000,10000}.srcx` | sintéticos generados (§5) |
 | `07_division_cero.srcx` | error de ejecución: división entera por cero |
-| `08_desbordamiento.srcx` | `int` de 64 bits que **envuelve** al desbordar (`documentation/source/type_system.rst`) |
+| `08_desbordamiento.srcx` | `int` de 64 bits que **envuelve** al desbordar (`docs/source/type_system.rst`) |
 | `09_structs.srcx` | **extra**: un struct por valor; muestra por qué los sintéticos no usan structs |
 
 `02_aritmetica.expected` y `08_desbordamiento.expected` tienen la salida que
@@ -458,7 +458,7 @@ reproducirlos hace falta:
 
    El web da `WEB101: el operando es de tipo 'Color' ...`. El intérprete y la
    VM lo ejecutan y devuelven 7.
-5. **La V1 no compila `lib/array/vector.libsrx` de hoy** (NOT SUPPORTED,
+5. **La V1 no compila `stdlib/array/vector.libsrx` de hoy** (NOT SUPPORTED,
    programa `04_vector.srcx`). Cualquier programa con
    `#import array.vector` falla en la V1:
    - PAR003 en la cota `@impl Vector<T: Ord>` (línea 275);

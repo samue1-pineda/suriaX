@@ -34,7 +34,7 @@ bash test/known_issues/run.sh <programa> [i] [c] [w] [v1]
 (WebAssembly) y `v1` la V1 compilando el programa; sin motores corre `i c`.
 El programa se copia a una carpeta temporal, así que no deja nada en el
 repositorio. La VM tiene que estar construida y node instalado: ver
-[how_to_run.md](how_to_run.md). Cada entrada dice qué sale hoy; si sale otra
+[docs/source/getting_started.md](docs/source/getting_started.md). Cada entrada dice qué sale hoy; si sale otra
 cosa, el error cambió o se corrigió.
 
 ## Estado general
@@ -56,7 +56,7 @@ casi todo lo de abajo es "el motor X todavía no tiene lo que la V0 ya tiene".
   (también en la 1).
 - **Target web** (`.phir` → WIR → JS/WASM): ejecuta un subconjunto declarado
   y rechaza lo demás con un código `WEB` (sección 2).
-- **Bootstrap** (`src/`, la V1, y `src/semilla/`, la V2): la V1 se compiló a
+- **Bootstrap** (`src/`, la V1, y `selfhost/seed/`, la V2): la V1 se compiló a
   sí misma en la 0.4.0 (el punto fijo) y daba los mismos diagnósticos que la
   V0 de entonces. **Hoy está atrasada** respecto de la V0 de la 0.4.1, y la
   semilla está rota con la librería de hoy (sección 3).
@@ -68,7 +68,7 @@ Es una pre-alpha: hace lo que dice hacer, con los límites de abajo.
 ## 1. VM (backend C++)
 
 **Lo que la 0.4.1 añadió y la VM rechaza** (con su posición, y
-`python V0/main.py prog.srcx --run compiler` cae entonces al intérprete con
+`python compiler/main.py prog.srcx --run compiler` cae entonces al intérprete con
 un aviso):
 
 - **[VM-1]** **`VM001`**: funciones como valores (`fn(A) -> R`).
@@ -88,7 +88,7 @@ un aviso):
   `borrar`, `renombrar`, `modificado`, `sistema.comandos`, `sistema.tiempo` y
   el `text` nuevo (`lower`, `upper`, `is_*`, `split`, `split_whitespace`,
   `lines`, `trim*`, `count`, `rfind`, `replace`): 31 llamadas. Qué motor
-  tiene qué está en [lib/LLAMADAS_AL_HOST.md](lib/LLAMADAS_AL_HOST.md).
+  tiene qué está en [stdlib/LLAMADAS_AL_HOST.md](stdlib/LLAMADAS_AL_HOST.md).
   Reproducir: `vm_host_text` (intérprete `HOLA`; VM `RT008 … '__mayusculas__'`,
   exit 70) y `vm_host_tiempo`.
 
@@ -279,7 +279,7 @@ lenguaje de la 0.4.1 (decisión del mantenedor). Hasta entonces:
     propio nombre. Reproducir: `v1_enlazador/text v1` (la V0 imprime `true`;
     la V1, `SEM010 'text.srcx' no termina en '#export …'`).
 - **[V1-4]** Las pruebas de la V0 que usan sintaxis nueva van por `analyze` a
-  propósito, para no entrar en el corpus del diferencial V0/V1.
+  propósito, para no entrar en el corpus del diferencial compiler/V1.
 
 ## 3b. Segunda caza de fallos (lo que sigue abierto)
 
@@ -387,7 +387,7 @@ final (UB-3 a UB-9).
 - **[C3-10]** **La VM recibe mal los argumentos que no son ASCII**: `"ñ"` llega como
   `�` y no es igual a `"ñ"`. Reproducir (fuera de `run.sh`, que no pasa
   argumentos):
-  `python V0/main.py test/known_issues/programs/caza3/argv_utf8.srcx --run compiler -- "ñ"`
+  `python compiler/main.py test/known_issues/programs/caza3/argv_utf8.srcx --run compiler -- "ñ"`
   da `1 [�] false`; con `interpreter`, `1 [ñ] true`.
 - **[C3-11]** **La pila aguanta distinto**: el intérprete da `RT019` a las ~1249
   llamadas anidadas y la VM llega a 4096 (la sección 9 da solo la del
@@ -432,7 +432,7 @@ final (UB-3 a UB-9).
 - **[C3-19]** **Falso `SEM004`**: si un `case Box.Full(pp)` liga un nombre que coincide
   con un local ya movido, se rechaza el programa, que es válido. El patrón
   se revisa como una expresión y los nombres que liga no se reviven
-  (la rama de `MatchStmt` en `V0/src/frontend/semantic/memory_check/statements.py`). Reproducir: `caza3/sem004_case_rebind`.
+  (la rama de `MatchStmt` en `compiler/suriax_sema/memory_check/statements.py`). Reproducir: `caza3/sem004_case_rebind`.
 - **[C3-20]** **`v[0] = P{ ... }` con `P` con destructor es `SEM038`**, aunque el lado
   derecho es un temporal nuevo (`v.set(0, P{ ... })` sí compila).
   Reproducir: `caza3/index_set_temp`.
@@ -445,7 +445,7 @@ final (UB-3 a UB-9).
 
 - **[C3-22]** **La recursión polimórfica cuelga el compilador.** Con `Pair<T, T>`, el
   frontend no termina (más de 30 s con 6 líneas): `_propagar` da hasta 32
-  rondas (`_propagate`, en `V0/src/frontend/semantic/resolution/generics/propagation.py`) con un tipo que se duplica en cada una.
+  rondas (`_propagate`, en `compiler/suriax_sema/resolution/generics/propagation.py`) con un tipo que se duplica en cada una.
   En el playground eso retiene el candado del compilador y nadie más
   compila. Reproducir: `timeout 30 bash test/known_issues/run.sh
   caza3/polyrec_frontend i`.
@@ -457,7 +457,7 @@ final (UB-3 a UB-9).
   acumula en un `int32` con desbordamiento con signo
   (`Lowering::format_index`, en `backend/src/mir/strings.cpp`). `f"{x:99999999999d}"` en la VM escribe sin fin
   (1,2 GB en 15 s); en el intérprete es ICE000 (UB-4). `{x:.99999999f}` da
-  100 MB en los dos. Reproducir: `python V0/main.py
+  100 MB en los dos. Reproducir: `python compiler/main.py
   test/known_issues/programs/caza3/fmt_width.srcx --run interpreter`. No se corre con
   `run.sh`, porque la VM llena la terminal.
 - **[C3-25]** **`text.repeat("ab", 2^62)`**: el intérprete da MemoryError (UB-9) tras
@@ -585,7 +585,7 @@ Semántica de hoy no hace (quedó fuera de la 0.4.1 por decisión).
 
 ## 7. Playground
 
-El detalle está en [playground/ARQUITECTURA.md](playground/ARQUITECTURA.md).
+El detalle está en [tools/playground/ARQUITECTURA.md](tools/playground/ARQUITECTURA.md).
 
 - **[PG-1]** **La página no tiene prueba automática**: se comprobó a mano en Chrome sin
   ventana. Su accesibilidad (WCAG 2.2) está hecha solo en lo básico
@@ -628,11 +628,11 @@ El detalle está en [playground/ARQUITECTURA.md](playground/ARQUITECTURA.md).
 - **[ED-6]** **No hay puntos de parada con condición** (se ignora la condición) ni se
   pueden cambiar valores (`setVariable` no está soportado).
 - **[ED-7]** **El servidor de lenguaje reanaliza el archivo entero en cada cambio**:
-  `src/semantica/resolver.libsrx` (4447 líneas) tarda 1,3–1,4 s por
+  `selfhost/semantica/resolver.libsrx` (4447 líneas) tarda 1,3–1,4 s por
   análisis en esta máquina, y mientras tanto no contesta hover ni
   definición. El remedio está en el compilador: una caché de librerías entre
   análisis (`nueva_compilacion()` la vacía en cada uno) o análisis
-  incremental. Medir: `python test/known_issues/tools/lsp_t.py src/semantica/resolver.libsrx`.
+  incremental. Medir: `python test/known_issues/tools/lsp_t.py selfhost/semantica/resolver.libsrx`.
 - **[ED-8]** **El servidor de lenguaje solo analiza los documentos abiertos**, y un
   importador no se vuelve a analizar cuando cambia una librería abierta sin
   guardar. Sin referencias, renombrar, tokens semánticos ni acciones de código.
@@ -649,10 +649,10 @@ El detalle está en [playground/ARQUITECTURA.md](playground/ARQUITECTURA.md).
 ## 10. Herramientas y CLI
 
 - **[CLI-1]** **Con `target: wasm` en el yaml, `--run` ejecuta en el intérprete sin
-  avisar** (`V0/driver/pipeline/`), aunque el propio driver dice que
+  avisar** (`compiler/suriax_driver/pipeline/`), aunque el propio driver dice que
   ejecutar en otro motor del que se pidió no puede pasar en silencio.
-- **[CLI-2]** **La ayuda de `python V0/main.py --help` está desactualizada** (texto de
-  `V0/cli/args.py`; `FLAGS.md` está bien): `--emit-hir` dice que escribe un
+- **[CLI-2]** **La ayuda de `python compiler/main.py --help` está desactualizada** (texto de
+  `compiler/suriax_cli/args.py`; `docs/source/flags.md` está bien): `--emit-hir` dice que escribe un
   `.phir.txt` y que requiere protobuf (ninguna de las dos); `--emit-stage` no
   lista `desugar`; `--stdin` no menciona `--emit-stage`; `--emit-ast-json`
   dice "JSONARCHIVO".
@@ -666,7 +666,7 @@ El detalle está en [playground/ARQUITECTURA.md](playground/ARQUITECTURA.md).
 - **[WIN-2]** **El `linker` autodetectado puede ser el `link.EXE` de Git** (coreutils,
   no un enlazador); `--init-config` lo escribe en el yaml. El mismo problema
   aparece al construir el backend con un `clang++` suelto: la guía
-  [`CMake/README.md`](CMake/README.md) explica cómo usar MSVC.
+  [`cmake/README.md`](cmake/README.md) explica cómo usar MSVC.
 - **[WIN-3]** La suite solo corre en Ubuntu en la CI (el build sí corre en los tres
   sistemas): lo específico de Windows no lo ve un workflow. En esta máquina
   la suite pasa entera sin variables de entorno.
@@ -689,9 +689,9 @@ El detalle está en [playground/ARQUITECTURA.md](playground/ARQUITECTURA.md).
     `tooling/vscode/` (`package.json`, la gramática, los fragmentos,
     `generar.py`, `empaquetar.py`, `lanzar.py`);
   - `test_lsp_consultas` (6) y `test_servidor_lsp` (11): importan
-    `tooling.lsp`. **No es solo de las pruebas**: `python V0/main.py --lsp`
+    `tooling.lsp`. **No es solo de las pruebas**: `python compiler/main.py --lsp`
     en un clon del repositorio termina en `ICE000` (`ModuleNotFoundError:
-    No module named 'tooling'`, `V0/cli/__init__.py:200`);
+    No module named 'tooling'`, `compiler/suriax_cli/__init__.py:200`);
   - `test_depurador_dap` (1): lanza `tooling/vscode/depurar.py`;
   - `test_playground::test_el_procfile_publica_el_servidor` (1): lee el
     `Procfile`.
@@ -720,7 +720,7 @@ El detalle está en [playground/ARQUITECTURA.md](playground/ARQUITECTURA.md).
   medición dura menos de 10 ms la declara no fiable y se omite; en una
   máquina más rápida puede pasar a menudo.
 - **[REPO-9]** **`test/web/fixtures/IO.stdp.phir` no está en forma canónica** (mismos
-  datos, otro orden de los maps), y **`V0/src/HIR/schema.py::_leer_campo`**
+  datos, otro orden de los maps), y **`compiler/suriax_hir/schema.py::_leer_campo`**
   descarta en silencio una línea del `.proto` que no entiende.
 - **[REPO-10]** **`.suriaX_config.yaml` está en `.gitignore`** y una prueba habla de "la
   configuración que se distribuye": hoy se omite diciéndolo.
@@ -763,7 +763,7 @@ quien las encuentra suele pensar que algo se rompió. Cada uno se ve con
   en `@impl(lib.Contrato)`. (`l09_trait_otra_lib`)
 - **[LIM-9]** `.name` de un enum solo vale sobre un item escrito (`TType.PLUS.name`), no
   sobre una variable. (`l10_name_variable`)
-- **[LIM-10]** No hay tablas Unicode en la V1 (ver `src/frontend/readme.md`); las
+- **[LIM-10]** No hay tablas Unicode en la V1 (ver `selfhost/frontend/readme.md`); las
   subcadenas sí existen (`text.slice`).
 - **[LIM-11]** **Un bloque de `mem` guardado en un campo es del struct que lo guarda**
   (se copia y se libera con él, como el buffer de un `std::vector`). Un
@@ -797,7 +797,7 @@ meta es que se vacíe.
 
 | UB | Programa que lo provoca | Hoy | Debería |
 |---|---|---|---|
-| UB-1 | En Windows, con la salida redirigida y sin `PYTHONUTF8`: `python V0/main.py test/known_issues/programs/ub1_unicode.srcx --run interpreter > out.txt` (`stdp.println("listo ✓");`, cualquier carácter fuera de cp1252) | ICE000: `UnicodeEncodeError` en el intrínseco `__write__` (`runtime/interpreter/intrinsics/`). La VM no lo tiene | Escribir el texto (UTF-8), sin error |
+| UB-1 | En Windows, con la salida redirigida y sin `PYTHONUTF8`: `python compiler/main.py test/known_issues/programs/ub1_unicode.srcx --run interpreter > out.txt` (`stdp.println("listo ✓");`, cualquier carácter fuera de cp1252) | ICE000: `UnicodeEncodeError` en el intrínseco `__write__` (`runtime/interpreter/intrinsics/`). La VM no lo tiene | Escribir el texto (UTF-8), sin error |
 | UB-2 | En Windows, una función de `#extern cpp` que lanza una excepción de C++, llamada desde el intérprete (`test/known_issues/programs/extern_excepcion.srcx`) | ICE000: `OSError: Windows Error 0xe06d7363` en `runtime/extern_cpp/`. En la VM, exit 127 sin mensaje | Terminar con un error de ejecución que nombre la función de C++ (el contrato es `extern "C"`: no se atrapa) |
 | UB-3 | `cast<int>(f)` con `f` infinito o NaN (`caza3/cast_int_inf`) | ICE000: `OverflowError` / `ValueError` en `int(value)` (`_expr_cast`, en `runtime/interpreter/evaluator/types.py`, y también `calls.py`). La VM satura a `9223372036854775807` o da `0` | El mismo resultado en los dos motores: saturar o un `EXC` explícito |
 | UB-4 | Un ancho o una precisión enormes en un f-string: `f"{x:99999999999d}"` (`caza3/fmt_width`) | ICE000: `MemoryError` (u `OverflowError`/`ValueError`, según el número). La VM escribe sin fin (ver 3c) | Un tope al compilar, con su error |

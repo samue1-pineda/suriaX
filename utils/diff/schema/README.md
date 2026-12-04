@@ -1,11 +1,11 @@
 # El esquema 1 del HIR, tal como era
 
 [`hir_v1_original.proto`](hir_v1_original.proto) es una copia **literal** de
-`V0/src/HIR/proto/hir.proto` en el commit `8b8e65e` (el último con
+`compiler/suriax_hir/proto/hir.proto` en el commit `8b8e65e` (el último con
 `schema_version == 1`), sacada con:
 
 ```console
-git show 8b8e65e:V0/src/HIR/proto/hir.proto > utils/diff/schema/hir_v1_original.proto
+git show 8b8e65e:compiler/suriax_hir/proto/hir.proto > utils/diff/schema/hir_v1_original.proto
 ```
 
 (sha256 `7b2e8a8a992aaff516b66dbf0dfef8bad98244b6e19a423657a5cc0bbeb91b14`, el
@@ -21,7 +21,7 @@ nodo llevaba su `Type` inline (`Expr.restype`, `VarDecl.type`,
 `return_type_id`). Al estar versionado, el 1 puede seguir funcionando: hoy el
 emisor lo escribe con `--hir-schema 1` y los tres lectores (intérprete, VM y
 web) lo aceptan y lo normalizan al cargarlo. Ver la cabecera de `hir.proto` y
-`documentation/source/hir.rst`.
+`docs/source/hir.rst`.
 
 ## En qué se diferencia del esquema 1 que se emite hoy
 

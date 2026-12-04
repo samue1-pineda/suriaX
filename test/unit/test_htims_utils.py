@@ -1,4 +1,4 @@
-"""Las herramientas de ``htims/utils/``: verificar, y los dos contratos.
+"""Las herramientas de ``compiler/suriax_htims/utils/``: verificar, y los dos contratos.
 
 De una declaración salen dos cosas que hoy se copiaban a mano: la línea
 ``hook fn`` que hay que escribir en el ``.srcx`` y el prototipo C++ que
@@ -17,9 +17,9 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from htims.utils import check as check_mod          # noqa: E402
-from htims.utils import cxx as cxx_mod              # noqa: E402
-from htims.utils import srcx as srcx_mod            # noqa: E402
+from suriax_htims.utils import check as check_mod          # noqa: E402
+from suriax_htims.utils import cxx as cxx_mod              # noqa: E402
+from suriax_htims.utils import srcx as srcx_mod            # noqa: E402
 
 _EXT = (
     'from htims import signature, signature_extends\n'

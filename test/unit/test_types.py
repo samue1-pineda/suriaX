@@ -13,10 +13,10 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from helpers import analyze, typed  # noqa: E402
-from include import ast_nodes as ast  # noqa: E402
-from include.types_ast import PRIMITIVE_TYPES, TypeKind  # noqa: E402
-from src.frontend.semantic.hooks import HookKind  # noqa: E402
-from src.frontend.semantic.symbol_table import SymbolKind  # noqa: E402
+from suriax_ast import ast_nodes as ast  # noqa: E402
+from suriax_ast.types_ast import PRIMITIVE_TYPES, TypeKind  # noqa: E402
+from suriax_sema.hooks import HookKind  # noqa: E402
+from suriax_sema.symbol_table import SymbolKind  # noqa: E402
 
 
 def _first_body(program):
@@ -123,8 +123,8 @@ def test_hook_duplicado_del_mismo_kind_es_error():
 
 def test_is_assignable_coerciones():
     """Reglas del servicio de tipos (no comparar Type a mano)."""
-    from include.types_ast import nullable_of, pointer_of
-    from src.frontend.semantic import type_service
+    from suriax_ast.types_ast import nullable_of, pointer_of
+    from suriax_sema import type_service
 
     INT = PRIMITIVE_TYPES["int"]
     assert type_service.is_assignable(INT, INT)
@@ -156,7 +156,7 @@ def test_error_es_transparente_en_la_ruta_de_exito():
 # un tipo OPACO ('const type T;') vale en todas las posiciones de un nominal
 # --------------------------------------------------------------------------- #
 # 'const type' es la vía para que un tipo NO primitivo exista sin cablearlo en
-# el compilador: es lo que usa 'lib/d_types' para int8/float32 y lo que usará
+# el compilador: es lo que usa 'stdlib/d_types' para int8/float32 y lo que usará
 # cualquier handle del sistema. La cobertura estaba repartida (la gramática
 # probaba su visibilidad, 'ancho_fijo' su __sizeof__), pero ninguna prueba
 # fijaba que el tipo se comporte como un nominal CUALQUIERA allí donde se

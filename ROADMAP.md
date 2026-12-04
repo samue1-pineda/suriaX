@@ -4,7 +4,7 @@
 > (la version publicada es la medalla del [README](README.md), que sale de
 > `version.py`)
 > interprete funcional, modelo de memoria por **ownership** (las regiones se
-> retiraron: ver [el registro de la decisión](documentation/source/memory_decision.rst))
+> retiraron: ver [el registro de la decisión](docs/source/memory_decision.rst))
 > y llamadas a c++(pybind11) para memoria
 >
 > **Paradigma:** imperativo con herramientas funcionales y **programación
@@ -118,10 +118,10 @@ sección no lleva fechas.
 
 - Filosofía libsrX (pocos tokens, librerías nativas)[x]
 - Sintaxis base y conjunto de tokens. [x]
-- Gramática EBNF objetivo ([docs/gramar/grammar.ebnf](docs/gramar/grammar.ebnf))[x]
+- Gramática EBNF objetivo ([docs/source/reference/grammar.ebnf](docs/source/reference/grammar.ebnf))[x]
 - Modelo de memoria definido: **ownership + drop + arenas explícitas** [x]
   (v0.2.0; reemplaza a *region-based*, retirado por no poder verificarse —
-  ver `documentation/source/memory_decision.rst`)
+  ver `docs/source/memory_decision.rst`)
 - Definicion del ErrorHandler  y version preeliminar de los errores [x] 
 
 
@@ -141,7 +141,7 @@ sección no lleva fechas.
 -  Resolución de librerías `.libsrx` (verificar `#export <alias>`) [x]
    (implementada en `src/linker_p/`, el linker de librerías nativas, con caché por ruta)
 -  `#test parser` / `#test ast` (visualización de cada salida) [x]
--  Volcado del AST-tipado a archivo: `--emit-ast-json` en `V0/main.py` [x]
+-  Volcado del AST-tipado a archivo: `--emit-ast-json` en `compiler/main.py` [x]
 
 ## Fase 3: Sistema de tipos  
 
@@ -166,7 +166,7 @@ sección no lleva fechas.
 - Hooks de tipo dunder con despacho enlazado: `__free__`/`__sizeof__`/
   `__print__`/`__len__`/`__cast__`/`__index__`/`__index_set__`/`__eq__`/
   `__cmp__`/`__hash__`/`__min__`/`__max__` [x] (la lista completa, en
-  [lib/HOOKS.md](lib/HOOKS.md))
+  [stdlib/HOOKS.md](stdlib/HOOKS.md))
 - `#test sem` (visualización de símbolos/diagnósticos) [x]
 
 ## Fase 5: HIR (protobuf)
@@ -184,13 +184,13 @@ sección no lleva fechas.
 > las referencia; IMPORT opaco). Los `__cast__` viajan en la tabla de
 > conversiones (`SymbolTable.casts`, varios por tipo).
 
-- Esquema `.proto` del HIR (`V0/src/HIR/proto/hir.proto`, v1 con tags
-  reservados + diseño en `V0/src/HIR/PROTOBUF_BRIDGE.md`)[x] 
-- Generador AST validado → HIR (Python)  (`V0/src/HIR/emmit_IR/`,
+- Esquema `.proto` del HIR (`compiler/suriax_hir/proto/hir.proto`, v1 con tags
+  reservados + diseño en `compiler/suriax_hir/PROTOBUF_BRIDGE.md`)[x] 
+- Generador AST validado → HIR (Python)  (`compiler/suriax_hir/emmit_IR/`,
   emisor explícito por clase; `restype` de TODA expresión anotado en sitio
   por la Semántica y serializado)[x]
 - Serialización y versionado del esquema  (`schema_version` fail-fast;
-  stubs generados en build por `V0/src/HIR/stubs.py`, no commiteados) [x]
+  stubs generados en build por `compiler/suriax_hir/stubs.py`, no commiteados) [x]
 - Extensiones para ejecutar: marca de prototipo, `TypeDecl`/metatipo `type` [x]
 - `#test hir` (volcado del HIR en texto protobuf) y `--emit-hir` (binario
   `.phir` + vista de texto `.phir.txt` a `./dumps`) [x]
@@ -235,9 +235,9 @@ sección no lleva fechas.
 - Drop automático al cerrar el ámbito (llamada a `__free__` del tipo) [x]
 - Arenas como **tipo de librería** (una fábrica normal más `__free__`, sin
   sintaxis dedicada) [ ]
-- Target `interp` en `compilerconfig` + CLI `--run` (V0/main.py llama a
+- Target `interp` en `compilerconfig` + CLI `--run` (compiler/main.py llama a
   `runtime/interpreter/main.py --exec` en proceso) [x]
-- Structs ejecutables, vectores (`lib/array/vector`) y `#extern cpp` [x]
+- Structs ejecutables, vectores (`stdlib/array/vector`) y `#extern cpp` [x]
 
 ## Fase 6: Backend C++ 
 
@@ -246,7 +246,7 @@ sección no lleva fechas.
   (`suriax-hir --resolve`)
 - **MIR lowering**: registros virtuales + control de flujo explícito [x]
   (`backend/src/mir/`, `suriax-hir --mir`; sin SSA. Lo nuevo de la 0.4.1
-  se rechaza con `VM001`–`VM005`. Ver [docs/mir.md](docs/mir.md))
+  se rechaza con `VM001`–`VM005`. Ver [docs/source/internals/mir.md](docs/source/internals/mir.md))
 - Verificación de **propiedad** y **préstamos** sobre el MIR [ / ]
   (propiedad por todos los caminos del CFG [x]; préstamos solo dentro de un
   bloque)
@@ -322,7 +322,7 @@ sección no lleva fechas.
 >para debugging se desarrollaran algunas visualizaciones pero la version final y pulida espera a la version web
 
 - Volcado por etapa: **tokens, AST, HIR, MIR, bytecode** [ / ]
-  (todo lo que existe se ve ya en [`playground/`](playground/README.md): los
+  (todo lo que existe se ve ya en [`tools/playground/`](tools/playground/README.md): los
   tokens con su posición, el AST y el AST-tipado como árbol, la tabla de
   símbolos como diagrama de clases, el HIR en su vista legible y el
   WebAssembly como `.wat`. Falta el MIR: existe y se ve con
@@ -330,12 +330,12 @@ sección no lleva fechas.
 - Formatos: texto, **JSON** (consumible por herramientas) y **DOT/Graphviz**
   (árboles y CFG) [ / ]
 - Visualización del **CFG** del MIR y del flujo de propiedad (`move`/drop) [ ]
-- Volcar una fase sola: `python V0/main.py <archivo> --emit-stage <fase>` [x]
+- Volcar una fase sola: `python compiler/main.py <archivo> --emit-stage <fase>` [x]
 - Vista interactiva paso a paso del pipeline[ ]
 
 ## Fase 8: Playground (web)  
 
-> Vive en [`playground/`](playground/README.md) y se despliega en Railway
+> Vive en [`tools/playground/`](tools/playground/README.md) y se despliega en Railway
 > con el `Procfile` de la raíz (recreado en la 0.4.1; el `Dockerfile` existe
 > pero no se ha construido). El frontend **no** se reimplementó en TypeScript: la página
 > pide las fases al compilador de verdad (`driver/artifacts`), que es lo que
@@ -366,20 +366,20 @@ sección no lleva fechas.
 - **Paquetes**: carpeta con padre `main.libsrx` (o `<carpeta>.libsrx`) +
   `#export package as <alias>`; imports punteados (`#import IO.print`,
   `#from IO.print #import __print__`) — anti-polución de namespaces [x]
-  **El módulo se llama como su ALIAS, no como su archivo** (`lib/io/main.libsrx`
+  **El módulo se llama como su ALIAS, no como su archivo** (`stdlib/io/main.libsrx`
   con `#export package as IO` se importa `#import IO`)
 - Tipos publicados por librerías: `const type int8;` (tipo nominal opaco) +
   uso cualificado desde el consumidor (`const dt.int8 x;`), y `type` como
   metatipo (`fn f() -> type`) [x]
 - `.srcx` como librería permitido con NOTA en `log/notes.jsonl` [x]
--  Librería `IO` y manejo de metodos dunder [x] (`lib/io/`: `stdp` con
+-  Librería `IO` y manejo de metodos dunder [x] (`stdlib/io/`: `stdp` con
   print/println y `stdpf` con printf, y hooks `__print__`/`__len__` funcionando)
 - Rutas de búsqueda (`libraries.libsrx_paths` en la config, relativas a la
   raíz del proyecto; default `./lib`) [x]
 - Conjunto base de librerías estándar [ / ]: `io`, `array.vector`,
   `collections.dictionary`, `text`, `func`, `mem`, `excepciones`, `math`,
   `d_types` y `sistema` (archivos, proceso, entrada, comandos, tiempo,
-  rutas). Qué llamadas al host tiene cada motor: `lib/LLAMADAS_AL_HOST.md`
+  rutas). Qué llamadas al host tiene cada motor: `stdlib/LLAMADAS_AL_HOST.md`
 
 ## Fase 10: Tooling, tests y distribución  
 
@@ -424,7 +424,7 @@ sección no lleva fechas.
 > subconjunto del lenguaje de punta a punta (`.phir` idéntico y corriendo en
 > la VM) y la siguiente lo ensancha.
 
-- Lexer y parser, idénticos a la V0 (`src/frontend/`) [x]
+- Lexer y parser, idénticos a la V0 (`selfhost/frontend/`) [x]
 - Subconjunto mínimo de punta a punta: funciones, escalares, control de
   flujo, llamadas y variables del módulo (tipos en un pool, tabla de
   símbolos, emisor del HIR y su codec) [x]

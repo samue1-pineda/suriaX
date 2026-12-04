@@ -63,8 +63,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 PROGRAMS_DIR = os.path.join(HERE, "programs")
 WORK = os.path.join(HERE, "work")
-V0_MAIN = os.path.join(REPO, "V0", "main.py")
-STDLIB = os.path.join(REPO, "lib")
+V0_MAIN = os.path.join(REPO, "compiler", "main.py")
+STDLIB = os.path.join(REPO, "stdlib")
 READ_INTERP = os.path.join(HERE, "read_interp.py")
 READ_WEB = os.path.join(HERE, "read_web.ts")
 INTERP_MAIN = os.path.join(REPO, "runtime", "interpreter", "main.py")
@@ -222,7 +222,7 @@ def register_paths(vm: str, node: str) -> None:
         (sys.executable, "python"),
         (node, "node"),
         (vm, repo_relative(vm)),
-        (os.path.join(REPO, "lib"), "<repo>/lib"),
+        (os.path.join(REPO, "stdlib"), "<repo>/lib"),
         (REPO, "<repo>"),
         (os.path.expanduser("~"), "<home>"),
     ])
@@ -377,8 +377,8 @@ def build_v1(log) -> str:
     shutil.rmtree(v1dir, ignore_errors=True)
     shutil.copytree(STDLIB, os.path.join(v1dir, "lib"))
     for pkg in V1_PACKAGES:
-        shutil.copytree(os.path.join(REPO, "src", pkg), os.path.join(v1dir, "lib", pkg))
-    shutil.copy(os.path.join(REPO, "src", "main.srcx"), v1dir)
+        shutil.copytree(os.path.join(REPO, "selfhost", pkg), os.path.join(v1dir, "lib", pkg))
+    shutil.copy(os.path.join(REPO, "selfhost", "main.srcx"), v1dir)
     with open(os.path.join(v1dir, ".suriaX_config.yaml"), "w", encoding="utf-8") as fh:
         fh.write(CONFIG_YAML)
     r = run_once([sys.executable, V0_MAIN, "main.srcx", "--emit-hir"], v1dir, 1800)
@@ -598,7 +598,7 @@ def known_causes(res: dict) -> list:
                    for k, c in res["cells"].items() if k.endswith("/web"))
     v1err = res["emit"]["v1"]["stderr"]
     if not res["ok_emit"]["v1"] and b"vector.libsrx" in v1err:
-        out.append(("NOT SUPPORTED", "La V1 no compila `lib/array/vector.libsrx` de hoy: su "
+        out.append(("NOT SUPPORTED", "La V1 no compila `stdlib/array/vector.libsrx` de hoy: su "
                     "parser no acepta la cota `T: Ord` ni los tipos función `fn(...) -> ...`. "
                     "Medido: " + library_lines(v1err, "array", "vector.libsrx")))
     if any_web("WEB002") and any_web("vector.libsrx"):
@@ -1039,7 +1039,7 @@ def render(results: dict, path_md: str) -> None:
     w("- Tiempos en **milisegundos de pared** por corrida, medidos por el arnés alrededor "
       "del proceso hijo: **mediana** [mínimo–máximo] y RIC (Q3 − Q1) de las corridas que "
       "quedan tras descartar la primera.")
-    w("- **Emisión**: esquema 1: `python V0/main.py prog.srcx --emit-hir s1/prog.srcx.phir "
+    w("- **Emisión**: esquema 1: `python compiler/main.py prog.srcx --emit-hir s1/prog.srcx.phir "
       "--hir-schema 1`; esquema 2: lo mismo con `s2/` y `--hir-schema 2`; compilador V1: "
       "`suriax-hir work/v1/dumps/main.srcx.phir --run --quiet --pasos 0 -- prog.srcx "
       "v1/prog.srcx.phir --stdlib <repo>/lib`. Los tres emiten el `.phir` del programa Y el "
@@ -1245,7 +1245,7 @@ def limits(env: dict) -> list:
         f"{env['load_before']}; después: {env.get('load_after', '?')}). En la corrida "
         "publicada había **carga de fondo**: otro agente trabajando en paralelo y "
         "procesos del mantenedor (un servidor de lenguaje `--lsp` y "
-        "`playground/server.py`). Corridas secuenciales; cada "
+        "`tools/playground/server.py`). Corridas secuenciales; cada "
         "celda hace sus corridas seguidas, sin intercalar, así que una deriva lenta afecta "
         "más a unas celdas que a otras.",
         "Se descarta la primera corrida de cada medida (caché de disco, `.pyc`).",

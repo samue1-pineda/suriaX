@@ -1,6 +1,6 @@
 """e2e/depurador_dap — el depurador, como lo ve un editor.
 
-Se lanza ``python V0/main.py --dap`` como lo lanzaría un editor y se le habla
+Se lanza ``python compiler/main.py --dap`` como lo lanzaría un editor y se le habla
 DAP por sus tuberías: una sesión entera, de ``initialize`` a ``terminated``.
 Lo que decide cuándo parar está probado en ``test_depurador.py``; aquí se
 prueba la TRADUCCIÓN — que el protocolo dice lo mismo que el núcleo — y lo
@@ -44,7 +44,7 @@ class _Sesion:
 
     def __init__(self, carpeta: str, orden=None) -> None:
         self.proc = subprocess.Popen(
-            orden or [sys.executable, os.path.join(_REPO, "V0", "main.py"), "--dap"],
+            orden or [sys.executable, os.path.join(_REPO, "compiler", "main.py"), "--dap"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, cwd=carpeta)
         self._seq = 0

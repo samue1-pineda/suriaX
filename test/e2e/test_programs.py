@@ -268,7 +268,7 @@ test "doble de 21" {
         path = os.path.join(tmp, "t.srcx")
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(src)
-        subprocess.run([sys.executable, os.path.join(repo, "V0", "main.py"),
+        subprocess.run([sys.executable, os.path.join(repo, "compiler", "main.py"),
                         path, "--emit-hir"], capture_output=True, cwd=tmp,
                        timeout=120)
         phir = os.path.join(tmp, "dumps", "t.srcx.phir")
@@ -466,7 +466,7 @@ def test_emit_hir_con_ruta_explicita_crea_su_carpeta():
         # dos niveles que NO existen: si se creara solo el último seguiría roto
         destino = os.path.join(tmp, "sin", "crear", "t.phir")
         proc = subprocess.run(
-            [sys.executable, os.path.join(repo, "V0", "main.py"),
+            [sys.executable, os.path.join(repo, "compiler", "main.py"),
              path, "--emit-hir", destino],
             capture_output=True, text=True,
             encoding="utf-8", errors="replace", cwd=tmp, timeout=120,

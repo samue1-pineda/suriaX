@@ -10,7 +10,7 @@ from ..memory.block import Block
 
 
 # --------------------------------------------------------------------------- #
-# lib/text: cadenas (los indices cuentan CODE POINTS, como 's[i]')
+# stdlib/text: cadenas (los indices cuentan CODE POINTS, como 's[i]')
 # --------------------------------------------------------------------------- #
 
 def _slice(s: str, desde: int, hasta: int) -> str:
@@ -82,7 +82,7 @@ def _utf8_from_bytes(datos: Any, n: int) -> str:
         raise ConversionError("los bytes no son UTF-8 valido") from None
 
 
-# --- lib/text: mayúsculas y clases de caracteres (Unicode) ------------------ #
+# --- stdlib/text: mayúsculas y clases de caracteres (Unicode) ------------------ #
 # Los métodos de 'str' de Python, que siguen la base de datos de Unicode SIN
 # idioma (nada de configuración regional: el mismo resultado en cualquier
 # máquina). Las clases reciben un 'char', que aquí es un 'str' de largo 1.
@@ -96,9 +96,9 @@ def _is_alnum(c: str) -> bool:
     return c.isalpha() or c.isdecimal()
 
 
-# --- lib/text: partir, recortar, contar ------------------------------------- #
+# --- stdlib/text: partir, recortar, contar ------------------------------------- #
 # Lo que escrito en suriaX daría una vuelta del intérprete por carácter o por
-# parte (ver la cabecera de lib/text/main.libsrx). Lo que devuelve VARIAS
+# parte (ver la cabecera de stdlib/text/main.libsrx). Lo que devuelve VARIAS
 # partes se pide en dos tiempos, como 'to_bytes': '__cuenta_*__' dice
 # cuántas son y la otra las escribe en un bloque de ese tamaño, que la
 # librería entrega como 'Vector' (el host no fabrica structs de la

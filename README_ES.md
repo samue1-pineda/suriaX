@@ -22,7 +22,7 @@
 
 [English]:README.md
 
-[getting started]:how_to_run.md
+[getting started]:docs/source/getting_started.md
 
 [errores actuales]:c_errorstfix.md
 
