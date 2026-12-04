@@ -1,4 +1,4 @@
-// Modelo TypeScript del HIR: espejo 1:1 de `compiler/suriax_hir/proto/hir.proto`.
+// Modelo TypeScript del HIR: espejo 1:1 de `compiler/hir/proto/hir.proto`.
 // Cada `oneof` es una unión discriminada por `case`, `null` es un campo ausente
 // y todo es `readonly`. `{ case: "none" }` es un `oneof` que llegó vacío (`WEB901`).
 
@@ -491,7 +491,7 @@ export const EMPTY_BLOCK: Block = { statements: [] };
 
 /**
  * `Type` -> notación de suriaX (`int ptr mutable`, `T?`, `Vector<int>`).
- * Espejo de `compiler/suriax_hir/pretty.format_type`.
+ * Espejo de `compiler/hir/pretty.format_type`.
  */
 export function formatType(t: Type | null): string {
   if (t === null || t.kind === TypeKind.TYPE_UNSPECIFIED) return "<?>";

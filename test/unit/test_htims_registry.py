@@ -1,4 +1,4 @@
-"""HTIMS: construcción del ``ExtensionSet`` (``compiler/suriax_htims/registry.py``).
+"""HTIMS: construcción del ``ExtensionSet`` (``compiler/htims/registry.py``).
 
 Cubre las dos fuentes (manifiesto y lista del yaml), su fusión, y la regla de
 precedencia del nombre del proyecto.
@@ -14,7 +14,7 @@ _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-import suriax_htims as htims  # noqa: E402
+import compiler.htims as htims  # noqa: E402
 
 _MANIFEST = ("project:   DelManifiesto\n"
              "logic_dir: extensions/logic\n"

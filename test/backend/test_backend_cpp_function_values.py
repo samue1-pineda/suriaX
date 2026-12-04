@@ -92,7 +92,7 @@ def test_las_vistas_leen_funciones_como_valores_igual_que_python():
     nullable) exactamente como ``pretty.format_type``."""
     def comprobar(binario, phir, _corrida):
         _en_el_path()
-        from suriax_hir.pretty import pretty
+        from compiler.hir.pretty import pretty
         from runtime.interpreter.loader import summarize
         modulo = _cargar(phir)
         vista = _cpp(binario, phir, "--pretty")

@@ -1,7 +1,7 @@
 /**
  * Deserializador del HIR: bytes de un `.phir` -> {@link Module}.
  *
- * Es la contraparte exacta de `compiler/suriax_hir/emmit_IR/` y el equivalente web
+ * Es la contraparte exacta de `compiler/hir/emmit_IR/` y el equivalente web
  * de `runtime/interpreter/loader/`. Mismo contrato que el loader del
  * intérprete:
  *

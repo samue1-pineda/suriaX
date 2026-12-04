@@ -6,7 +6,7 @@ backend/backend_cpp — prueba DIFERENCIAL: lector de HIR en C++ vs. el de Pytho
 
 Un solo `.phir`, dos lectores escritos en lenguajes distintos:
 
-    python  -> runtime.interpreter.loader + compiler/suriax_hir/pretty/
+    python  -> runtime.interpreter.loader + compiler/hir/pretty/
     C++     -> build/bin/suriax-hir --pretty / --summary
 
 Si los dos no producen EXACTAMENTE el mismo texto, uno de los dos está
@@ -220,7 +220,7 @@ def _en_el_path() -> None:
     """Pone el repositorio y ``compiler/`` donde Python los encuentre.
 
     Lo llaman TODOS los que importan del compilador, y no solo ``_cargar``:
-    si solo lo hiciera uno, importar ``suriax_hir.pretty`` funcionaría o no
+    si solo lo hiciera uno, importar ``compiler.hir.pretty`` funcionaría o no
     según qué prueba hubiera corrido antes.
     """
     for ruta in (_REPO_ROOT, _V0_ROOT):

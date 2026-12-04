@@ -6,7 +6,7 @@ tokens, el AST, el AST-tipado, la tabla de símbolos, el HIR y el WebAssembly.
 ```
   navegador                     tools/playground/server.py            el compilador
  ┌──────────┐  POST /api/compile ┌──────────────────┐  import   ┌──────────────┐
- │ index.html│ ─────────────────▶ │ http.server      │ ────────▶ │ compiler/suriax_driver/   │
+ │ index.html│ ─────────────────▶ │ http.server      │ ────────▶ │ compiler/driver/   │
  │ app.js   │      fases (JSON)  │ (stdlib, sin     │           │  artifacts   │
  │ style.css│ ◀───────────────── │  dependencias)   │           └──────────────┘
  └──────────┘                    │                  │  proceso  ┌──────────────┐

@@ -34,7 +34,7 @@ class ExecutionMixin:
             self._fin.set()
 
     def _compile_and_execute(self) -> int:
-        from suriax_driver import CompileOptions, compile_source, execute
+        from compiler.driver import CompileOptions, compile_source, execute
 
         programa = self._lanzamiento["program"]
         pedido = self._banderas

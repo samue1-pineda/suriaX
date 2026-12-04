@@ -59,7 +59,7 @@ def _depurar(fuente: str, guion, *, puntos=(), parar_al_entrar=False,
     en cada parada (``n`` desde 0) y dice cómo seguir. Devuelve
     ``(código de salida, lo que escribió el programa, paradas)``; cada parada
     es ``(motivo, función, línea)``."""
-    from suriax_driver import CompileOptions, compile_source, execute
+    from compiler.driver import CompileOptions, compile_source, execute
     from runtime.interpreter.depurador import Depurador
 
     paradas = []
@@ -332,7 +332,7 @@ def test_los_globales_son_las_variables_no_las_funciones():
 def test_un_punto_en_una_libreria_tambien_para():
     """Las unidades guardan su ruta pública (``<stdlib>/io/stdp.libsrx``)
     para que el ``.phir`` sea reproducible; el depurador la deshace."""
-    from suriax_linker.resolver import stdlib_path
+    from compiler.linker.resolver import stdlib_path
 
     stdp = os.path.join(stdlib_path(), "io", "stdp.libsrx")
     with open(stdp, encoding="utf-8") as fh:
@@ -520,7 +520,7 @@ def test_el_nivel_de_modulo_de_una_libreria_se_atribuye_a_la_libreria():
     """Las sentencias de nivel superior de una librería corren antes de
     ``main``. El depurador las enseña en SU archivo."""
     import tempfile as tmpmod
-    from suriax_driver import CompileOptions, compile_source, execute
+    from compiler.driver import CompileOptions, compile_source, execute
     from runtime.interpreter.depurador import Depurador
 
     vista = {}

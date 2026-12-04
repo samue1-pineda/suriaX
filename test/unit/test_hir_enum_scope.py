@@ -8,7 +8,7 @@ compila.
 
 Pasó de verdad: ``TypeKind.FUNCTION = 13`` chocó con ``SymbolKind.FUNCTION``
 y nadie lo vio, porque en esta máquina no hay ``protoc`` y el lector propio
-(``compiler/suriax_hir/schema.py``) no lo comprobaba. Ahora el lector lo rechaza y la
+(``compiler/hir/schema.py``) no lo comprobaba. Ahora el lector lo rechaza y la
 suite lo ve sin depender de herramientas externas.
 """
 
@@ -21,10 +21,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import helpers  # noqa: E402,F401  (pone V0 en sys.path)
 
-from suriax_hir import schema  # noqa: E402
+from compiler.hir import schema  # noqa: E402
 
 _PROTO = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__)))), "compiler", "suriax_hir", "proto", "hir.proto")
+    os.path.abspath(__file__)))), "compiler", "hir", "proto", "hir.proto")
 
 
 def _rejects(text: str) -> str:

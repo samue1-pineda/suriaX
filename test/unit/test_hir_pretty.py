@@ -1,4 +1,4 @@
-"""La vista legible del HIR (``--hir-pretty``, ``compiler/suriax_hir/pretty/``).
+"""La vista legible del HIR (``--hir-pretty``, ``compiler/hir/pretty/``).
 
 Lo que se fija aquí no es el formato exacto —cambiará— sino las propiedades
 que la hacen útil: que muestre el PROGRAMA (no el árbol del protobuf), que
@@ -38,11 +38,11 @@ fn main() -> int {
 
 
 def _pretty(source: str = _PROGRAMA) -> str:
-    from suriax_parse.parser import Parser
-    from suriax_parse.typed_ast import resolve_types
-    from suriax_sema import analyze
-    from suriax_hir.emmit_IR import build_module
-    from suriax_hir.pretty import pretty
+    from compiler.parse.parser import Parser
+    from compiler.parse.typed_ast import resolve_types
+    from compiler.sema import analyze
+    from compiler.hir.emmit_IR import build_module
+    from compiler.hir.pretty import pretty
 
     tokens, lex_errors = lex(source)
     assert not lex_errors, [e.code for e in lex_errors]
@@ -194,7 +194,7 @@ def test_una_variante_con_payload_no_se_lee_como_un_entero():
 def test_escribe_en_streaming_sin_armar_la_cadena():
     """El defecto que motivó esta vista: 'module_to_text' construía 20 MB en
     memoria. ``write_pretty`` escribe sobre el archivo a medida que recorre."""
-    from suriax_hir.pretty import write_pretty
+    from compiler.hir.pretty import write_pretty
 
     escrituras: list[str] = []
 
@@ -203,10 +203,10 @@ def test_escribe_en_streaming_sin_armar_la_cadena():
             escrituras.append(text)
             return len(text)
 
-    from suriax_parse.parser import Parser
-    from suriax_parse.typed_ast import resolve_types
-    from suriax_sema import analyze
-    from suriax_hir.emmit_IR import build_module
+    from compiler.parse.parser import Parser
+    from compiler.parse.typed_ast import resolve_types
+    from compiler.sema import analyze
+    from compiler.hir.emmit_IR import build_module
 
     tokens, _ = lex(_PROGRAMA)
     program = Parser(tokens).parse()

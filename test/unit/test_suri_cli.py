@@ -46,7 +46,7 @@ def test_no_declara_ninguna_bandera():
             fuente = fh.read()
         assert "add_argument" not in fuente, (
             f"suri/{nombre} declara banderas: las del compilador viven en "
-            "compiler/suriax_cli/args.py y se reutilizan, no se copian")
+            "compiler/cli/args.py y se reutilizan, no se copian")
 
 
 def test_la_ayuda_es_la_del_compilador():

@@ -1,9 +1,9 @@
 // Un objeto del monton de la VM.
 #pragma once
 
-#include "suriax/mir/vm.hpp"
-#include "suriax/mir/externo.hpp"
-#include "suriax/mir/rutas.hpp"
+#include "mir/vm.hpp"
+#include "mir/externo.hpp"
+#include "mir/rutas.hpp"
 
 #include <algorithm>
 #include <charconv>

@@ -184,13 +184,13 @@ sección no lleva fechas.
 > las referencia; IMPORT opaco). Los `__cast__` viajan en la tabla de
 > conversiones (`SymbolTable.casts`, varios por tipo).
 
-- Esquema `.proto` del HIR (`compiler/suriax_hir/proto/hir.proto`, v1 con tags
-  reservados + diseño en `compiler/suriax_hir/PROTOBUF_BRIDGE.md`)[x] 
-- Generador AST validado → HIR (Python)  (`compiler/suriax_hir/emmit_IR/`,
+- Esquema `.proto` del HIR (`compiler/hir/proto/hir.proto`, v1 con tags
+  reservados + diseño en `compiler/hir/PROTOBUF_BRIDGE.md`)[x] 
+- Generador AST validado → HIR (Python)  (`compiler/hir/emmit_IR/`,
   emisor explícito por clase; `restype` de TODA expresión anotado en sitio
   por la Semántica y serializado)[x]
 - Serialización y versionado del esquema  (`schema_version` fail-fast;
-  stubs generados en build por `compiler/suriax_hir/stubs.py`, no commiteados) [x]
+  stubs generados en build por `compiler/hir/stubs.py`, no commiteados) [x]
 - Extensiones para ejecutar: marca de prototipo, `TypeDecl`/metatipo `type` [x]
 - `#test hir` (volcado del HIR en texto protobuf) y `--emit-hir` (binario
   `.phir` + vista de texto `.phir.txt` a `./dumps`) [x]

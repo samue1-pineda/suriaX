@@ -1,5 +1,5 @@
 /- semantica.enlazador — buscar y leer las librerías de un programa
-   (`compiler/suriax_linker/`: `resolver.py`, `cache.py`).
+   (`compiler/linker/`: `resolver.py`, `cache.py`).
 
  Un programa y cada librería que carga son UNIDADES distintas, y cada una
  tiene su `.phir` (ver `selfhost/hir/contrato.md`, sección 10). Este módulo guarda

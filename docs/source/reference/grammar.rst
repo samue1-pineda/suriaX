@@ -6,7 +6,7 @@ Gramática completa
 Esta es la gramática entera de suriaX, en la notación de
 :ref:`ref-notacion`. Se mantiene en un único archivo,
 ``docs/source/reference/grammar.ebnf``, escrito a partir del parser
-(``compiler/suriax_parse/``) regla por regla. Una prueba
+(``compiler/parse/``) regla por regla. Una prueba
 (``test/unit/test_docs_al_dia.py``) comprueba que no use reglas sin definir y
 que nombre exactamente las palabras reservadas del lexer.
 

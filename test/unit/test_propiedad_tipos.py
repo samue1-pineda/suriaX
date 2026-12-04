@@ -42,9 +42,9 @@ fn main() -> int { return 0; };
 
 
 def _tabla(source: str = _PROGRAMA):
-    from suriax_parse.parser import Parser
-    from suriax_parse.typed_ast import resolve_types
-    from suriax_sema import analyze
+    from compiler.parse.parser import Parser
+    from compiler.parse.typed_ast import resolve_types
+    from compiler.sema import analyze
 
     tokens, lex_errors = lex(source)
     assert not lex_errors, [e.code for e in lex_errors]
@@ -58,8 +58,8 @@ def _tabla(source: str = _PROGRAMA):
 
 
 def _posee(nombre_o_tipo, table=None):
-    from suriax_sema import type_service
-    from suriax_ast.types_ast import nominal
+    from compiler.sema import type_service
+    from compiler.syntax.types_ast import nominal
 
     table = table or _tabla()
     t = nominal(nombre_o_tipo) if isinstance(nombre_o_tipo, str) else nombre_o_tipo
@@ -83,7 +83,7 @@ def test_un_enum_no_posee():
 
 
 def test_un_primitivo_no_posee():
-    from suriax_ast.types_ast import PRIMITIVE_TYPES
+    from compiler.syntax.types_ast import PRIMITIVE_TYPES
     assert _posee(PRIMITIVE_TYPES["int"]) is False
 
 
@@ -104,7 +104,7 @@ def test_un_nombre_que_no_resuelve_no_posee():
 def test_un_puntero_a_un_tipo_que_posee_no_posee():
     """Lo apuntado tiene dueño en otra parte. Si un ``ptr`` poseyera, salir de
     ámbito destruiría el valor de otro."""
-    from suriax_ast.types_ast import nominal, pointer_of
+    from compiler.syntax.types_ast import nominal, pointer_of
     assert _posee(pointer_of(nominal("Buffer"))) is False
 
 
@@ -141,7 +141,7 @@ def test_la_propiedad_es_transitiva_a_traves_de_varios_saltos():
 # --------------------------------------------------------------------------- #
 
 def test_un_nullable_hereda_la_propiedad_de_lo_que_envuelve():
-    from suriax_ast.types_ast import nominal, nullable_of
+    from compiler.syntax.types_ast import nominal, nullable_of
     tabla = _tabla()
     assert _posee(nullable_of(nominal("Buffer")), tabla) is True
     assert _posee(nullable_of(nominal("Punto")), tabla) is False
@@ -165,8 +165,8 @@ def test_un_struct_que_se_contiene_por_valor_no_cuelga():
     Se construye el ciclo a mano, saltándose el análisis, para probar el
     guardia y no el rechazo — el rechazo tiene su propio test.
     """
-    from suriax_sema.symbol_table import Symbol, SymbolKind
-    from suriax_ast.types_ast import nominal
+    from compiler.sema.symbol_table import Symbol, SymbolKind
+    from compiler.syntax.types_ast import nominal
 
     tabla = _tabla()
     ciclo = Symbol(name="Ciclo", kind=SymbolKind.STRUCT, ln=1, col=1,
@@ -190,9 +190,9 @@ def test_un_tipo_opaco_posee_si_declara_free():
     """Un ``const type T;`` de una librería no expone campos, así que la regla
     3 no puede decir nada; su ``__free__`` viaja en la tabla de hooks y ES su
     contrato de destrucción completo."""
-    from suriax_sema.hooks import HookKind
-    from suriax_sema.symbol_table import Symbol, SymbolKind
-    from suriax_ast.types_ast import nominal
+    from compiler.sema.hooks import HookKind
+    from compiler.sema.symbol_table import Symbol, SymbolKind
+    from compiler.syntax.types_ast import nominal
 
     tabla = _tabla()
     opaco = Symbol(name="Opaco", kind=SymbolKind.TYPE, ln=1, col=1,

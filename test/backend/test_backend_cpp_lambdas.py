@@ -72,7 +72,7 @@ def test_the_vm_rejects_a_lambda_with_vm004_at_its_position():
 def test_the_views_read_a_lambda_like_python():
     def check(binary, phir, _run):
         _en_el_path()
-        from suriax_hir.pretty import pretty
+        from compiler.hir.pretty import pretty
         from runtime.interpreter.loader import summarize
         module = _cargar(phir)
         view = _cpp(binary, phir, "--pretty")

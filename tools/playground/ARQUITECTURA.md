@@ -22,7 +22,7 @@ el mismo vocabulario**.
  transporte     server.py          la entrada (python tools/playground/server.py)
                 transport/         rutas, cabeceras, límites, errores HTTP
  aplicación     capas/aplicacion   a quién se le pide qué y cómo se junta
- adaptadores    capas/compilador   el compilador ── import ──▶ compiler/suriax_driver
+ adaptadores    capas/compilador   el compilador ── import ──▶ compiler/driver
                 capas/web          el target web ── proceso ─▶ node web/main.ts
 ```
 

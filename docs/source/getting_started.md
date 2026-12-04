@@ -559,7 +559,7 @@ en [docs/source/flags.md](docs/source/flags.md#2-compilador-python-v0mainpy-sour
 | `--debug`, `--time`, `--trace-exec`, `--trace-memory` | depuración y medida (§2.7) |
 | `--emit-diagnostics`, `--emit-index`, `--emit-lang-info`, `--stdin` | los canales del editor (§2.8) |
 | `--dap`, `--lsp` | el depurador y el servidor de lenguaje (§2.8) |
-| `--emit-extensions` | las extensiones del proyecto en JSON (ver [compiler/suriax_htims/readme.md](compiler/suriax_htims/readme.md)) |
+| `--emit-extensions` | las extensiones del proyecto en JSON (ver [compiler/htims/readme.md](compiler/htims/readme.md)) |
 | `--check`, `--init-config`, `--version` | el entorno y la configuración (§3.4) |
 
 ### 3.3 El intérprete por separado

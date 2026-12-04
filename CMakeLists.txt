@@ -10,10 +10,10 @@
 #
 # La lógica reutilizable vive en `cmake/` como módulos:
 #
-#   cmake/SuriaXOptions.cmake        opciones y ajustes comunes
-#   cmake/SuriaXPython.cmake         Python3 + pybind11, UNA sola vez
-#   cmake/SuriaXNativeModule.cmake   suriax_add_native_module(): el patrón
-#   cmake/SuriaXDiscover.cmake       descubre los módulos de runtime/
+#   cmake/Options.cmake        opciones y ajustes comunes
+#   cmake/Python.cmake         Python3 + pybind11, UNA sola vez
+#   cmake/NativeModule.cmake   suriax_add_native_module(): el patrón
+#   cmake/Discover.cmake       descubre los módulos de runtime/
 #
 # Añadir un módulo nativo nuevo NO exige tocar ningún archivo de CMake:
 # basta con crear `runtime/<lo_que_sea>/` con sus `.cpp` (y su `include/` si
@@ -79,15 +79,15 @@ project(suriaX
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
-include(SuriaXOptions)
-include(SuriaXNativeModule)
-include(SuriaXDiscover)
-include(SuriaXBackend)
+include(Options)
+include(NativeModule)
+include(Discover)
+include(Backend)
 
 # Python + pybind11 se resuelven una vez para TODOS los módulos (buscarlos por
 # módulo era el mayor coste de configuración del esquema anterior).
 if(SURIAX_BUILD_NATIVE)
-    include(SuriaXPython)
+    include(Python)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -111,7 +111,7 @@ endif()
 # ---------------------------------------------------------------------------
 suriax_add_backend(
     ROOT  "${CMAKE_CURRENT_SOURCE_DIR}/backend"
-    PROTO "${CMAKE_CURRENT_SOURCE_DIR}/compiler/suriax_hir/proto/hir.proto"
+    PROTO "${CMAKE_CURRENT_SOURCE_DIR}/compiler/hir/proto/hir.proto"
 )
 
 # ---------------------------------------------------------------------------

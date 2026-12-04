@@ -1,8 +1,8 @@
 // Los codigos y mensajes con que el lowering RECHAZA lo que la VM no ejecuta (VM002, VM003, VM004, VM005).
 #pragma once
 
-#include "suriax/hir/view.hpp"
-#include "suriax/mir/mir.hpp"
+#include "hir/view.hpp"
+#include "mir/mir.hpp"
 
 #include <algorithm>
 #include <deque>

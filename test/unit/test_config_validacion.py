@@ -22,7 +22,7 @@ for _p in (_REPO_ROOT, os.path.join(_REPO_ROOT, "compiler")):
 
 def _codigos(contenido: str) -> list[str]:
     """Códigos que produce cargar un yaml con ese contenido."""
-    from suriax_config import errors_of, reload_config
+    from compiler.config import errors_of, reload_config
 
     with tempfile.TemporaryDirectory(prefix="suriax-cfg-") as tmp:
         with open(os.path.join(tmp, ".suriaX_config.yaml"), "w",
@@ -53,7 +53,7 @@ def test_una_clave_mal_escrita_se_reporta():
 def test_la_sugerencia_nombra_la_clave_correcta():
     """Lo que convierte el diagnóstico en útil: decir qué se quiso escribir."""
     _exigir_yaml()
-    from suriax_config import errors_of, reload_config
+    from compiler.config import errors_of, reload_config
 
     with tempfile.TemporaryDirectory(prefix="suriax-cfg-") as tmp:
         with open(os.path.join(tmp, ".suriaX_config.yaml"), "w",
@@ -100,7 +100,7 @@ def test_la_configuracion_del_repositorio_es_valida():
         from helpers import omitir
         omitir("el repositorio no versiona un .suriaX_config.yaml (está en "
                ".gitignore): no hay configuración distribuida que validar")
-    from suriax_config import errors_of, reload_config
+    from compiler.config import errors_of, reload_config
 
     criticos = [e.code for e in errors_of(reload_config(start_dir=_REPO_ROOT))
                 if e.severity == "critical"]
@@ -110,7 +110,7 @@ def test_la_configuracion_del_repositorio_es_valida():
 def test_falta_pyyaml_es_aviso_y_no_impide_compilar():
     """El frontend completo corre con la librería estándar (docs/source/getting_started.md):
     no tener el lector de yaml avisa, pero no puede tumbar la compilación."""
-    from suriax_config.errors import CFG007, ConfigError
+    from compiler.config.errors import CFG007, ConfigError
 
     assert ConfigError(CFG007, "x", severity="warning").severity == "warning"
     assert ConfigError("CFG004", "x").severity == "critical"
@@ -119,8 +119,8 @@ def test_falta_pyyaml_es_aviso_y_no_impide_compilar():
 def test_el_esquema_se_deriva_de_la_configuracion_por_defecto():
     """No hay dos listas de claves que puedan divergir: el validador lee el
     esquema de 'default_config()', que ES la definición del formato."""
-    from suriax_config import default_config
-    from suriax_config.validate import validate
+    from compiler.config import default_config
+    from compiler.config.validate import validate
 
     assert validate(default_config(), default_config()) == [], (
         "la configuración por defecto debe validar contra su propio esquema")

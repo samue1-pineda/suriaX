@@ -85,17 +85,17 @@ funciones del mismo nombre genera llamadas al sitio equivocado.
 
 La dependencia `protobuf` solo se exige si se pide la fase HIR; el frontend
 (lexer → Semántica) funciona sin ella. Los stubs `hir_pb2.py` **no se
-commitean**: `compiler/suriax_hir/stubs.py` los genera con `protoc` en build (carpeta
+commitean**: `compiler/hir/stubs.py` los genera con `protoc` en build (carpeta
 `gen/`, ignorada por git) y los regenera si el `.proto` cambió.
 
 ## Módulos
 
 | Archivo | Responsabilidad |
 |---|---|
-| [`proto/hir.proto`](../compiler/suriax_hir/proto/hir.proto) | esquema (`schema_version` 2; `protoc` lo compila, pero el lado Python no lo necesita: codec propio en `schema.py`/`wire.py`) |
-| [`emmit_IR.py`](../compiler/suriax_hir/emmit_IR/) | emisor explícito por clase: `(Program, SymbolTable)` → bytes; acumula `HIRError`, solo emite con cero errores |
-| [`stubs.py`](../compiler/suriax_hir/stubs.py) | generación en build + carga perezosa de `hir_pb2` |
-| [`PROTOBUF_BRIDGE.md`](../compiler/suriax_hir/PROTOBUF_BRIDGE.md) | diseño completo del puente (mapeos, decisiones, versionado) |
+| [`proto/hir.proto`](../compiler/hir/proto/hir.proto) | esquema (`schema_version` 2; `protoc` lo compila, pero el lado Python no lo necesita: codec propio en `schema.py`/`wire.py`) |
+| [`emmit_IR.py`](../compiler/hir/emmit_IR/) | emisor explícito por clase: `(Program, SymbolTable)` → bytes; acumula `HIRError`, solo emite con cero errores |
+| [`stubs.py`](../compiler/hir/stubs.py) | generación en build + carga perezosa de `hir_pb2` |
+| [`PROTOBUF_BRIDGE.md`](../compiler/hir/PROTOBUF_BRIDGE.md) | diseño completo del puente (mapeos, decisiones, versionado) |
 | [`backend/`](../backend/README.md) | lector C++: fail-fast de esquema, module linker y `switch` exhaustivo por `oneof` |
 
 ## TODO

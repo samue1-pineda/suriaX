@@ -1,8 +1,8 @@
 // Consultas sobre los tipos del HIR: su tipo de registro en el MIR, si son escalares o cajas, la sustitucion de parametros de tipo y la unidad de un modulo.
 #pragma once
 
-#include "suriax/hir/view.hpp"
-#include "suriax/mir/mir.hpp"
+#include "hir/view.hpp"
+#include "mir/mir.hpp"
 
 #include <algorithm>
 #include <deque>

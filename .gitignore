@@ -50,8 +50,8 @@ log/
 *.phir.txt
 *.phir.pretty
 *.wasm
-# stubs protobuf del HIR: se generan en build con protoc (ver compiler/suriax_hir/stubs.py)
-compiler/suriax_hir/gen/
+# stubs protobuf del HIR: se generan en build con protoc (ver compiler/hir/stubs.py)
+compiler/hir/gen/
 
 # ...pero los fixtures del backend web SI se versionan: son la referencia
 # contra la que se prueba el lector, y generarlos en cada corrida convertiria

@@ -28,7 +28,7 @@ CPP_SCALAR = {
 
 
 def load_schema():
-    """``compiler/suriax_hir/schema.py`` cargado por su RUTA (sin importar el paquete
+    """``compiler/hir/schema.py`` cargado por su RUTA (sin importar el paquete
     del HIR, que arrastra medio frontend), y el esquema ya leído."""
     spec = importlib.util.spec_from_file_location("_hir_schema", SCHEMA_READER)
     modulo = importlib.util.module_from_spec(spec)

@@ -12,7 +12,7 @@ import argparse
 import os
 import sys
 
-# la raíz del repo y compiler/ (para 'suriax_hir.stubs'): el resto del paquete
+# la raíz del repo y compiler/ (para 'compiler.hir.stubs'): el resto del paquete
 # asume estas rutas ya montadas
 _HERE = os.path.abspath(os.path.dirname(__file__))
 _REPO_ROOT = os.path.dirname(os.path.dirname(_HERE))
@@ -126,12 +126,12 @@ def main(argv: list[str]) -> int:
 
     if args.pretty:
         import sys as _sys
-        from suriax_hir.pretty import write_pretty
+        from compiler.hir.pretty import write_pretty
         print("\n--- HIR (vista legible) ---")
         write_pretty(module, _sys.stdout)
 
     if args.text:
-        from suriax_hir.emmit_IR import module_to_text
+        from compiler.hir.emmit_IR import module_to_text
         print("\n--- Module (texto protobuf) ---")
         print(module_to_text(module))
 

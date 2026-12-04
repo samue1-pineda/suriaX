@@ -148,10 +148,10 @@ REPO_DOCS: tuple[tuple[str, str], ...] = (
     ("stdlib/HOOKS.md", "repo/hooks.md"),
     # Documentos técnicos de un subsistema, con más detalle del que cabe en un
     # capítulo: se publican como apéndices.
-    ("compiler/suriax_hir/PROTOBUF_BRIDGE.md", "repo/protobuf_bridge.md"),
+    ("compiler/hir/PROTOBUF_BRIDGE.md", "repo/protobuf_bridge.md"),
     ("runtime/interpreter/ARQUITECTURA.md", "repo/interpreter_internals.md"),
     ("web/README.md", "repo/web_backend.md"),
-    ("compiler/suriax_htims/readme.md", "repo/htims.md"),
+    ("compiler/htims/readme.md", "repo/htims.md"),
 )
 
 _SOURCE_DIR = Path(__file__).parent
@@ -311,7 +311,7 @@ def _sync_repo_docs(app, config) -> None:  # noqa: ANN001 - firma de Sphinx
 def _srcx_lexer():
     """Lexer de Pygments para ``.srcx``, construido con las keywords REALES.
 
-    El vocabulario se importa de ``compiler/suriax_ast/t_types/`` en vez de copiarse:
+    El vocabulario se importa de ``compiler/syntax/t_types/`` en vez de copiarse:
     es el mismo sitio del que sale ``--emit-lang-info`` para el editor. Si
     mañana entra una palabra clave, la documentación la resalta sin que nadie
     se acuerde de actualizar esta lista.
@@ -326,7 +326,7 @@ def _srcx_lexer():
     types = ("int", "float", "bool", "char", "str", "void", "type", "ptr")
     try:
         sys.path.insert(0, str(_REPO_ROOT / "compiler"))
-        from suriax_ast.t_types import KEYWORDS  # type: ignore[import-not-found]
+        from compiler.syntax.t_types import KEYWORDS  # type: ignore[import-not-found]
         keywords = tuple(sorted(KEYWORDS))
     except Exception:  # noqa: BLE001 - sin el compilador, la lista de reserva
         pass

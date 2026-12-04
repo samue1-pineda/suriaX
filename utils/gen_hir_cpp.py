@@ -1,4 +1,4 @@
-"""Genera ``backend/include/suriax/hir/hir_modelo.hpp`` desde ``hir.proto``.
+"""Genera ``backend/include/hir/hir_modelo.hpp`` desde ``hir.proto``.
 
 Es la entrada; el generador vive en ``utils/hir_cpp_gen/`` (ver su
 ``__init__.py``: qué hace cada archivo y por qué el modelo se genera).

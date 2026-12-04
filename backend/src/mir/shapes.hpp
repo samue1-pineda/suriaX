@@ -1,8 +1,8 @@
 // El catalogo de FORMAS (Formas): que campos de cada tipo concreto son objetos propios.
 #pragma once
 
-#include "suriax/hir/view.hpp"
-#include "suriax/mir/mir.hpp"
+#include "hir/view.hpp"
+#include "mir/mir.hpp"
 
 #include <algorithm>
 #include <deque>

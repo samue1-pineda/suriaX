@@ -21,7 +21,7 @@ for _p in (_REPO_ROOT, os.path.join(_REPO_ROOT, "compiler"),
         sys.path.insert(0, _p)
 
 from helpers import assert_has_code, assert_ok, parse  # noqa: E402
-from suriax_ast import ast_nodes as ast  # noqa: E402
+from compiler.syntax import ast_nodes as ast  # noqa: E402
 
 #: un genérico con un campo del parámetro, su hook de indexado y un método.
 VEC = (
@@ -36,7 +36,7 @@ VEC = (
 # --------------------------------------------------------------------------- #
 
 def test_un_struct_declara_sus_parametros_con_el_nombre():
-    from suriax_ast import ast_nodes as ast
+    from compiler.syntax import ast_nodes as ast
     program, errors, _lex = parse("struct { T ptr d; int n; } Vector<T>;")
     assert not errors, [e.message for e in errors]
     decl = next(i for i in program.items if isinstance(i, ast.StructDecl))
@@ -44,7 +44,7 @@ def test_un_struct_declara_sus_parametros_con_el_nombre():
 
 
 def test_un_tipo_opaco_tambien_puede_ser_generico():
-    from suriax_ast import ast_nodes as ast
+    from compiler.syntax import ast_nodes as ast
     program, errors, _lex = parse("const type Caja<T>;\nconst type Par<A, B>;")
     assert not errors, [e.message for e in errors]
     decls = [i for i in program.items if isinstance(i, ast.TypeDecl)]
@@ -135,7 +135,7 @@ def test_un_campo_no_generico_no_cambia():
 def test_dos_instancias_distintas_son_tipos_distintos():
     """Es todo el punto: si ``Vector<int>`` y ``Vector<str>`` fueran el mismo
     tipo, los genéricos no darían ninguna garantía."""
-    from suriax_ast.types_ast import PRIMITIVE_TYPES, nominal
+    from compiler.syntax.types_ast import PRIMITIVE_TYPES, nominal
     vi = nominal("Vector", (PRIMITIVE_TYPES["int"],))
     vs = nominal("Vector", (PRIMITIVE_TYPES["str"],))
     v = nominal("Vector")
@@ -146,10 +146,10 @@ def test_dos_instancias_distintas_son_tipos_distintos():
 
 def test_los_argumentos_viajan_en_el_hir():
     from helpers import lex
-    from suriax_parse.parser import Parser
-    from suriax_parse.typed_ast import resolve_types
-    from suriax_sema import analyze
-    from suriax_hir.emmit_IR import build_module
+    from compiler.parse.parser import Parser
+    from compiler.parse.typed_ast import resolve_types
+    from compiler.sema import analyze
+    from compiler.hir.emmit_IR import build_module
 
     fuente = (VEC + "fn f(Vector<int> v) -> void { };\n"
               "fn main() -> int { return 0; };")
@@ -202,8 +202,8 @@ def test_los_argumentos_son_invariantes():
     argumento de tipo: leer un ``Caja<int ptr mutable>`` como
     ``Caja<int ptr>`` dejaría escribir por un puntero que se creyó de solo
     lectura."""
-    from suriax_ast.types_ast import PRIMITIVE_TYPES, nominal, pointer_of
-    from suriax_sema import type_service
+    from compiler.syntax.types_ast import PRIMITIVE_TYPES, nominal, pointer_of
+    from compiler.sema import type_service
     entero = PRIMITIVE_TYPES["int"]
     mut = nominal("Caja", (pointer_of(entero, mut=True),))
     ro = nominal("Caja", (pointer_of(entero),))
@@ -219,7 +219,7 @@ def test_los_argumentos_son_invariantes():
 # --------------------------------------------------------------------------- #
 
 def test_un_literal_lleva_sus_argumentos_de_tipo():
-    from suriax_ast import ast_nodes as ast
+    from compiler.syntax import ast_nodes as ast
     program, errors, _lex = parse(
         "fn f() -> void { var Caja<int> c = Caja<int>{ v: 1 }; };")
     assert not errors, [e.message for e in errors]
@@ -272,8 +272,8 @@ def test_un_generico_posee_lo_que_posee_su_argumento():
     sustituir, su campo era 'T' —que no resuelve— así que 'Caja<R>' no poseía
     nada y su destructor no se ejecutaba nunca: una fuga silenciosa."""
     from helpers import analyze
-    from suriax_sema import type_service
-    from suriax_ast.types_ast import Type, TypeKind
+    from compiler.sema import type_service
+    from compiler.syntax.types_ast import Type, TypeKind
 
     _, table, errores = analyze(
         "struct { int id; } R;\n"

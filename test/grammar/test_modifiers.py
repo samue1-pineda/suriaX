@@ -15,7 +15,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from helpers import analyze, error_codes, parse  # noqa: E402
-from suriax_ast import ast_nodes as ast  # noqa: E402
+from compiler.syntax import ast_nodes as ast  # noqa: E402
 
 
 def _items(source: str):
@@ -89,7 +89,7 @@ def test_visibilidad_antes_del_specifier():
 
 
 def test_hook_registra_en_la_tabla():
-    from suriax_sema.hooks import HookKind
+    from compiler.sema.hooks import HookKind
     _, table, errors = analyze(
         "struct { int x; } P;\nhook fn __free__(P ptr p) -> void { };")
     assert not errors, errors
@@ -108,7 +108,7 @@ def test_dunder_es_hook_del_usuario_indexado_por_tipo():
 
 def test_fn_dunder_desnudo_no_registra_hook():
     """'fn __free__' sin especificador es función normal, NO un hook."""
-    from suriax_sema.hooks import HookKind
+    from compiler.sema.hooks import HookKind
     _, table, errors = analyze(
         "struct { int x; } P;\nfn __free__(P ptr p) -> void { };")
     assert not errors, errors

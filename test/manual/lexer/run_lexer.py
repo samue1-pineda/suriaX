@@ -35,9 +35,9 @@ _V0_ROOT = os.path.join(_REPO_ROOT, "compiler")
 if _V0_ROOT not in sys.path:
     sys.path.insert(0, _V0_ROOT)
 
-from suriax_lexer import source_reader          # noqa: E402
-from suriax_lexer.lexer import Lexer            # noqa: E402
-from suriax_parse.parser import Parser         # noqa: E402
+from compiler.lexer import source_reader          # noqa: E402
+from compiler.lexer.lexer import Lexer            # noqa: E402
+from compiler.parse.parser import Parser         # noqa: E402
 
 
 def main(argv: list[str]) -> int:

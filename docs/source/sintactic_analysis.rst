@@ -96,7 +96,7 @@ puntero resultante se hereda del binding— son suyas, no del operador genérico
 El árbol resultante
 --------------------
 
-Los nodos viven en ``compiler/suriax_ast/ast_nodes/`` y se agrupan en tres familias:
+Los nodos viven en ``compiler/syntax/ast_nodes/`` y se agrupan en tres familias:
 
 Declaraciones
    ``FunctionDecl``, ``StructDecl``, ``EnumDecl``, ``TestDecl``,

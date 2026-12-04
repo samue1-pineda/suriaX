@@ -57,7 +57,7 @@ _EXCLUIDOS = ("repo",)
 _MARKDOWN = (
     "ARCHITECTURE.md",
     "stdlib/HOOKS.md",
-    "compiler/suriax_htims/readme.md",
+    "compiler/htims/readme.md",
     "docs/source/internals/t_types.md",
 )
 

@@ -7,7 +7,7 @@ from typing import Any, Dict, Optional, Tuple
 
 
 #: Tipo del lenguaje -> tipo de ``ctypes`` en la frontera. Tiene que decir lo
-#: mismo que ``compiler/suriax_htims/utils/cxx.py`` (el otro lado del
+#: mismo que ``compiler/htims/utils/cxx.py`` (el otro lado del
 #: contrato); un test compara las dos.
 _CTYPES: Dict[int, Any] = {}
 

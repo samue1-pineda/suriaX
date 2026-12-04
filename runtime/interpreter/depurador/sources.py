@@ -16,7 +16,7 @@ def fuente_de(unidad) -> str:
     if os.path.isabs(publica):
         return publica
     try:
-        from suriax_linker.resolver import PREFIJO_STDLIB, stdlib_path
+        from compiler.linker.resolver import PREFIJO_STDLIB, stdlib_path
     except ImportError:         # el intérprete suelto, sin el compilador
         PREFIJO_STDLIB, stdlib_path = "<stdlib>/", lambda: None
     if publica.startswith(PREFIJO_STDLIB):

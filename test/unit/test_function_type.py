@@ -20,7 +20,7 @@ from helpers import analyze, parse, typed  # noqa: E402
 
 def _var_type(source: str):
     """El ``restype`` (ya resuelto) del primer ``VarDecl`` de ``source``."""
-    from suriax_ast import ast_nodes as ast
+    from compiler.syntax import ast_nodes as ast
     program, errors = typed(source)
     assert not errors, errors
     for item in program.items:
@@ -34,7 +34,7 @@ def _var_type(source: str):
 # --------------------------------------------------------------------------- #
 
 def test_params_in_args_and_return_in_inner():
-    from suriax_ast.types_ast import PRIMITIVE_TYPES, TypeKind
+    from compiler.syntax.types_ast import PRIMITIVE_TYPES, TypeKind
     t = _var_type("var fn(int, str) -> bool f = g;")
     assert t.kind is TypeKind.FUNCTION
     assert t.args == (PRIMITIVE_TYPES["int"], PRIMITIVE_TYPES["str"])
@@ -43,7 +43,7 @@ def test_params_in_args_and_return_in_inner():
 
 def test_the_suffix_after_the_arrow_belongs_to_the_return():
     """``fn(int) -> int?`` DEVUELVE un ``int?``; no es una función opcional."""
-    from suriax_ast.types_ast import TypeKind
+    from compiler.syntax.types_ast import TypeKind
     t = _var_type("var fn(int) -> int? f = g;")
     assert t.kind is TypeKind.FUNCTION
     assert t.inner.kind is TypeKind.NULLABLE
@@ -52,28 +52,28 @@ def test_the_suffix_after_the_arrow_belongs_to_the_return():
 
 
 def test_an_optional_function_goes_in_parentheses():
-    from suriax_ast.types_ast import TypeKind
+    from compiler.syntax.types_ast import TypeKind
     t = _var_type("var (fn(int) -> int)? f = null;")
     assert t.kind is TypeKind.NULLABLE
     assert t.inner.kind is TypeKind.FUNCTION
 
 
 def test_without_arrow_returns_void_and_no_params_is_fine():
-    from suriax_ast.types_ast import TypeKind
+    from compiler.syntax.types_ast import TypeKind
     t = _var_type("var fn() f = g;")
     assert t.kind is TypeKind.FUNCTION and t.args == ()
     assert t.inner.kind is TypeKind.VOID
 
 
 def test_the_return_can_be_another_function():
-    from suriax_ast.types_ast import TypeKind
+    from compiler.syntax.types_ast import TypeKind
     t = _var_type("var fn(int) -> fn(int) -> int f = g;")
     assert t.inner.kind is TypeKind.FUNCTION
     assert repr(t) == "fn(int) -> fn(int) -> int"
 
 
 def test_the_type_text_has_parentheses_where_needed():
-    from suriax_sema.extensions import format_type
+    from compiler.sema.extensions import format_type
     t = _var_type("var (fn(int, str) -> int)? f = null;")
     assert repr(t) == "(fn(int, str) -> int)?"
     assert format_type(t) == "(fn(int, str) -> int)?"
@@ -82,7 +82,7 @@ def test_the_type_text_has_parentheses_where_needed():
 
 
 def test_fn_with_a_name_is_still_a_declaration():
-    from suriax_ast import ast_nodes as ast
+    from compiler.syntax import ast_nodes as ast
     program, errors, _ = parse("fn doble(int x) -> int { return x * 2; }\n"
                                 "fn(int) -> int g = doble;\n")
     assert not errors
@@ -96,8 +96,8 @@ def test_fn_with_a_name_is_still_a_declaration():
 # --------------------------------------------------------------------------- #
 
 def test_assignable_only_to_the_exact_type():
-    from suriax_ast.types_ast import PRIMITIVE_TYPES, function_of, nullable_of
-    from suriax_sema.type_service import is_assignable
+    from compiler.syntax.types_ast import PRIMITIVE_TYPES, function_of, nullable_of
+    from compiler.sema.type_service import is_assignable
     i, s = PRIMITIVE_TYPES["int"], PRIMITIVE_TYPES["str"]
     f = function_of((i,), i)
     assert is_assignable(f, function_of((i,), i))
@@ -110,9 +110,9 @@ def test_assignable_only_to_the_exact_type():
 
 
 def test_substitution_reaches_params_and_return():
-    from suriax_ast.types_ast import (PRIMITIVE_TYPES, function_of, nominal,
+    from compiler.syntax.types_ast import (PRIMITIVE_TYPES, function_of, nominal,
                                    pointer_of)
-    from suriax_sema.type_service import mentions_param, substitute
+    from compiler.sema.type_service import mentions_param, substitute
     T, i = nominal("T"), PRIMITIVE_TYPES["int"]
     f = function_of((pointer_of(T), pointer_of(T)), T)
     assert mentions_param(f, {"T"})
@@ -124,7 +124,7 @@ def test_substitution_reaches_params_and_return():
 # --------------------------------------------------------------------------- #
 
 def _module(source: str):
-    from suriax_hir.emmit_IR import build_module
+    from compiler.hir.emmit_IR import build_module
     program, table, errors = analyze(source)
     assert not errors, errors
     module, hir_errors = build_module(program, table, source_file="<test>")
@@ -137,7 +137,7 @@ def _kind(pb, name: str) -> int:
 
 
 def test_the_hir_carries_function_13_with_args_and_inner():
-    from suriax_hir.stubs import load_hir_pb2
+    from compiler.hir.stubs import load_hir_pb2
     pb = load_hir_pb2()
     assert pb.TypeKind.Value("FUNCTION_TYPE") == 13
     module = _module("fn doble(int x) -> int { return x * 2; }\n"
@@ -153,7 +153,7 @@ def test_the_hir_carries_function_13_with_args_and_inner():
 
 
 def test_the_value_and_the_callee_carry_the_function_type():
-    from suriax_hir.stubs import load_hir_pb2
+    from compiler.hir.stubs import load_hir_pb2
     pb = load_hir_pb2()
     module = _module("fn doble(int x) -> int { return x * 2; }\n"
                      "fn main() -> int {\n"
@@ -171,7 +171,7 @@ def test_the_value_and_the_callee_carry_the_function_type():
 
 
 def test_a_method_value_is_a_member_with_meta_obj():
-    from suriax_hir.stubs import load_hir_pb2
+    from compiler.hir.stubs import load_hir_pb2
     pb = load_hir_pb2()
     module = _module("struct { int x; } Punto;\n"
                      "@impl Punto {\n"
@@ -196,7 +196,7 @@ def test_a_method_value_is_a_member_with_meta_obj():
 
 def test_a_program_without_function_values_does_not_use_the_new_kind():
     """Cambio aditivo: lo que ya existía no cambia ni un byte por esto."""
-    from suriax_hir.stubs import load_hir_pb2
+    from compiler.hir.stubs import load_hir_pb2
     pb = load_hir_pb2()
     module = _module("fn doble(int x) -> int { return x * 2; }\n"
                      "fn main() -> int { return doble(2); }\n")
@@ -205,7 +205,7 @@ def test_a_program_without_function_values_does_not_use_the_new_kind():
 
 def test_the_pretty_view_writes_the_function_type():
     import io
-    from suriax_hir.pretty import write_pretty
+    from compiler.hir.pretty import write_pretty
     module = _module("fn doble(int x) -> int { return x * 2; }\n"
                      "fn main() -> int {\n"
                      "    var (fn(int) -> int)? g = doble;\n"

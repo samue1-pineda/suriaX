@@ -188,7 +188,7 @@ def test_lo_que_anida_de_mas_es_PAR025_en_cualquier_forma():
 
     Se comprueba con el límite POR DEFECTO de Python a propósito: el
     resultado no puede depender de cuánto margen trajo quien llama."""
-    from suriax_parse.grammar.program import MAX_NESTING
+    from compiler.parse.grammar.program import MAX_NESTING
 
     previo = sys.getrecursionlimit()
     sys.setrecursionlimit(1_000)
@@ -208,7 +208,7 @@ def test_una_declaracion_que_anida_de_mas_no_llega_a_las_demas_fases():
     """Se descarta ENTERA: dejar pasar un árbol que las pasadas siguientes no
     pueden recorrer cambiaría un diagnóstico por un fallo interno. Las demás
     declaraciones del archivo se conservan."""
-    from suriax_parse.grammar.program import MAX_NESTING
+    from compiler.parse.grammar.program import MAX_NESTING
 
     src = ("fn antes() -> int { return 1; }\n"
            "fn honda() -> int { return " + "1 + " * (MAX_NESTING + 50) + "1; }\n"
@@ -225,8 +225,8 @@ def test_lo_mas_hondo_que_se_acepta_recorre_todas_las_fases():
     y el volcado del árbol—, que es donde antes reventaba. Se busca el mayor
     programa de cada forma en vez de escribir un número: el margen exacto
     depende de cuántos nodos envuelven a la cadena."""
-    from suriax_driver.artifacts import collect
-    from suriax_parse.grammar.program import MAX_NESTING
+    from compiler.driver.artifacts import collect
+    from compiler.parse.grammar.program import MAX_NESTING
 
     for forma in _cadenas(1):
         menor, mayor = 1, MAX_NESTING
@@ -251,8 +251,8 @@ def test_quien_usa_el_compilador_como_libreria_tiene_el_margen_de_la_cli():
     playground. Ahora lo fija ``driver``, que es por donde entran los dos."""
     import subprocess
 
-    orden = ("import sys; sys.path[:0] = ['compiler', '.']; import suriax_driver; "
-             "from suriax_driver.artifacts import collect; "
+    orden = ("import sys; sys.path[:0] = ['compiler', '.']; import compiler.driver; "
+             "from compiler.driver.artifacts import collect; "
              "d = collect('fn main() -> int { return ' + '1 + ' * 300 + '1; }', "
              "path='x.srcx'); "
              "print(sys.getrecursionlimit(), len(d['diagnostics']), 'phir' in d)")
@@ -285,9 +285,9 @@ def test_anidamiento_semantico_degrada_a_diagnostico():
     (lo que anida de más es ``PAR025`` antes de llegar aquí); la red sigue
     puesta para quien le pase a la Semántica un árbol hecho a mano, y se
     prueba así: con un árbol que el parser no habría entregado."""
-    from suriax_ast import ast_nodes as ast
-    from suriax_parse.typed_ast import resolve_types
-    from suriax_sema import analyze as semantic_analyze
+    from compiler.syntax import ast_nodes as ast
+    from compiler.parse.typed_ast import resolve_types
+    from compiler.sema import analyze as semantic_analyze
 
     programa, errores, _ = parse("fn f() -> void { var int a = 1 + 2; };")
     assert not errores

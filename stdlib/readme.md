@@ -4,7 +4,7 @@ Ruta de búsqueda por defecto de `#import` (`libraries.libsrx_paths` en el
 `.suriaX_config.yaml`, relativa a la raíz del proyecto). El compilador busca
 primero en el directorio del `.srcx` que importa y luego aquí.
 
-Quien resuelve estos archivos es [`compiler/suriax_linker/`](../compiler/suriax_linker/),
+Quien resuelve estos archivos es [`compiler/linker/`](../compiler/linker/),
 el linker de librerías nativas; la guía para escribirlas está en
 [docs/examples/library_libsrx.md](../docs/examples/library_libsrx.md).
 

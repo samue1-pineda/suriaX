@@ -1,4 +1,4 @@
-"""El generador de ``backend/include/suriax/hir/hir_modelo.hpp`` desde ``hir.proto``.
+"""El generador de ``backend/include/hir/hir_modelo.hpp`` desde ``hir.proto``.
 
 El backend C++ leía el HIR con las clases que genera ``protoc`` y enlazaba
 ``libprotobuf``: una dependencia que en Windows no se consigue fácil y que
@@ -7,7 +7,7 @@ la habían soltado con un decodificador propio; este paquete hace lo mismo para
 C++, pero GENERANDO el decodificador en vez de escribirlo a mano:
 
 - ``hir.proto`` sigue siendo la fuente única. El esquema se lee con el mismo
-  lector que usa el decodificador de Python (``compiler/suriax_hir/schema.py``), así
+  lector que usa el decodificador de Python (``compiler/hir/schema.py``), así
   que los dos lados entienden exactamente el mismo subconjunto de proto3.
 - La API es la de ``protoc`` (``x()``, ``has_x()``, ``x(i)``, ``x_size()``,
   ``node_case()``, ``kLiteral``...): el código del backend no cambia.

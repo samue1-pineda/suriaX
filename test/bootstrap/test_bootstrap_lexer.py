@@ -25,7 +25,7 @@ _REPO = os.path.dirname(os.path.dirname(_AQUI))
 sys.path.insert(0, os.path.dirname(_AQUI))
 sys.path.insert(0, os.path.join(_REPO, "compiler"))
 
-from suriax_lexer.lexer import Lexer  # noqa: E402
+from compiler.lexer.lexer import Lexer  # noqa: E402
 
 _FRONTEND = os.path.join(_REPO, "selfhost", "frontend")
 _MAIN = os.path.join(_REPO, "main.py")

@@ -1,5 +1,5 @@
 /- semantica.tipos — el UNIVERSO de tipos: cada tipo distinto, una vez
-   (`compiler/suriax_ast/types_ast.py`).
+   (`compiler/syntax/types_ast.py`).
 
  En la V0 un `Type` contiene a otros (`inner`, `args`): es recursivo. El
  lenguaje no tiene tipos recursivos, así que aquí los tipos viven en una

@@ -12,7 +12,7 @@ otra herramienta sin arrastrar esas decisiones — y el playground y ``suri``
 ya son dos consumidores que lo embeben.
 
 Se comprueba sobre el CÓDIGO FUENTE, no importando nada: es el mismo método
-que protege la frontera de ``compiler/suriax_htims/`` (``test_htims_no_importa_el_frontend``),
+que protege la frontera de ``compiler/htims/`` (``test_htims_no_importa_el_frontend``),
 y funciona aunque el módulo cruzado no se pueda importar en esta máquina.
 
 La lista de cruces conocidos solo puede ENCOGER. Añadir uno nuevo rompe esta
@@ -30,15 +30,15 @@ _REPO = os.path.dirname(os.path.dirname(os.path.dirname(
 
 #: Lo que ES el compilador: convierte fuente en artefactos.
 _COMPILADOR = (
-    *(os.path.join("compiler", f"suriax_{paquete}") for paquete in (
-        "lexer", "parse", "sema", "hir", "linker", "driver", "ast", "errors", "htims")),
+    *(os.path.join("compiler", paquete) for paquete in (
+        "lexer", "parse", "sema", "hir", "linker", "driver", "syntax", "errors", "htims")),
     "runtime",
 )
 
 #: Lo que es TOOLING (suriniX): todo lo que rodea a compilar. ``tooling``
 #: son las integraciones con editores (el servidor de lenguaje de
 #: ``tooling/lsp``): importan los canales del driver, nunca al revés.
-_TOOLING = ("suriax_config", "suriax_cli", "suri", "playground", "tooling")
+_TOOLING = ("compiler.config", "compiler.cli", "suri", "playground", "tooling")
 
 #: Cruces que ya existían cuando se declaró la frontera, con lo que hace
 #: falta para cerrarlos. Es una lista que solo puede ENCOGER: es a la vez la
@@ -46,7 +46,7 @@ _TOOLING = ("suriax_config", "suriax_cli", "suri", "playground", "tooling")
 _CONOCIDOS = {
     # el paquete 'driver/pipeline/' concentra el cruce en UN archivo: los
     # demás importan 'compilerconfig' desde él (import relativo)
-    os.path.join("compiler", "suriax_driver", "pipeline", "tooling_bridge.py"): (
+    os.path.join("compiler", "driver", "pipeline", "tooling_bridge.py"): (
         "el driver lee el yaml y escribe los volcados por su cuenta; "
         "cerrarlo es que reciba la configuración ya cargada y un destino "
         "para sus volcados"
@@ -68,23 +68,33 @@ def _archivos_del_compilador():
                 yield os.path.relpath(ruta, _REPO), ruta
 
 
-def _modulos_importados(ruta: str):
-    """Los módulos RAÍZ que importa un archivo, leyendo su AST.
+def _clave(modulo: str) -> str:
+    """``compiler.config.x`` -> ``compiler.config``; cualquier otro, su raíz."""
+    partes = modulo.split(".")
+    return ".".join(partes[:2]) if partes[0] == "compiler" else partes[0]
 
-    Con ``ast`` y no con una búsqueda de texto porque un comentario o una
-    cadena que mencione ``config`` no es un import, y una prueba que salta
-    con eso deja de creerse.
+
+def _modulos_importados(ruta: str):
+    """Los paquetes que importa un archivo, leyendo su AST: el subpaquete si
+    es del compilador (``compiler.config``) y la raíz si no.
+
+    Los imports RELATIVOS se resuelven contra la ruta del archivo: dentro de
+    ``compiler/``, un ``from ..config import x`` también cruza la frontera.
     """
     with open(ruta, encoding="utf-8") as fh:
         arbol = ast.parse(fh.read(), filename=ruta)
+    paquete = os.path.relpath(os.path.dirname(ruta), _REPO).replace(os.sep, ".").split(".")
     for nodo in ast.walk(arbol):
         if isinstance(nodo, ast.Import):
             for alias in nodo.names:
-                yield alias.name.split(".")[0]
+                yield _clave(alias.name)
         elif isinstance(nodo, ast.ImportFrom):
-            # 'from . import x' es relativo: nunca sale del paquete
-            if nodo.level == 0 and nodo.module:
-                yield nodo.module.split(".")[0]
+            if nodo.level == 0:
+                if nodo.module:
+                    yield _clave(nodo.module)
+                continue
+            base = paquete[:len(paquete) - (nodo.level - 1)]
+            yield _clave(".".join(base + ([nodo.module] if nodo.module else [])))
 
 
 def test_el_compilador_no_conoce_al_tooling():
@@ -162,7 +172,7 @@ def test_el_tooling_si_puede_conocer_al_compilador():
 
 def _parser():
     sys.path.insert(0, os.path.join(_REPO, "compiler"))
-    from suriax_cli.args import DUENO, build_parser
+    from compiler.cli.args import DUENO, build_parser
     return DUENO, build_parser()
 
 
@@ -179,7 +189,7 @@ def test_toda_bandera_tiene_dueno_declarado():
     sin_dueno = sorted(declaradas - set(dueno))
     assert not sin_dueno, (
         f"banderas sin dueño declarado: {sin_dueno}\n"
-        "Añádelas a 'DUENO' en compiler/suriax_cli/args.py: lo que hace falta para "
+        "Añádelas a 'DUENO' en compiler/cli/args.py: lo que hace falta para "
         "compilar es del compilador, lo que rodea a compilar es de suriniX.")
 
 

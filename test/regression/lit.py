@@ -133,7 +133,7 @@ def _program_output(stdout: str) -> str:
 def _diagnostics(path: str, warnings: bool) -> list:
     """``[(linea, codigo)]`` de los errores (o de los avisos) que da la V0 al compilar ``path``."""
     sys.path[:0] = [p for p in (_REPO, os.path.dirname(_COMPILER)) if p not in sys.path]
-    from suriax_driver.inspect import emit_diagnostics
+    from compiler.driver.inspect import emit_diagnostics
     with contextlib.redirect_stdout(io.StringIO()):
         datos = emit_diagnostics(path)
     quiere = ("warning",) if warnings else None

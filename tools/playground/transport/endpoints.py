@@ -23,7 +23,7 @@ class EndpointsMixin:
         global _LANGUAGE
         try:
             if _LANGUAGE is None:
-                from suriax_ast.lang_info import build_language_info
+                from compiler.syntax.lang_info import build_language_info
                 _LANGUAGE = build_language_info()
         except Exception as exc:  # noqa: BLE001
             self._problem(500, "fallo interno del compilador",

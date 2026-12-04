@@ -25,7 +25,7 @@ for _p in (_REPO_ROOT, os.path.join(_REPO_ROOT, "compiler")):
 
 
 def _subclases(base) -> set:
-    from suriax_ast import ast_nodes as ast
+    from compiler.syntax import ast_nodes as ast
     return {
         cls for _, cls in inspect.getmembers(ast, inspect.isclass)
         if issubclass(cls, base) and cls is not base
@@ -34,14 +34,14 @@ def _subclases(base) -> set:
 
 def _resolver():
     """Un ``ScopeResolver`` con sus tablas ya construidas."""
-    from suriax_sema.context import SemanticContext
-    from suriax_sema.resolution import ScopeResolver
-    from suriax_sema.symbol_table import SymbolTable
+    from compiler.sema.context import SemanticContext
+    from compiler.sema.resolution import ScopeResolver
+    from compiler.sema.symbol_table import SymbolTable
     return ScopeResolver(SemanticContext(SymbolTable()))
 
 
 def test_toda_sentencia_tiene_handler_en_la_resolucion_de_scopes():
-    from suriax_ast import ast_nodes as ast
+    from compiler.syntax import ast_nodes as ast
     faltan = sorted(c.__name__ for c in _subclases(ast.Statement)
                     if c not in _resolver()._stmt_dispatch)
     assert not faltan, (
@@ -51,7 +51,7 @@ def test_toda_sentencia_tiene_handler_en_la_resolucion_de_scopes():
 
 
 def test_toda_expresion_tiene_handler_en_la_resolucion_de_scopes():
-    from suriax_ast import ast_nodes as ast
+    from compiler.syntax import ast_nodes as ast
     faltan = sorted(c.__name__ for c in _subclases(ast.Expression)
                     if c not in _resolver()._expr_dispatch)
     assert not faltan, (
@@ -79,10 +79,10 @@ def test_toda_declaracion_se_recolecta_o_esta_exenta_por_escrito():
     dos se registraría en ningún sitio y el fallo saldría lejos."""
     import re
 
-    from suriax_ast import ast_nodes as ast
+    from compiler.syntax import ast_nodes as ast
 
     # la tabla de la pasada 1 vive en el paquete 'collect/' (archivo 'dispatch.py')
-    fuente = open(os.path.join(_REPO_ROOT, "compiler", "suriax_sema",
+    fuente = open(os.path.join(_REPO_ROOT, "compiler", "sema",
                                "collect", "dispatch.py"), encoding="utf-8").read()
     en_tabla = set(re.findall(r"ast\.(\w+): _collect", fuente))
     huerfanas = sorted(
@@ -96,7 +96,7 @@ def test_toda_declaracion_se_recolecta_o_esta_exenta_por_escrito():
 def test_las_exenciones_de_collect_siguen_existiendo():
     """El otro lado: una exención de un nodo que ya no existe es basura que
     haría pasar el test de arriba por el motivo equivocado."""
-    from suriax_ast import ast_nodes as ast
+    from compiler.syntax import ast_nodes as ast
 
     nombres = {c.__name__ for c in _subclases(ast.Declaration)}
     fantasmas = sorted(n for n in _SIN_RECOLECTAR if n not in nombres)
@@ -106,7 +106,7 @@ def test_las_exenciones_de_collect_siguen_existiendo():
 
 def test_un_nodo_sin_handler_se_reporta_en_vez_de_ignorarse():
     """La red de seguridad: si aun así llega uno, tiene que decirlo."""
-    from suriax_ast import ast_nodes as ast
+    from compiler.syntax import ast_nodes as ast
 
     class SentenciaDesconocida(ast.Statement):
         pass

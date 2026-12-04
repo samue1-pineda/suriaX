@@ -98,7 +98,7 @@ las palabras reservadas son lexemas con un significado fijo dentro de suriaX y n
 de las entradas de esta tabla; en caso contrario el lexema se clasifica como
 :ref:`IDENTIFIER <identifier-def>`.
 
-El conjunto ejecutable es ``KEYWORDS`` en ``compiler/suriax_ast/t_types/``; esta
+El conjunto ejecutable es ``KEYWORDS`` en ``compiler/syntax/t_types/``; esta
 tabla lo cubre entero. En la v0.2.0 dejaron de ser palabras reservadas
 ``region``, ``shrd``, ``na``, ``in``, ``at``, ``new``, ``delete`` y ``make``:
 pertenecían al modelo por regiones, retirado con él (ver

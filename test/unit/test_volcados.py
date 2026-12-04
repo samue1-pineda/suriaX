@@ -23,7 +23,7 @@ if _REPO not in sys.path:
 
 
 def test_quien_lee_un_phir_mientras_otro_lo_escribe_lo_ve_entero():
-    from suriax_config.dumps import _escribe_entero
+    from compiler.config.dumps import _escribe_entero
 
     datos = bytes(range(256)) * 8192            # 2 MB: escribirlo tarda
     with tempfile.TemporaryDirectory(prefix="suriax-volcado-") as tmp:

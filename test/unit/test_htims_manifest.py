@@ -1,4 +1,4 @@
-"""HTIMS: lectura y validación de ``extends.srcx`` (``compiler/suriax_htims/manifest.py``).
+"""HTIMS: lectura y validación de ``extends.srcx`` (``compiler/htims/manifest.py``).
 
 El manifiesto se lee ANTES del léxico y con su propio parser, así que sus
 diagnósticos son lo único que el usuario ve cuando lo escribe mal: cada test
@@ -15,7 +15,7 @@ _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from suriax_htims import manifest as manifest_mod  # noqa: E402
+from compiler.htims import manifest as manifest_mod  # noqa: E402
 
 
 # --------------------------------------------------------------------------- #

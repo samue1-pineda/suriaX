@@ -10,7 +10,7 @@ TypeScript y **no necesita CMake**. CMake construye dos cosas opcionales:
 | Objetivo | Qué es | Para qué |
 |---|---|---|
 | `suriax-hir` | Ejecutable del **backend C++**: lee el `.phir`, lo resuelve, lo baja al MIR, lo verifica y lo ejecuta en la VM de registros | `suriax-hir prog.phir --run`, el diferencial VM ↔ intérprete, el banco de medida |
-| `suriax_hir` | Librería estática con todo lo anterior | La enlaza el CLI; la enlazará el JIT |
+| `compiler.hir` | Librería estática con todo lo anterior | La enlaza el CLI; la enlazará el JIT |
 | `suriax-native` | Módulos de **Python** en C++ (pybind11) de `runtime/*/` (hoy `memory_c`) | Memoria nativa del intérprete |
 | `suriax-test` | Compila lo anterior y corre `test/main.py` | La suite desde CMake |
 
@@ -151,7 +151,7 @@ apuntar `SURIAX_HIR_BIN` al binario instrumentado, como en los ejemplos.
 
 La configuración exporta `compile_commands.json` en el directorio de build
 (`build/compile_commands.json`). Sin él, clangd no sabe dónde están los
-headers y marca errores que no existen ("`suriax/hir/view.hpp` no
+headers y marca errores que no existen ("`hir/view.hpp` no
 encontrado"). Hay que decirle dónde está, con
 `--compile-commands-dir=build` o con un enlace en la raíz. El generador de
 Visual Studio (`-G "Visual Studio 17 2022"`) **no** lo exporta; Ninja y Make
@@ -190,13 +190,13 @@ commit, con la suite completa en verde.
 ### Sin dependencias externas en el backend
 
 El backend lee el HIR con un modelo C++ **generado** desde el `.proto`,
-[`backend/include/suriax/hir/hir_modelo.hpp`](../backend/include/suriax/hir/hir_modelo.hpp).
+[`backend/include/hir/hir_modelo.hpp`](../backend/include/hir/hir_modelo.hpp).
 Lo genera
 [`utils/gen_hir_cpp.py`](../utils/gen_hir_cpp.py) y **se
 guarda en el repositorio**, así que construir no necesita ni `protoc` ni
 Python.
 
-- Cuando cambia `compiler/suriax_hir/proto/hir.proto`, se regenera y se hace commit de
+- Cuando cambia `compiler/hir/proto/hir.proto`, se regenera y se hace commit de
   los dos juntos:
 
   ```bash
@@ -238,27 +238,27 @@ Toda la lógica de CMake vive en este directorio. En la raíz hay **un solo**
 suyo, tres módulos eran tres sitios donde arreglar el mismo bug.
 
 ```
-CMakeLists.txt (raíz)  ── incluye ──▶  cmake/SuriaXOptions.cmake       opciones, estándar, avisos
-                                       cmake/SuriaXPython.cmake        Python3 + pybind11, una vez
-                                       cmake/SuriaXNativeModule.cmake  el patrón de un módulo pybind11
-                                       cmake/SuriaXDiscover.cmake      descubre runtime/*/
-                                       cmake/SuriaXBackend.cmake       backend/: suriax_hir + suriax-hir
+CMakeLists.txt (raíz)  ── incluye ──▶  cmake/Options.cmake       opciones, estándar, avisos
+                                       cmake/Python.cmake        Python3 + pybind11, una vez
+                                       cmake/NativeModule.cmake  el patrón de un módulo pybind11
+                                       cmake/Discover.cmake      descubre runtime/*/
+                                       cmake/Backend.cmake       backend/: compiler.hir + suriax-hir
 ```
 
 ### Un ejecutable del backend (una herramienta, un banco)
 
 Va en `backend/tools/<nombre>.cpp`, y se registra dentro de
 `suriax_add_backend()` en
-[`SuriaXBackend.cmake`](SuriaXBackend.cmake), junto a `suriax-hir`:
+[`Backend.cmake`](Backend.cmake), junto a `suriax-hir`:
 
 ```cmake
 add_executable(suriax-mi-herramienta "${ARG_ROOT}/tools/mi_herramienta.cpp")
-target_link_libraries(suriax-mi-herramienta PRIVATE suriax_hir)
+target_link_libraries(suriax-mi-herramienta PRIVATE compiler.hir)
 set_target_properties(suriax-mi-herramienta PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 ```
 
-- **Enlazar `suriax_hir`** le da el estándar, los `include` y, en MSVC, los
+- **Enlazar `compiler.hir`** le da el estándar, los `include` y, en MSVC, los
   avisos, porque la librería los declara `PUBLIC`. No hay que repetirlos.
 - **La salida va a `build/bin/`**, donde la buscan las pruebas y los
   scripts.
@@ -273,20 +273,20 @@ set_target_properties(suriax-mi-herramienta PROPERTIES
 ### Una librería nueva del backend (el JIT)
 
 Una pieza con entidad propia es una librería aparte que **depende** de
-`suriax_hir`, no se mezcla con ella. Por ejemplo, el JIT. Así el que solo
+`compiler.hir`, no se mezcla con ella. Por ejemplo, el JIT. Así el que solo
 quiere la VM no la compila.
 
 ```cmake
 add_library(suriax_jit STATIC "${ARG_ROOT}/src/jit.cpp")
-target_link_libraries(suriax_jit PUBLIC suriax_hir)
+target_link_libraries(suriax_jit PUBLIC compiler.hir)
 target_include_directories(suriax_jit PUBLIC "${ARG_ROOT}/include")
 ```
 
 - **Si puede no estar disponible** (una arquitectura sin soporte), lleva su
-  `option(SURIAX_BUILD_JIT ...)` en `SuriaXOptions.cmake` y una línea en el
+  `option(SURIAX_BUILD_JIT ...)` en `Options.cmake` y una línea en el
   resumen de `suriax_print_summary`. Lo que no se construye se **dice** al
   configurar, no se descubre cuando falla una prueba.
-- **Sus headers** van en `backend/include/suriax/<área>/`, con el mismo
+- **Sus headers** van en `backend/include/<área>/`, con el mismo
   espacio de nombres `suriax::<área>`.
 
 ### Un módulo de Python en C++

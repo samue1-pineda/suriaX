@@ -1,7 +1,7 @@
 // 'stdlib/sistema/rutas' en la VM: los algoritmos de 'ntpath' y 'posixpath'.
-// Ver 'suriax/mir/rutas.hpp'.
+// Ver 'mir/rutas.hpp'.
 
-#include "suriax/mir/rutas.hpp"
+#include "mir/rutas.hpp"
 
 #include <cstdlib>
 #include <filesystem>

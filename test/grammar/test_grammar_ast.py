@@ -20,7 +20,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from helpers import parse  # noqa: E402
-from suriax_ast import ast_nodes as ast  # noqa: E402
+from compiler.syntax import ast_nodes as ast  # noqa: E402
 
 
 def _items(source: str):

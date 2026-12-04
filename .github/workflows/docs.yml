@@ -15,8 +15,8 @@ on:
       # cubra todo REPO_DOCS.
       - "stdlib/HOOKS.md"
       - "web/README.md"
-      - "compiler/suriax_htims/readme.md"
-      - "compiler/suriax_hir/PROTOBUF_BRIDGE.md"
+      - "compiler/htims/readme.md"
+      - "compiler/hir/PROTOBUF_BRIDGE.md"
       - "runtime/interpreter/ARQUITECTURA.md"
       # el título del sitio lleva la versión, que sale de aquí
       - "version.py"
@@ -29,8 +29,8 @@ on:
       # los mismos REPO_DOCS de arriba
       - "stdlib/HOOKS.md"
       - "web/README.md"
-      - "compiler/suriax_htims/readme.md"
-      - "compiler/suriax_hir/PROTOBUF_BRIDGE.md"
+      - "compiler/htims/readme.md"
+      - "compiler/hir/PROTOBUF_BRIDGE.md"
       - "runtime/interpreter/ARQUITECTURA.md"
       - "version.py"
   workflow_dispatch:

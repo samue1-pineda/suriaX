@@ -248,7 +248,7 @@ Cada `(mensaje, campo)` presente en las sondas (`campos.py` sobre los
 
 Verificado con un proyecto de sonda (una librería de un archivo, un paquete
 con dos submódulos, una librería que importa a otras y la stdlib) y con el
-código de `compiler/suriax_linker/`, `collect.define_import`, `type_service` y
+código de `compiler/linker/`, `collect.define_import`, `type_service` y
 `driver/pipeline/`.
 
 ### 10.1 Una unidad por `.phir`
@@ -349,7 +349,7 @@ carpeta y la máquina): dentro de la stdlib, `<stdlib>/` + la ruta relativa a
 ella; dentro del proyecto, relativa a su raíz (la carpeta del
 `.suriaX_config.yaml`, o la del fuente); fuera de los dos, la absoluta. Siempre
 con `/`, y en Windows la comparación del prefijo no distingue mayúsculas. La
-stdlib se mira PRIMERO. V0: `suriax_linker.resolver.ruta_publica`; V1:
+stdlib se mira PRIMERO. V0: `compiler.linker.resolver.ruta_publica`; V1:
 `semantica.enlazador.ruta_publica`, sobre las rutas del host (`sistema.rutas`,
 que calcula lo mismo que `os.path`).
 

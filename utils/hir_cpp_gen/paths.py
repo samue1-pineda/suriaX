@@ -3,8 +3,8 @@
 import os
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-PROTO = os.path.join(REPO, "compiler", "suriax_hir", "proto", "hir.proto")
-SCHEMA_READER = os.path.join(REPO, "compiler", "suriax_hir", "schema.py")
-OUTPUT = os.path.join(REPO, "backend", "include", "suriax", "hir", "hir_modelo.hpp")
+PROTO = os.path.join(REPO, "compiler", "hir", "proto", "hir.proto")
+SCHEMA_READER = os.path.join(REPO, "compiler", "hir", "schema.py")
+OUTPUT = os.path.join(REPO, "backend", "include", "hir", "hir_modelo.hpp")
 INFRASTRUCTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                               "infrastructure.hpp")

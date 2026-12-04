@@ -1,6 +1,6 @@
 // Normalizacion del ESQUEMA 1 del HIR (tipos inline, sin pool) a la forma de
 // hoy (pool 'Module.types' + indices 'type_id'). Espejo de
-// 'compiler/suriax_hir/schema_v1.normalize_v1': mismo resultado, mismo orden del pool.
+// 'compiler/hir/schema_v1.normalize_v1': mismo resultado, mismo orden del pool.
 //
 // Por que existe: el esquema esta VERSIONADO, y el 1 tiene que poder seguir
 // ejecutandose (ver la cabecera de hir.proto). El lector lo NORMALIZA al
@@ -20,8 +20,8 @@
 #include <string>
 #include <unordered_map>
 
-#include "suriax/hir/loader.hpp"
-#include "suriax/hir/view.hpp"
+#include "hir/loader.hpp"
+#include "hir/view.hpp"
 
 namespace suriax::hir {
 namespace {

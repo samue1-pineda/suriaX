@@ -44,10 +44,10 @@ fn main() -> int {
 
 
 def _module(source: str = _PROGRAMA):
-    from suriax_parse.parser import Parser
-    from suriax_parse.typed_ast import resolve_types
-    from suriax_sema import analyze
-    from suriax_hir.emmit_IR import build_module
+    from compiler.parse.parser import Parser
+    from compiler.parse.typed_ast import resolve_types
+    from compiler.sema import analyze
+    from compiler.hir.emmit_IR import build_module
 
     tokens, lex_errors = lex(source)
     assert not lex_errors, [e.code for e in lex_errors]

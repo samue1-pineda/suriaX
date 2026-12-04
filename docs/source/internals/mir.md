@@ -28,7 +28,7 @@ terminador. Es la vista educativa de esta etapa: el mismo programa que en
 
 ## Qué es
 
-Definido en [`mir.hpp`](../backend/include/suriax/mir/mir.hpp), bajado por
+Definido en [`mir.hpp`](../backend/include/mir/mir.hpp), bajado por
 [`backend/src/mir/`](../backend/src/mir/).
 
 | Pieza | Decisión |
@@ -121,7 +121,7 @@ La VM no tiene recolector de objetos: el MIR le dice cuándo muere cada uno.
 
 ## Verificación de propiedad
 
-[`verify.hpp`](../backend/include/suriax/mir/verify.hpp): análisis de flujo hacia
+[`verify.hpp`](../backend/include/mir/verify.hpp): análisis de flujo hacia
 adelante con un retículo por slot — `NoInicializado → Vivo → Movido`, y
 `QuizaMovido` como la unión de los dos. Unir dos caminos toma el peor: si por
 uno llega vivo y por otro movido, leerlo es un error, porque el programa no
@@ -137,7 +137,7 @@ rama y transferir en otra no se cruza todavía.
 
 ## La VM
 
-[`vm.hpp`](../backend/include/suriax/mir/vm.hpp): un intérprete de **registros**
+[`vm.hpp`](../backend/include/mir/vm.hpp): un intérprete de **registros**
 del MIR. Cada marco lleva sus slots y sus registros en dos vectores planos.
 Tiene la MISMA semántica que el intérprete de Python —enteros de 64 bits que
 envuelven, división entera que trunca hacia cero, dividir por cero entre

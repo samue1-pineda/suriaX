@@ -1,4 +1,4 @@
-#include "suriax/hir/loader.hpp"
+#include "hir/loader.hpp"
 
 #include <algorithm>
 #include <filesystem>
@@ -6,7 +6,7 @@
 #include <sstream>
 #include <unordered_set>
 
-#include "suriax/hir/view.hpp"
+#include "hir/view.hpp"
 
 namespace suriax::hir {
 namespace {

@@ -20,7 +20,7 @@ import helpers  # noqa: E402,F401  (pone compiler/ y la raíz en sys.path)
 
 
 def test_protobuf_and_pybind11_are_optional_and_pyyaml_is_not():
-    from suriax_config.dependencies import check_dependencies
+    from compiler.config.dependencies import check_dependencies
     report = check_dependencies()
     assert report["protobuf"]["optional"] and report["protobuf"]["use"]
     assert report["pybind11"]["optional"] and report["pybind11"]["use"]
@@ -29,7 +29,7 @@ def test_protobuf_and_pybind11_are_optional_and_pyyaml_is_not():
 
 def _report_with(missing: set) -> tuple:
     """``_print_report`` con las dependencias de ``missing`` ausentes."""
-    from suriax_config import compilerconfig, dependencies
+    from compiler.config import compilerconfig, dependencies
     real = dependencies._check_python_module
 
     def fake(module):
@@ -61,8 +61,8 @@ def test_a_missing_required_dependency_still_fails_the_check():
 
 def test_the_hir_phase_reports_the_real_cause_of_a_broken_emitter():
     """Si el emisor no carga, el motivo es la excepción real, no protobuf."""
-    from suriax_driver import artifacts
-    names = ("suriax_hir.emmit_IR",)
+    from compiler.driver import artifacts
+    names = ("compiler.hir.emmit_IR",)
     saved = {n: sys.modules.get(n) for n in names}
     for n in names:
         sys.modules[n] = None        # importar un None de sys.modules: ModuleNotFoundError

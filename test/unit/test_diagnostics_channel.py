@@ -180,7 +180,7 @@ def _stage(source: str, stage: str, *, name: str = "__stage_probe.srcx") -> tupl
 
 def test_cada_fase_publicada_se_puede_volcar():
     """Lo que 'lang_info' anuncia en 'stages' tiene que poder pedirse de verdad."""
-    from suriax_ast.lang_info import build_language_info
+    from compiler.syntax.lang_info import build_language_info
 
     stages = build_language_info()["stages"]
     assert stages, "el spec debe publicar las fases del pipeline"
@@ -229,7 +229,7 @@ def test_un_aviso_no_detiene_la_compilacion():
     deja continuar. El pipeline no lo cumplía: cualquier diagnóstico ponía el
     código de salida en error y el HIR no se emitía, así que declarar algo
     como aviso no servía de nada — y por eso no había ni uno."""
-    from suriax_errors.error import Severity, blocks
+    from compiler.errors.error import Severity, blocks
 
     class _Diag:
         def __init__(self, severity):
@@ -251,7 +251,7 @@ def test_un_programa_con_solo_avisos_emite_su_hir():
     repo = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
     if repo not in sys.path:
         sys.path.insert(0, repo)
-    from suriax_driver import CompileOptions, compile_source
+    from compiler.driver import CompileOptions, compile_source
 
     fuente = ("enum Color { ROJO, VERDE };\n"
               "fn main() -> int {\n"

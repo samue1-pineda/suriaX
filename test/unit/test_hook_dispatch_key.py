@@ -24,7 +24,7 @@ for _p in (_REPO_ROOT, _V0):
 
 from runtime.interpreter.hook.dispatch import (hook_key, index_hooks,  # noqa: E402
                                                ref_key, type_key)
-from suriax_hir.stubs import load_hir_pb2  # noqa: E402
+from compiler.hir.stubs import load_hir_pb2  # noqa: E402
 
 
 def _pb():

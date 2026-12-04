@@ -115,7 +115,7 @@ def index_dunders(units) -> Dict[Tuple[str, str], BoundFunction]:
     El ``owner`` es el nominal del primer parámetro; solo entran los que tienen
     cuerpo y receptor nominal. Gana la primera unidad que registra un par.
     """
-    from suriax_hir.stubs import load_hir_pb2
+    from compiler.hir.stubs import load_hir_pb2
     pb = load_hir_pb2()
     nominal = pb.TypeKind.Value("NOMINAL")
     wrappers = (pb.TypeKind.Value("POINTER"), pb.TypeKind.Value("NULLABLE"))

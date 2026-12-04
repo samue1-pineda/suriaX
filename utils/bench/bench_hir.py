@@ -29,13 +29,13 @@ _REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path[:0] = [os.path.join(_REPO, "compiler"), _REPO]
 
 from google.protobuf.descriptor import FieldDescriptor as FD  # noqa: E402
-from suriax_lexer import source_reader  # noqa: E402
-from suriax_lexer.lexer import Lexer  # noqa: E402
-from suriax_parse.parser import Parser  # noqa: E402
-from suriax_parse.typed_ast import resolve_types  # noqa: E402
-from suriax_sema import analyze  # noqa: E402
-from suriax_hir.emmit_IR import build_module, module_to_text, serialize  # noqa: E402
-from suriax_hir.stubs import load_hir_pb2  # noqa: E402
+from compiler.lexer import source_reader  # noqa: E402
+from compiler.lexer.lexer import Lexer  # noqa: E402
+from compiler.parse.parser import Parser  # noqa: E402
+from compiler.parse.typed_ast import resolve_types  # noqa: E402
+from compiler.sema import analyze  # noqa: E402
+from compiler.hir.emmit_IR import build_module, module_to_text, serialize  # noqa: E402
+from compiler.hir.stubs import load_hir_pb2  # noqa: E402
 
 pb = load_hir_pb2()
 

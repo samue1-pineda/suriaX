@@ -1,6 +1,6 @@
 /- frontend.cursor — el estado del parser y la lectura de tokens.
 
- Traducción de `compiler/suriax_parse/cursor.py` y `context.py`. Todo el
+ Traducción de `compiler/parse/cursor.py` y `context.py`. Todo el
  parser comparte UN `Parser` (pasado como `ptr mutable`): los tokens, la
  posición, el árbol que se va construyendo y el poco contexto sintáctico
  que hace falta (si un '{' puede abrir un literal de struct, y si se está

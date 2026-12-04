@@ -1,4 +1,4 @@
-#include "suriax/hir/resolve.hpp"
+#include "hir/resolve.hpp"
 
 #include <algorithm>
 #include <utility>

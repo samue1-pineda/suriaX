@@ -15,10 +15,10 @@ observe el pipeline global en [ARCHITECTURE.md](../ARCHITECTURE.md).
 |---------------|------------|-------|
 | source_reader | funcional  | UTF-8 → Unicode, normaliza saltos de línea. Un fuente que no es UTF-8 es `LEX008`. |
 | Lexer         | funcional  | Una pasada; comentarios, interpolación, `#extern cpp{}`. |
-| Parser        | funcional  | Descenso recursivo LL(k≤2) + Pratt, recuperación en modo pánico. Ver [su diseño](../compiler/suriax_parse/ARQUITECTURA.md). |
+| Parser        | funcional  | Descenso recursivo LL(k≤2) + Pratt, recuperación en modo pánico. Ver [su diseño](../compiler/parse/ARQUITECTURA.md). |
 | AST           | funcional  | `--emit-ast-json`, `#test parser`. |
 | AST-tipado    | funcional  | Tipado estático, fuerte y nominal; `--emit-ast-json` lo vuelca anotado. |
-| Semántica     | funcional  | Símbolos y scopes, tipos, propiedad (`move`/`free`), hooks, librerías. Ver [su diseño](../compiler/suriax_sema/ARQUITECTURA.md). |
+| Semántica     | funcional  | Símbolos y scopes, tipos, propiedad (`move`/`free`), hooks, librerías. Ver [su diseño](../compiler/sema/ARQUITECTURA.md). |
 | HIR (protobuf)| funcional  | Codec propio, sin dependencias. Ver [hir.md](hir.md). |
 
 ## Lexer (lo que ya funciona)

@@ -59,11 +59,11 @@ version = { attr = "version.VERSION" }
 # solo se usa para MEDIR ('black --check'): el código no se reformatea
 line-length = 99
 target-version = ["py310"]
-extend-exclude = "(/build[^/]*/|/web/|/node_modules/|/compiler/suriax_hir/gen/|/suriax-[^/]*/)"
+extend-exclude = "(/build[^/]*/|/web/|/node_modules/|/compiler/hir/gen/|/suriax-[^/]*/)"
 
 [tool.pylint.main]
 ignore-patterns = ["^suriax-.*"]
-ignore-paths = ["^build.*", "^web/.*", ".*/node_modules/.*", "^compiler/suriax_hir/gen/.*"]
+ignore-paths = ["^build.*", "^web/.*", ".*/node_modules/.*", "^compiler/hir/gen/.*"]
 jobs = 0
 py-version = "3.10"
 
@@ -79,7 +79,7 @@ match-dir = "^(?!(__pycache__|build.*|web|node_modules|gen|suriax-.*)$).*"
 # el compilador y sus dos motores de Python; la suite corre casi todo en
 # SUBPROCESOS (la CLI), por eso 'patch = subprocess'
 source = ["V0", "runtime", "htims", "config", "suri"]
-omit = ["*/__pycache__/*", "compiler/suriax_hir/gen/*"]
+omit = ["*/__pycache__/*", "compiler/hir/gen/*"]
 branch = true
 parallel = true
 patch = ["subprocess"]

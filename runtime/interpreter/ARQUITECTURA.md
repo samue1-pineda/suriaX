@@ -4,8 +4,8 @@
 > intérprete, con qué contrato, la responsabilidad de cada módulo, el modelo
 > de valores/memoria en runtime y el **orden de implementación** por fases
 > testeables. Mismo rigor y objetivo que
-> [`semantic/ARQUITECTURA.md`](../../compiler/suriax_sema/ARQUITECTURA.md)
-> y [`parser/ARQUITECTURA.md`](../../compiler/suriax_parse/ARQUITECTURA.md):
+> [`semantic/ARQUITECTURA.md`](../../compiler/sema/ARQUITECTURA.md)
+> y [`parser/ARQUITECTURA.md`](../../compiler/parse/ARQUITECTURA.md):
 > **modularidad y sostenibilidad**, con el **rendimiento** como restricción
 > explícita (aquí, secundaria — ver secc. 11).
 
@@ -89,7 +89,7 @@ aquí, en `runtime/interpreter/`.
 ```
 
 El intérprete consume un **`Module`** protobuf (ver
-[`compiler/suriax_hir/proto/hir.proto`](../../compiler/suriax_hir/proto/hir.proto)):
+[`compiler/hir/proto/hir.proto`](../../compiler/hir/proto/hir.proto)):
 
 - `Module.items` — `repeated Decl`, el `Program` validado en orden.
 - `Module.symbols` — la `SymbolTable` (tipos, valores, `hooks`).
@@ -444,7 +444,7 @@ intérprete necesita todas las unidades del programa (main + librerías
 importadas) ligadas en una sola imagen ejecutable.
 
 **Module linker** (propuesta, paso 2; reutiliza la resolución de
-[`src/linker_p/`](../../compiler/suriax_linker/)): toma los `Module` de main y de cada
+[`src/linker_p/`](../../compiler/linker/)): toma los `Module` de main y de cada
 `.libsrx` importada, y produce:
 
 - un frame global que liga cada función bajo su nombre calificado

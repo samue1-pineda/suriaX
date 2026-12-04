@@ -60,7 +60,7 @@ class ExceptionsMixin:
         """¿Es la clave del tipo 'error' a secas (lo que no se sabe)?"""
         global _ERROR_KIND
         if _ERROR_KIND is None:
-            from suriax_hir.stubs import load_hir_pb2
+            from compiler.hir.stubs import load_hir_pb2
             _ERROR_KIND = load_hir_pb2().TypeKind.Value("ERROR")
         return tipo is None or (tipo[0] == _ERROR_KIND and tipo[3] is None)
 
@@ -173,7 +173,7 @@ class ExceptionsMixin:
         (exc.DivisionPorCero e)`` aunque el import use otro alias."""
         global _NOMINAL_KIND
         if _NOMINAL_KIND is None:
-            from suriax_hir.stubs import load_hir_pb2
+            from compiler.hir.stubs import load_hir_pb2
             _NOMINAL_KIND = load_hir_pb2().TypeKind.Value("NOMINAL")
         nombre = f"excepciones.{fallo.tipo_excepcion}"
         valor = StructValue(nombre, {

@@ -191,7 +191,7 @@ class CallsMixin:
         """
         global _POINTER_KIND
         if _POINTER_KIND is None:
-            from suriax_hir.stubs import load_hir_pb2
+            from compiler.hir.stubs import load_hir_pb2
             _POINTER_KIND = load_hir_pb2().TypeKind.Value("POINTER")
         type_id = param.type_id
         types = unit.module.types

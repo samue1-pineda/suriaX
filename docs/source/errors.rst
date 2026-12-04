@@ -889,7 +889,7 @@ ocurrió en ninguna.
 .. code-block:: text
 
    Traceback (most recent call last):
-     File ".../compiler/suriax_sema/scope_resolver.py", line 812, in visit_expr
+     File ".../compiler/sema/scope_resolver.py", line 812, in visit_expr
        tipo = self.tabla[nombre]
               ~~~~~~~~~~^^^^^^^^
    KeyError: 'x'

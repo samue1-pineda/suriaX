@@ -76,7 +76,7 @@ class Evaluator(CallsMixin, DestructionMixin, CellsMixin, StatementsMixin, Match
         self._structs: Optional[dict] = None
         # valores enteros de los kinds de hook despachados por sintaxis ('v[i]',
         # 'v[i]=x', 'a==b') contra image.hooks — sin cablear el número del enum.
-        from suriax_hir.stubs import load_hir_pb2
+        from compiler.hir.stubs import load_hir_pb2
         _hk = load_hir_pb2().HookKind
         self._index_kind = _hk.Value("INDEX")
         self._index_set_kind = _hk.Value("INDEX_SET")

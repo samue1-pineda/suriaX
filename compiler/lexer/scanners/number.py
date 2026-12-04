@@ -1,0 +1,167 @@
+"""Scanner de literales numéricos (``INT_LIT``, ``FLOAT_LIT``): bases 10/16/2/8, ``_`` y exponente.
+
+Errores: formato inválido ``LEX007``; un ``float`` que desborda o que quedaría
+en ``0.0`` siendo distinto de cero, ``LEX006``. El ``Token.value`` es el valor
+ya convertido; el lexema conserva lo escrito.
+"""
+
+from __future__ import annotations
+
+import math
+
+try:
+    from compiler.syntax.t_types import Token, TokenType
+    from compiler.errors import lex_error
+except ImportError:  # pragma: no cover
+    from t_types import Token, TokenType  # type: ignore
+    import lex_error  # type: ignore
+
+
+#: prefijo -> (base, digitos validos, nombre para los mensajes)
+_BASES = {
+    "x": (16, "0123456789abcdefABCDEF", "hexadecimal"),
+    "b": (2, "01", "binario"),
+    "o": (8, "01234567", "octal"),
+}
+
+_DIEZ = "0123456789"
+
+
+def _falla(lx, mensaje: str, col: int, hasta: int):
+    lx.jump_to(hasta)
+    raise lex_error.InvalidNumberFormatError(mensaje, line=lx.ln, column=col,
+                                             file=lx.file)
+
+
+def _fin_del_literal(src: str, pos: int) -> int:
+    """Hasta donde llega lo que PARECE un literal (letras, digitos, '_'):
+    el error se reporta una vez y el lexer sigue despues."""
+    while pos < len(src) and (src[pos].isalnum() or src[pos] == "_"):
+        pos += 1
+    return pos
+
+
+def _separador_valido(src: str, pos: int, digitos: str) -> bool:
+    """Un '_' vale solo ENTRE dos digitos."""
+    return (pos > 0 and src[pos - 1] in digitos
+            and pos + 1 < len(src) and src[pos + 1] in digitos)
+
+
+def _con_base(lx, start: int, start_col: int) -> Token:
+    """Entero con prefijo ``0x``/``0b``/``0o``: un patrón de 64 bits (el bit 63 es el signo)."""
+    src = lx.source
+    base, digitos, nombre = _BASES[src[start + 1].lower()]
+    pos = start + 2
+    while pos < len(src):
+        ch = src[pos]
+        if ch in digitos:
+            pos += 1
+        elif ch == "_":
+            if not _separador_valido(src, pos, digitos):
+                _falla(lx, "un '_' separa digitos: tiene que ir entre dos",
+                       start_col, _fin_del_literal(src, pos))
+            pos += 1
+        elif ch.isalnum():
+            _falla(lx, f"'{ch}' no es un digito {nombre}", start_col,
+                   _fin_del_literal(src, pos))
+        else:
+            break
+    lexeme = src[start:pos]
+    if pos == start + 2:
+        _falla(lx, f"el literal {nombre} no tiene digitos despues de "
+                   f"'{lexeme}'", start_col, pos)
+    valor = int(lexeme[2:].replace("_", ""), base)
+    if valor >= 1 << 64:
+        _falla(lx, f"el literal {nombre} '{lexeme}' no cabe en 64 bits",
+               start_col, pos)
+    if valor >= 1 << 63:
+        valor -= 1 << 64          # patron de bits: el bit 63 es el signo
+    lx.jump_to(pos)
+    return Token(TokenType.INT_LIT, lexeme, valor, lx.ln, start_col)
+
+
+def scan(lx) -> Token:
+    """Lee un literal numérico que empieza en un dígito ASCII."""
+    src = lx.source
+    n = lx.length
+    start = lx.pos
+    start_col = lx.col
+
+    if src[start] == "0" and start + 1 < n and src[start + 1] in "xXbBoO":
+        return _con_base(lx, start, start_col)
+
+    pos = start
+    seen_dot = False
+
+    while pos < n:
+        ch = src[pos]
+        if "0" <= ch <= "9":   # solo ASCII (ver lexer._dispatch)
+            pos += 1
+        elif ch == "_":
+            if not _separador_valido(src, pos, _DIEZ):
+                _falla(lx, "un '_' separa digitos: tiene que ir entre dos",
+                       start_col, _fin_del_literal(src, pos))
+            pos += 1
+        elif ch == ".":
+            if seen_dot:
+                _falla(lx, "el literal numerico tiene mas de un punto decimal",
+                       start_col, pos + 1)
+            # un '.' solo es decimal si va seguido de digito; de lo contrario
+            # es el operador DOT (p. ej. '1.foo' -> INT '1' y luego '.').
+            if pos + 1 < n and "0" <= src[pos + 1] <= "9":
+                seen_dot = True
+                pos += 1
+            else:
+                break
+        else:
+            break
+
+    # con exponente el literal es siempre float ('1e3' es 1000.0), como en C,
+    # Java y Python
+    has_exponent = False
+    if pos < n and src[pos] in "eE":
+        k = pos + 1
+        if k < n and src[k] in "+-":
+            k += 1
+        if not (k < n and "0" <= src[k] <= "9"):
+            _falla(lx, f"el exponente de '{src[start:k]}' no tiene digitos: "
+                       "se escribe '1e3', '2.5e-3' o '1E+10'",
+                   start_col, _fin_del_literal(src, k))
+        pos = k
+        while pos < n:
+            ch = src[pos]
+            if "0" <= ch <= "9":
+                pos += 1
+            elif ch == "_":
+                if not _separador_valido(src, pos, _DIEZ):
+                    _falla(lx, "un '_' separa digitos: tiene que ir entre dos",
+                           start_col, _fin_del_literal(src, pos))
+                pos += 1
+            else:
+                break
+        has_exponent = True
+
+    lexeme = src[start:pos]
+    limpio = lexeme.replace("_", "")
+
+    if seen_dot or has_exponent:
+        # el double más cercano al decimal escrito: el mismo que da
+        # 'text.parse_float' (float() en el intérprete, strtod en la VM)
+        valor = float(limpio)
+        if math.isinf(valor):
+            lx.jump_to(pos)
+            raise lex_error.NumericLiteralOverflowError(
+                f"el literal '{lexeme}' no cabe en un float (el mayor es "
+                "~1.8e308)", line=lx.ln, column=start_col, file=lx.file)
+        mantisa = limpio.lower().split("e")[0]
+        if valor == 0.0 and any(c in "123456789" for c in mantisa):
+            lx.jump_to(pos)
+            raise lex_error.NumericLiteralOverflowError(
+                f"el literal '{lexeme}' es demasiado pequeno para un float: "
+                "quedaria en 0.0 (el menor distinto de cero es ~4.9e-324); "
+                "si quieres un cero, escribe 0.0",
+                line=lx.ln, column=start_col, file=lx.file)
+        lx.jump_to(pos)
+        return Token(TokenType.FLOAT_LIT, lexeme, valor, lx.ln, start_col)
+    lx.jump_to(pos)
+    return Token(TokenType.INT_LIT, lexeme, int(limpio), lx.ln, start_col)

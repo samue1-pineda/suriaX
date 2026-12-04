@@ -445,7 +445,7 @@ fn intenta(cu.Parser ptr mutable p) -> int {
 // --------------------------------------------------------------------------- //
 
 /- `with`: un recurso, un guardian o un receptor con ambito (la gramatica y
-   el porque, en compiler/suriax_parse/grammar/with_stmt.py). Es AZUCAR:
+   el porque, en compiler/parse/grammar/with_stmt.py). Es AZUCAR:
    sale un Block con las declaraciones y, dentro, el cuerpo. -/
 fn with_stmt(cu.Parser ptr mutable p) -> int {
     var tk.Token t = cu.exige(p, tk.TType.WITH);

@@ -329,7 +329,7 @@ def test_completar_tras_un_punto_aunque_el_archivo_no_parsee():
 _ROMPE = textwrap.dedent("""\
     import sys
     sys.path[:0] = [{v0!r}, {repo!r}]
-    from suriax_driver import inspect as canal
+    from compiler.driver import inspect as canal
     original = canal.emit_index
 
     def rota(ruta, **kw):
@@ -440,7 +440,7 @@ def test_el_lanzador_de_la_extension_habla_con_el_mismo_servidor():
     def comprobar(sesion):
         resultado = sesion.inicia()
         assert resultado["serverInfo"]["name"] == "suriaX"
-        from suriax_ast.lang_info import LANG_INFO_VERSION
+        from compiler.syntax.lang_info import LANG_INFO_VERSION
         assert resultado["capabilities"]["experimental"]["suriax"]["langInfoVersion"] \
             == LANG_INFO_VERSION
         uri = sesion.abre("prog.srcx", _PROGRAMA)

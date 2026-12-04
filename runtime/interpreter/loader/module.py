@@ -4,8 +4,8 @@ from __future__ import annotations
 
 # el paquete se ejecuta con la raiz del repo y compiler/ en sys.path (main.py de
 # este directorio los inserta, igual que compiler/main.py).
-from suriax_hir.schema_v1 import SCHEMA_V1, SchemaV1Error, normalize_v1
-from suriax_hir.stubs import load_hir_pb2
+from compiler.hir.schema_v1 import SCHEMA_V1, SchemaV1Error, normalize_v1
+from compiler.hir.stubs import load_hir_pb2
 
 
 #: versiones de esquema que este lector sabe interpretar. Un HIR de una

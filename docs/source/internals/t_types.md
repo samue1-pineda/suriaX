@@ -15,7 +15,7 @@ Lo que estaba aquí está en:
 Esto sí sigue aquí, porque no es del lenguaje sino del compilador por dentro:
 el **nombre** de cada token, el que aparece en `--emit-tokens`, en `#test lexer`
 y en algunos mensajes de error. Su definición ejecutable es `TokenType` en
-[`compiler/suriax_ast/t_types/`](../../compiler/suriax_ast/t_types/), y una prueba
+[`compiler/syntax/t_types/`](../../compiler/syntax/t_types/), y una prueba
 (`test/unit/test_docs_al_dia.py`) exige que esta tabla los nombre todos.
 
 | Token | Lexema |

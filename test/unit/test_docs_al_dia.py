@@ -60,7 +60,7 @@ def _tabla_de_hooks() -> str:
 
 def test_el_glosario_documenta_todos_los_hooks():
     """``HOOK_SPECS`` es la fuente de verdad; el glosario debe cubrirla entera."""
-    from suriax_sema.hooks import HOOK_SPECS
+    from compiler.sema.hooks import HOOK_SPECS
 
     doc = _tabla_de_hooks()
     faltan = [f"__{nombre}__" for nombre in HOOK_SPECS
@@ -72,7 +72,7 @@ def test_el_glosario_documenta_todos_los_hooks():
 
 def test_el_glosario_no_inventa_hooks():
     """Lo contrario: una fila del glosario que ya no exista en el compilador."""
-    from suriax_sema.hooks import HOOK_SPECS
+    from compiler.sema.hooks import HOOK_SPECS
 
     # las filas de la tabla empiezan con el hook en la primera columna:
     # '   ``__x__``   ``hook fn ...``'
@@ -87,8 +87,8 @@ def test_el_glosario_no_inventa_hooks():
 def test_el_esquema_del_hir_coincide_en_el_glosario_y_en_el_proto():
     """El enum del esquema y el vocabulario de la Semántica son el mismo
     conjunto: si uno gana un hook, el otro también."""
-    from suriax_hir.stubs import load_hir_pb2
-    from suriax_sema.hooks import HOOK_SPECS
+    from compiler.hir.stubs import load_hir_pb2
+    from compiler.sema.hooks import HOOK_SPECS
 
     pb = load_hir_pb2()
     del_proto = {name.lower() for name in pb.HookKind.keys()
@@ -123,7 +123,7 @@ def _documentada(flag: str, doc: str) -> bool:
 
 def test_flags_md_documenta_todas_las_banderas_del_compilador():
     doc = _leer("docs/source/flags.md")
-    faltan = sorted(f for f in _flags_del_argparse("compiler/suriax_cli/args.py")
+    faltan = sorted(f for f in _flags_del_argparse("compiler/cli/args.py")
                     if not _documentada(f, doc))
     assert not faltan, (
         f"banderas sin documentar en docs/source/flags.md: {faltan} — docs/source/flags.md dice ser "
@@ -144,7 +144,7 @@ def test_los_codigos_de_salida_documentados_existen_en_el_codigo():
     como constantes con nombre en ``driver/options.py``, que es lo que
     consulta cualquier front (la CLI de hoy, ``suri run`` mañana). Se
     comparan contra ESAS, no contra un grep de literales."""
-    from suriax_driver import options
+    from compiler.driver import options
 
     flags = _leer("docs/source/flags.md")
     seccion = flags.split("Códigos de salida", 1)[1]
@@ -161,7 +161,7 @@ def test_los_codigos_de_salida_documentados_existen_en_el_codigo():
 def test_los_codigos_del_driver_estan_documentados():
     """El otro lado: un código nuevo en el driver tiene que aparecer en
     docs/source/flags.md, que dice ser la referencia completa."""
-    from suriax_driver import options
+    from compiler.driver import options
 
     flags = _leer("docs/source/flags.md")
     seccion = flags.split("Códigos de salida", 1)[1]
@@ -203,7 +203,7 @@ def test_la_version_tiene_una_sola_fuente():
 
     # El compilador y el contrato del LSP también la leen: sin esto,
     # 'suriaX --version' podría anunciar una y el sitio publicar otra.
-    for ruta in ("compiler/suriax_cli/args.py", "compiler/suriax_ast/lang_info/"):
+    for ruta in ("compiler/cli/args.py", "compiler/syntax/lang_info/"):
         assert "from version import VERSION" in _leer(ruta), (
             f"{ruta} tiene que LEER la versión de version.py, no repetirla")
 
@@ -241,7 +241,7 @@ def test_ningun_documento_escribe_la_version_a_mano():
 def test_la_doc_publicada_nombra_la_version_de_esquema_vigente():
     """``docs/source/hir.rst`` enseña un ``.phir`` de ejemplo: si el
     esquema sube y el ejemplo no, la web enseña un formato que ya no existe."""
-    from suriax_hir.emmit_IR import SCHEMA_VERSION
+    from compiler.hir.emmit_IR import SCHEMA_VERSION
     doc = _leer("docs/source/hir.rst")
     assert f"schema_version: {SCHEMA_VERSION}" in doc, (
         f"hir.rst no muestra 'schema_version: {SCHEMA_VERSION}' en su ejemplo")
@@ -261,7 +261,7 @@ def _codigos_del_compilador() -> set[str]:
     # frontend: 'code="XXX000"' en el constructor de cada clase
     # recorre tambien los subpaquetes ('SemanticError/', 'ParseError/'): cada
     # familia de errores vive en un archivo por tema
-    for raiz, _, nombres in os.walk(_REPO_ROOT + "/compiler/suriax_errors"):
+    for raiz, _, nombres in os.walk(_REPO_ROOT + "/compiler/errors"):
         for nombre in nombres:
             if not nombre.endswith(".py"):
                 continue
@@ -271,7 +271,7 @@ def _codigos_del_compilador() -> set[str]:
     codigos |= set(re.findall(r'code = "([A-Z]{3}\d{3})"',
                               _leer("runtime/interpreter/errors/")))
     # HTIMS y configuración: constantes de módulo 'EXT001 = "EXT001"'
-    for rel in ("compiler/suriax_htims/errors.py", "compiler/suriax_config/errors.py"):
+    for rel in ("compiler/htims/errors.py", "compiler/config/errors.py"):
         codigos |= set(re.findall(r'^([A-Z]{3}\d{3}) = ', _leer(rel), re.M))
     return codigos
 
@@ -390,7 +390,7 @@ def test_la_gramatica_nombra_las_palabras_reservadas_del_lexer():
     lexer (``KEYWORDS``): una palabra reservada nueva, o una retirada, la
     obliga a cambiar."""
     sys.path.insert(0, os.path.join(_REPO_ROOT, "compiler"))
-    from suriax_ast.t_types import KEYWORDS
+    from compiler.syntax.t_types import KEYWORDS
     reglas = _gramatica()
     escritas: set[str] = set()
     for categoria in ("type_kw", "decl_kw", "control_kw", "memory_kw", "error_kw",
@@ -406,7 +406,7 @@ def test_el_glosario_de_tokens_documenta_todos_los_tokens():
     ``with``, ``byte``, los operadores de bits...). Cada valor de
     ``TokenType`` tiene que aparecer por su nombre."""
     sys.path.insert(0, os.path.join(_REPO_ROOT, "compiler"))
-    from suriax_ast.t_types import TokenType
+    from compiler.syntax.t_types import TokenType
     doc = _leer("docs/source/internals/t_types.md")
     faltan = [t.name for t in TokenType if not re.search(r"\b" + t.name + r"\b", doc)]
     assert not faltan, f"tokens sin documentar en docs/source/internals/t_types.md: {faltan}"

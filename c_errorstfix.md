@@ -152,7 +152,7 @@ un aviso):
 **Construirla:** el binario de `build/bin/` está al día; `build-msvc/` es un
 build viejo (anterior a la 0.4.1) que se puede borrar. En esta máquina el
 build con MSVC necesita `-j 1`: en paralelo se queda sin memoria (`C1060`)
-en varios archivos (`view.cpp`, `rutas.cpp`, `suriax_hir.cpp`).
+en varios archivos (`view.cpp`, `rutas.cpp`, `compiler.hir.cpp`).
 
 **Límites que ya tenía:**
 
@@ -164,7 +164,7 @@ en varios archivos (`view.cpp`, `rutas.cpp`, `suriax_hir.cpp`).
   propiedad". Reproducir: `vm_prestamo_ramas`.
 - **[VM-19]** **El verificador de propiedad del MIR no bloquea nada**: `verify.cpp`
   solo corre con `--mir`. `--check-mir` (lo que usa el driver antes de
-  `--run compiler`) y `--run` no lo llaman (`suriax_hir.cpp:323-346`), así
+  `--run compiler`) y `--run` no lo llaman (`compiler.hir.cpp:323-346`), así
   que lo que SÍ encuentra se ejecuta igual. Con `move_bucle` y con
   `caza3/borrow_move_read`, `suriax-hir x.phir --mir` dice "1 problema(s)
   de propiedad" y `--check-mir` sale con 0. Las consecuencias están en la
@@ -432,7 +432,7 @@ final (UB-3 a UB-9).
 - **[C3-19]** **Falso `SEM004`**: si un `case Box.Full(pp)` liga un nombre que coincide
   con un local ya movido, se rechaza el programa, que es válido. El patrón
   se revisa como una expresión y los nombres que liga no se reviven
-  (la rama de `MatchStmt` en `compiler/suriax_sema/memory_check/statements.py`). Reproducir: `caza3/sem004_case_rebind`.
+  (la rama de `MatchStmt` en `compiler/sema/memory_check/statements.py`). Reproducir: `caza3/sem004_case_rebind`.
 - **[C3-20]** **`v[0] = P{ ... }` con `P` con destructor es `SEM038`**, aunque el lado
   derecho es un temporal nuevo (`v.set(0, P{ ... })` sí compila).
   Reproducir: `caza3/index_set_temp`.
@@ -445,7 +445,7 @@ final (UB-3 a UB-9).
 
 - **[C3-22]** **La recursión polimórfica cuelga el compilador.** Con `Pair<T, T>`, el
   frontend no termina (más de 30 s con 6 líneas): `_propagar` da hasta 32
-  rondas (`_propagate`, en `compiler/suriax_sema/resolution/generics/propagation.py`) con un tipo que se duplica en cada una.
+  rondas (`_propagate`, en `compiler/sema/resolution/generics/propagation.py`) con un tipo que se duplica en cada una.
   En el playground eso retiene el candado del compilador y nadie más
   compila. Reproducir: `timeout 30 bash test/known_issues/run.sh
   caza3/polyrec_frontend i`.
@@ -653,10 +653,10 @@ El detalle está en [tools/playground/ARQUITECTURA.md](tools/playground/ARQUITEC
 ## 10. Herramientas y CLI
 
 - **[CLI-1]** **Con `target: wasm` en el yaml, `--run` ejecuta en el intérprete sin
-  avisar** (`compiler/suriax_driver/pipeline/`), aunque el propio driver dice que
+  avisar** (`compiler/driver/pipeline/`), aunque el propio driver dice que
   ejecutar en otro motor del que se pidió no puede pasar en silencio.
 - **[CLI-2]** **La ayuda de `python compiler/main.py --help` está desactualizada** (texto de
-  `compiler/suriax_cli/args.py`; `docs/source/flags.md` está bien): `--emit-hir` dice que escribe un
+  `compiler/cli/args.py`; `docs/source/flags.md` está bien): `--emit-hir` dice que escribe un
   `.phir.txt` y que requiere protobuf (ninguna de las dos); `--emit-stage` no
   lista `desugar`; `--stdin` no menciona `--emit-stage`; `--emit-ast-json`
   dice "JSONARCHIVO".
@@ -695,7 +695,7 @@ El detalle está en [tools/playground/ARQUITECTURA.md](tools/playground/ARQUITEC
   - `test_lsp_consultas` (6) y `test_servidor_lsp` (11): importan
     `tooling.lsp`. **No es solo de las pruebas**: `python compiler/main.py --lsp`
     en un clon del repositorio termina en `ICE000` (`ModuleNotFoundError:
-    No module named 'tooling'`, `compiler/suriax_cli/__init__.py:200`);
+    No module named 'tooling'`, `compiler/cli/__init__.py:200`);
   - `test_depurador_dap` (1): lanza `tooling/vscode/depurar.py`;
   - `test_playground::test_el_procfile_publica_el_servidor` (1): lee el
     `Procfile`.
@@ -724,7 +724,7 @@ El detalle está en [tools/playground/ARQUITECTURA.md](tools/playground/ARQUITEC
   medición dura menos de 10 ms la declara no fiable y se omite; en una
   máquina más rápida puede pasar a menudo.
 - **[REPO-9]** **`test/web/fixtures/IO.stdp.phir` no está en forma canónica** (mismos
-  datos, otro orden de los maps), y **`compiler/suriax_hir/schema.py::_leer_campo`**
+  datos, otro orden de los maps), y **`compiler/hir/schema.py::_leer_campo`**
   descarta en silencio una línea del `.proto` que no entiende.
 - **[REPO-10]** **`.suriaX_config.yaml` está en `.gitignore`** y una prueba habla de "la
   configuración que se distribuye": hoy se omite diciéndolo.

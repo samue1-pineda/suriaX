@@ -1,6 +1,6 @@
 """El compilador se puede usar SIN la línea de comandos.
 
-Es la razón por la que existe ``compiler/suriax_driver/``: cuando suriniX traiga
+Es la razón por la que existe ``compiler/driver/``: cuando suriniX traiga
 ``suri run --args``, tiene que poder reutilizar el pipeline entero en vez de
 invocar al proceso o reimplementarlo. Estos tests fijan esa frontera, que de
 otro modo se erosiona sola —basta un ``print`` de más dentro del pipeline
@@ -24,7 +24,7 @@ _PROGRAMA = "fn main() -> int {\n    var int x = 21;\n    return x + x;\n}\n"
 
 
 def _compilar(fuente: str, **kwargs):
-    from suriax_driver import CompileOptions, compile_source
+    from compiler.driver import CompileOptions, compile_source
 
     with tempfile.TemporaryDirectory(prefix="suriax-driver-") as tmp:
         ruta = os.path.join(tmp, "prog.srcx")
@@ -39,16 +39,16 @@ def _compilar(fuente: str, **kwargs):
 
 
 def _raices_importadas(ruta: str) -> set:
-    """Los paquetes raíz que importa un archivo (por su AST, no por texto)."""
+    """Los paquetes que importa un archivo (por su AST): ``compiler.cli``, no ``compiler``."""
     import ast
     with open(ruta, encoding="utf-8") as fh:
         arbol = ast.parse(fh.read(), filename=ruta)
     raices = set()
     for nodo in ast.walk(arbol):
         if isinstance(nodo, ast.Import):
-            raices.update(a.name.split(".")[0] for a in nodo.names)
+            raices.update(".".join(a.name.split(".")[:2]) for a in nodo.names)
         elif isinstance(nodo, ast.ImportFrom) and nodo.level == 0 and nodo.module:
-            raices.add(nodo.module.split(".")[0])
+            raices.add(".".join(nodo.module.split(".")[:2]))
     return raices
 
 
@@ -98,7 +98,7 @@ def test_el_driver_no_ejecuta_por_su_cuenta():
 
 def test_el_driver_no_depende_de_la_cli():
     """La dependencia va en un solo sentido: 'cli' usa 'driver', nunca al revés."""
-    import suriax_driver as driver
+    import compiler.driver as driver
 
     raiz = os.path.dirname(os.path.abspath(driver.__file__))
     revisados = 0
@@ -107,7 +107,7 @@ def test_el_driver_no_depende_de_la_cli():
         for nombre in sorted(n for n in nombres if n.endswith(".py")):
             ruta = os.path.join(carpeta, nombre)
             revisados += 1
-            assert "suriax_cli" not in _raices_importadas(ruta), (
+            assert "compiler.cli" not in _raices_importadas(ruta), (
                 f"{os.path.relpath(ruta, raiz)} importa la CLI: la frontera va "
                 "en un solo sentido")
     assert revisados, f"no se encontró ningún .py en {raiz}"
@@ -116,7 +116,7 @@ def test_el_driver_no_depende_de_la_cli():
 def test_el_driver_no_imprime_en_su_codigo():
     """Guarda estructural: un 'print' dentro del driver rompe el contrato
     aunque ningún test lo ejecute (una rama poco frecuente, por ejemplo)."""
-    import suriax_driver as driver
+    import compiler.driver as driver
 
     raiz = os.path.dirname(os.path.abspath(driver.__file__))
     culpables = []

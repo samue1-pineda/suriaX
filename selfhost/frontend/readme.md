@@ -2,7 +2,7 @@
 
 Primer paso del **bootstrap** (ver [`selfhost/readme.md`](../readme.md)): el
 lexer y el parser del compilador, escritos en el propio lenguaje. Son una
-traducción de los de la V0 (`compiler/suriax_lexer/` y `parser/`), módulo
+traducción de los de la V0 (`compiler/lexer/` y `parser/`), módulo
 por módulo, y producen **la misma salida**: los mismos tokens y el mismo
 árbol, nodo por nodo.
 

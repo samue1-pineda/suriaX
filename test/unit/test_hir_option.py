@@ -28,10 +28,10 @@ _NOMINAL = 9
 
 
 def _module(source: str):
-    from suriax_parse.parser import Parser
-    from suriax_parse.typed_ast import resolve_types
-    from suriax_sema import analyze
-    from suriax_hir.emmit_IR import build_module
+    from compiler.parse.parser import Parser
+    from compiler.parse.typed_ast import resolve_types
+    from compiler.sema import analyze
+    from compiler.hir.emmit_IR import build_module
 
     tokens, lex_errors = lex(source)
     assert not lex_errors, [e.code for e in lex_errors]
@@ -122,6 +122,6 @@ def test_the_new_fields_are_absent_without_the_constructs():
     enum = next(d.enum_decl for d in module.items
                 if d.WhichOneof("node") == "enum_decl")
     assert list(enum.type_params) == []
-    from suriax_hir.wire import message_to_text
+    from compiler.hir.wire import message_to_text
     texto = message_to_text(module)
     assert "binds" not in texto and "type_params" not in texto

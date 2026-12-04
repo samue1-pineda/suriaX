@@ -33,12 +33,12 @@ _ARCHIVO = "playground.srcx"
 
 
 def _recolectar(fuente: str) -> dict:
-    from suriax_driver.artifacts import collect
+    from compiler.driver.artifacts import collect
     return collect(fuente, path=_ARCHIVO)
 
 
 def _solo_lexico(fuente: str) -> dict:
-    from suriax_driver.artifacts import lex_only
+    from compiler.driver.artifacts import lex_only
     return lex_only(fuente, path=_ARCHIVO)
 
 
@@ -99,11 +99,11 @@ def lexico(fuente: str) -> tuple:
 def salud() -> dict:
     """¿Puede compilar este entorno? No compila nada: mira que esté todo."""
     try:
-        from suriax_driver import artifacts  # noqa: F401
+        from compiler.driver import artifacts  # noqa: F401
     except Exception as exc:  # noqa: BLE001
         return proveedor(ERROR_INTERNO, _anotar(exc))
     try:
-        from suriax_hir.stubs import load_hir_pb2
+        from compiler.hir.stubs import load_hir_pb2
         load_hir_pb2()
     except Exception as exc:  # noqa: BLE001 - protobuf no instalado
         return proveedor(NO_DISPONIBLE,

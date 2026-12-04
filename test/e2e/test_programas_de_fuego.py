@@ -192,8 +192,8 @@ def test_los_errores_de_una_unidad_de_libreria_se_muestran():
     for p in (_REPO, os.path.join(_REPO, "compiler")):
         if p not in sys.path:
             sys.path.insert(0, p)
-    from suriax_driver.pipeline import build_library_units
-    from suriax_driver.reporting import SilentReporter
+    from compiler.driver.pipeline import build_library_units
+    from compiler.driver.reporting import SilentReporter
 
     class Captura(SilentReporter):
         def __init__(self):

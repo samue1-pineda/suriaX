@@ -64,7 +64,7 @@ def _simbolo(index: dict, name: str, **filtro) -> tuple[int, dict]:
 
 
 def test_el_indice_trae_diagnosticos_y_su_version():
-    from suriax_sema.index import INDEX_VERSION
+    from compiler.sema.index import INDEX_VERSION
     index = _index(_PROGRAMA)
     assert index["index_version"] == INDEX_VERSION
     assert index["diagnostics"] == []
@@ -177,13 +177,13 @@ def test_la_vista_no_se_emite_con_errores():
 
 def test_las_marcas_no_viajan_al_hir():
     """``azucar`` es del arbol y de esta vista: el HIR no lo lleva."""
-    from suriax_hir.desugar import _HIR_NODE, sugar_marks
+    from compiler.hir.desugar import _HIR_NODE, sugar_marks
     from helpers import analyze
     program, _table, errors = analyze(_AZUCAR)
     assert not errors
     marcas = sugar_marks(program)
     assert sorted(ln for (ln, _c, _n) in marcas) == [3, 4]
     assert set(_HIR_NODE.values()) >= {nodo for (_l, _c, nodo) in marcas}
-    proto = open(os.path.join(_REPO_ROOT, "compiler", "suriax_hir", "proto", "hir.proto"),
+    proto = open(os.path.join(_REPO_ROOT, "compiler", "hir", "proto", "hir.proto"),
                  encoding="utf-8").read()
     assert "azucar" not in proto

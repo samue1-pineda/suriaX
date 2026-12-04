@@ -1,7 +1,7 @@
 """El modelo C++ del HIR está AL DÍA con el esquema.
 
-``backend/include/suriax/hir/hir_modelo.hpp`` se genera desde
-``compiler/suriax_hir/proto/hir.proto`` con ``utils/gen_hir_cpp.py`` y se
+``backend/include/hir/hir_modelo.hpp`` se genera desde
+``compiler/hir/proto/hir.proto`` con ``utils/gen_hir_cpp.py`` y se
 guarda en el repositorio, para que construir el backend no necesite ni
 ``protoc`` ni Python. El precio es que puede quedarse atrás: un campo nuevo
 en el ``.proto`` que el modelo no conoce se SALTA al leer el ``.phir``

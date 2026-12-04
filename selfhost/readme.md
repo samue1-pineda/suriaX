@@ -34,10 +34,10 @@ arma la prueba, `test/bootstrap/test_bootstrap_v1.py`.)
 
 | paquete | qué hace | en la V0 |
 |---|---|---|
-| [`frontend/`](frontend/readme.md) | lexer y parser: el árbol, idéntico al de la V0 | `compiler/suriax_lexer`, `parser` |
+| [`frontend/`](frontend/readme.md) | lexer y parser: el árbol, idéntico al de la V0 | `compiler/lexer`, `parser` |
 | `semantica/` | el universo de tipos, la tabla de símbolos, el tipo de cada expresión y la propiedad (qué se destruye) | `semantic/`, `typed_ast.py` |
-| `hir/` | el `.phir`: el emisor y el formato de bytes de protobuf | `compiler/suriax_hir/emmit_IR/`, `wire.py` |
-| `semantica/enlazador.libsrx` | buscar y leer librerías; lo que comparten las unidades de una compilación | `compiler/suriax_linker/` |
+| `hir/` | el `.phir`: el emisor y el formato de bytes de protobuf | `compiler/hir/emmit_IR/`, `wire.py` |
+| `semantica/enlazador.libsrx` | buscar y leer librerías; lo que comparten las unidades de una compilación | `compiler/linker/` |
 | `main.srcx` | el compilador: fuente -> `.phir` | `compiler/main.py` |
 
 **El punto fijo se alcanzó** en la 0.4.0 (lote 19; hoy está roto, ver

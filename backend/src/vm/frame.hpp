@@ -1,9 +1,9 @@
 // Un marco de llamada (slots y registros) y la profundidad maxima de llamadas.
 #pragma once
 
-#include "suriax/mir/vm.hpp"
-#include "suriax/mir/externo.hpp"
-#include "suriax/mir/rutas.hpp"
+#include "mir/vm.hpp"
+#include "mir/externo.hpp"
+#include "mir/rutas.hpp"
 
 #include <algorithm>
 #include <charconv>

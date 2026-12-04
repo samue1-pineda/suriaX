@@ -36,7 +36,7 @@ from helpers import analyze  # noqa: E402
 # --------------------------------------------------------------------------- #
 
 def test_type_text_is_postfix_like_the_source():
-    from suriax_ast.types_ast import (PRIMITIVE_TYPES, function_of, nominal,
+    from compiler.syntax.types_ast import (PRIMITIVE_TYPES, function_of, nominal,
                                    nullable_of, pointer_of)
     c = nominal("C")
     assert repr(pointer_of(c)) == "C ptr"
@@ -52,8 +52,8 @@ def test_type_text_is_postfix_like_the_source():
 def test_format_type_is_the_same_formatter():
     """``format_type`` delega en el ``repr``: antes además perdía los
     argumentos de tipo (``Vector<int>`` salía ``Vector``)."""
-    from suriax_ast.types_ast import PRIMITIVE_TYPES, nominal, pointer_of
-    from suriax_sema.extensions import format_type
+    from compiler.syntax.types_ast import PRIMITIVE_TYPES, nominal, pointer_of
+    from compiler.sema.extensions import format_type
     t = pointer_of(nominal("Vector", (PRIMITIVE_TYPES["int"],)), mut=True)
     assert format_type(t) == repr(t) == "Vector<int> ptr mutable"
     assert format_type(None) == "?"
@@ -76,7 +76,7 @@ def test_a_diagnostic_names_the_pointer_as_it_is_written():
 
 def test_a_declared_type_that_does_not_parse_says_why():
     """EXT030 cita el diagnóstico del parser, no solo el texto."""
-    from suriax_sema.extensions import (build_vocabulary,
+    from compiler.sema.extensions import (build_vocabulary,
                                                   parse_declared_type_reason)
     from test_extension_vocabulary import _declaracion, _extension_set
 
@@ -90,8 +90,8 @@ def test_a_declared_type_that_does_not_parse_says_why():
 
 def test_an_internal_failure_while_parsing_a_declared_type_is_not_hidden():
     """Un defecto del compilador no puede salir como "no es un tipo"."""
-    from suriax_parse import typed_ast
-    from suriax_sema.extensions import parse_declared_type
+    from compiler.parse import typed_ast
+    from compiler.sema.extensions import parse_declared_type
 
     original = typed_ast.resolve_type_expr
 
@@ -114,16 +114,16 @@ def test_an_internal_failure_while_checking_a_hook_is_not_hidden():
     """``hooks._validate_declared`` dejaba un ``<?>`` y culpaba al programa
     con un SEM006. El fallo simulado solo ocurre cuando quien llama es
     un modulo de ``hooks`` (el vocabulario se construye antes con el original)."""
-    from suriax_parse import typed_ast
+    from compiler.parse import typed_ast
     from test_extension_vocabulary import _compilar, _declaracion, _extension_set
 
     original = typed_ast.resolve_type_expr
     calls = {"n": 0}
 
     def broken_for_hooks(type_expr):
-        # quien llama es un modulo del paquete 'suriax_sema.hooks'
+        # quien llama es un modulo del paquete 'compiler.sema.hooks'
         caller = sys._getframe(1).f_globals.get("__name__", "")
-        if caller == "suriax_sema.hooks" or caller.startswith("suriax_sema.hooks."):
+        if caller == "compiler.sema.hooks" or caller.startswith("compiler.sema.hooks."):
             calls["n"] += 1
             raise RuntimeError("defecto interno simulado")
         return original(type_expr)

@@ -99,7 +99,7 @@ diferencial del póster.
     vive en un archivo, `tooling_bridge.py`. También son paquetes
     `artifacts/`, `inspect/` (un canal por archivo), `lang_info/`, `t_types/`,
     `linker_p` (la lógica de su `__init__` pasa a `loading.py`),
-    `compiler/suriax_htims/declarations/` y `compiler/suriax_config/yaml_config/`.
+    `compiler/htims/declarations/` y `compiler/config/yaml_config/`.
   - **Tooling:** el servidor de lenguaje (`tooling/lsp/servidor/`,
     `consultas/`), el generador de la extensión (`tooling/vscode/generador/`)
     y el transporte del playground (`tools/playground/transport/`). `generar.py` y

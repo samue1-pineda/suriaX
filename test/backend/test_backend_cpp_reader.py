@@ -21,7 +21,7 @@ def test_la_vista_legible_es_identica_a_la_de_python():
     """La garantía central: el mismo .phir significa lo mismo para los dos."""
     def comprobar(binario, phir, _tmp):
         _en_el_path()
-        from suriax_hir.pretty import pretty
+        from compiler.hir.pretty import pretty
         esperada = pretty(_cargar(phir))
         obtenida = _cpp(binario, phir, "--pretty")
         assert obtenida.returncode == 0, obtenida.stderr

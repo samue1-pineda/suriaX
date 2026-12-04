@@ -12,7 +12,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from helpers import lex  # noqa: E402
-from suriax_ast.t_types import KEYWORDS, TokenType  # noqa: E402
+from compiler.syntax.t_types import KEYWORDS, TokenType  # noqa: E402
 
 
 def test_keywords_producen_su_tokentype():

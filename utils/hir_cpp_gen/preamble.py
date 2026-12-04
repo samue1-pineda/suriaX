@@ -6,13 +6,13 @@ _INCLUDES = ("bit", "cstddef", "cstdint", "istream", "iterator", "map", "memory"
 
 def emit_banner(w) -> None:
     w("// ============================================================================")
-    w("// GENERADO por utils/gen_hir_cpp.py desde compiler/suriax_hir/proto/hir.proto.")
+    w("// GENERADO por utils/gen_hir_cpp.py desde compiler/hir/proto/hir.proto.")
     w("// NO EDITAR A MANO: cambia el .proto y vuelve a correr el script. Una prueba")
     w("// (test_backend_cpp) falla si este archivo no es lo que el script genera.")
     w("//")
     w("// El modelo del HIR en C++, sin libprotobuf: la misma API que genera protoc")
     w("// (x(), has_x(), x(i), x_size(), node_case()...) y un lector del formato de")
-    w("// protobuf que hace lo mismo que compiler/suriax_hir/wire.py.")
+    w("// protobuf que hace lo mismo que compiler/hir/wire.py.")
     w("// ============================================================================")
     w("#pragma once")
     w("")

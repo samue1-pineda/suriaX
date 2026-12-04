@@ -10,7 +10,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from helpers import analyze  # noqa: E402
-from suriax_ast.symbols_uml import symbol_table_to_mermaid  # noqa: E402
+from compiler.syntax.symbols_uml import symbol_table_to_mermaid  # noqa: E402
 
 SRC = """
 fn __write__(str s) -> void;

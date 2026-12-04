@@ -1,8 +1,8 @@
 // Como cruza a C++ un tipo de la frontera ('#extern cpp'): su ABI y la firma de un prototipo del host.
 #pragma once
 
-#include "suriax/hir/view.hpp"
-#include "suriax/mir/mir.hpp"
+#include "hir/view.hpp"
+#include "mir/mir.hpp"
 
 #include <algorithm>
 #include <deque>

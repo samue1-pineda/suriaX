@@ -16,7 +16,7 @@ python -m suri hola.srcx
 ## Qué es y qué no
 
 Es un **envoltorio**. Las banderas son las del compilador y salen de un solo
-sitio, [`compiler/suriax_cli/args.py`](../compiler/suriax_cli/args.py): aquí no se declara ninguna, no se
+sitio, [`compiler/cli/args.py`](../compiler/cli/args.py): aquí no se declara ninguna, no se
 traduce ninguna y no se inventa ninguna. Ese fue el motivo por el que ese
 parser se separó de `main()`, escrito en su propio docstring — *"permite que
 otro front consulte o reutilice el mismo parser sin arrastrar el resto"*.

@@ -11,7 +11,7 @@ de más es que la VM corre igual el compilador autocompilado.
 Y la REPRODUCIBILIDAD: el mismo compilador da los mismos bytes en otra
 carpeta (otro nombre, otra profundidad, con espacios) y con la stdlib en otro
 lugar. Las rutas que viajan en el HIR son relativas a su raíz
-(``suriax_linker.resolver.ruta_publica`` en la V0, ``enlazador.ruta_publica`` en la
+(``compiler.linker.resolver.ruta_publica`` en la V0, ``enlazador.ruta_publica`` en la
 V1); antes eran absolutas y el punto fijo solo valía dentro de una carpeta.
 """
 

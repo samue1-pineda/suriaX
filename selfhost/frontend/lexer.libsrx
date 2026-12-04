@@ -1,6 +1,6 @@
 /- frontend.lexer — el análisis léxico de suriaX, escrito en suriaX.
 
- Es la traducción del lexer de la V0 (`compiler/suriax_lexer/`), scanner por
+ Es la traducción del lexer de la V0 (`compiler/lexer/`), scanner por
  scanner, con la misma salida: los mismos tokens, en las mismas posiciones,
  con los mismos códigos de error (LEX001...). Eso lo comprueba una prueba
  DIFERENCIAL (`test/e2e/test_bootstrap_lexer.py`) que pasa el mismo fuente

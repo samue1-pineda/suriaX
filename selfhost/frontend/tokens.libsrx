@@ -5,7 +5,7 @@
  compilador, por los tokens.
 
  Los valores de `TType` son LOS MISMOS que los de `TokenType` en la V0
- (`compiler/suriax_ast/t_types.py`), número por número. No es casualidad ni
+ (`compiler/syntax/t_types.py`), número por número. No es casualidad ni
  comodidad: con los mismos números, el lexer de la V0 y este se pueden
  comparar token a token sobre el mismo fuente
  (`test/e2e/test_bootstrap_lexer.py`), y cualquier diferencia es un error de

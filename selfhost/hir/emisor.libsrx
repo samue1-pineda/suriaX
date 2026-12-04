@@ -1,5 +1,5 @@
 /- hir.emisor — el árbol analizado -> los bytes del `.phir`
-   (`compiler/suriax_hir/emmit_IR.py` + la serialización de `wire.py`).
+   (`compiler/hir/emmit_IR.py` + la serialización de `wire.py`).
 
  La salida tiene que ser IDÉNTICA, byte a byte, a la de la V0. Dos reglas
  de protobuf mandan, y por ellas el emisor trabaja en DOS pasadas:

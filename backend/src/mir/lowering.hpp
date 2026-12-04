@@ -1,8 +1,8 @@
 // La clase Lowering: baja el cuerpo de una funcion del HIR a bloques del MIR.
 #pragma once
 
-#include "suriax/hir/view.hpp"
-#include "suriax/mir/mir.hpp"
+#include "hir/view.hpp"
+#include "mir/mir.hpp"
 
 #include <algorithm>
 #include <deque>

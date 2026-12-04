@@ -1,8 +1,8 @@
 // La MONOMORFIZACION (Instancias): una funcion del MIR por cada juego de tipos concretos con que se llama a una generica.
 #pragma once
 
-#include "suriax/hir/view.hpp"
-#include "suriax/mir/mir.hpp"
+#include "hir/view.hpp"
+#include "mir/mir.hpp"
 
 #include <algorithm>
 #include <deque>

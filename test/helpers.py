@@ -80,14 +80,14 @@ def known_issue(issue_id: str, motivo: str):
 
 def lex(source: str, *, file: str = "<test>"):
     """``str`` -> ``(tokens, errores_lexicos)``."""
-    from suriax_lexer.lexer import Lexer
+    from compiler.lexer.lexer import Lexer
     lexer = Lexer(source, file=file)
     return lexer.tokenize(), lexer.errors
 
 
 def parse(source: str, *, file: str = "<test>"):
     """``str`` -> ``(Program, errores_sintaxis, errores_lexicos)``."""
-    from suriax_parse.parser import Parser
+    from compiler.parse.parser import Parser
     tokens, lex_errors = lex(source, file=file)
     parser = Parser(tokens)
     program = parser.parse()
@@ -96,7 +96,7 @@ def parse(source: str, *, file: str = "<test>"):
 
 def typed(source: str, *, file: str = "<test>"):
     """Parser + AST-tipado. Devuelve ``(Program, errores_sintaxis)``."""
-    from suriax_parse.typed_ast import resolve_types
+    from compiler.parse.typed_ast import resolve_types
     program, parse_errors, _ = parse(source, file=file)
     resolve_types(program)
     return program, parse_errors
@@ -108,9 +108,9 @@ def analyze(source: str, *, file: str = "<test>", source_path: Optional[str] = N
     Devuelve ``(Program, SymbolTable, todos_los_errores)`` — léxicos,
     sintácticos y semánticos concatenados en ese orden.
     """
-    from suriax_parse.parser import Parser
-    from suriax_parse.typed_ast import resolve_types
-    from suriax_sema import analyze as semantic_analyze
+    from compiler.parse.parser import Parser
+    from compiler.parse.typed_ast import resolve_types
+    from compiler.sema import analyze as semantic_analyze
 
     tokens, lex_errors = lex(source, file=file)
     parser = Parser(tokens)

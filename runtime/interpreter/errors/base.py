@@ -8,7 +8,7 @@ from typing import Optional
 class SuriaXRuntimeError(Exception):
     """Base de todos los errores de ejecución del intérprete.
 
-    ``severity`` (ver ``compiler/suriax_errors/error.Severity``): un error de runtime
+    ``severity`` (ver ``compiler/errors/error.Severity``): un error de runtime
     corta la ejecución, así que por defecto es ``"critical"``; las violaciones
     de MEMORIA lo suben a ``"panic"`` (la clase más grave — es el error que el
     backend de memoria hace cumplir)."""

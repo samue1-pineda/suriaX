@@ -67,7 +67,7 @@ def _emitir(fuente: str, destino: str, esquema: int, *extra: str) -> str:
 
 
 def _leer_crudo(phir: str):
-    from suriax_hir.stubs import load_hir_pb2
+    from compiler.hir.stubs import load_hir_pb2
     module = load_hir_pb2().Module()
     with open(phir, "rb") as fh:
         module.ParseFromString(fh.read())

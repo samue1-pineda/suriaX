@@ -1,4 +1,4 @@
-#include "suriax/hir/view.hpp"
+#include "hir/view.hpp"
 
 #include <algorithm>
 #include <array>

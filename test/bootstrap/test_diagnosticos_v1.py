@@ -141,7 +141,7 @@ def _corpus() -> list:
 
 
 def _v0(ruta: str) -> list:
-    from suriax_driver.inspect import emit_diagnostics
+    from compiler.driver.inspect import emit_diagnostics
     with contextlib.redirect_stdout(io.StringIO()):
         datos = emit_diagnostics(ruta)
     return [(os.path.basename(d.get("file") or ""), d["code"], d["line"], d["column"])

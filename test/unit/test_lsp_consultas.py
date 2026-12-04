@@ -19,7 +19,7 @@ for _p in (_REPO, os.path.join(_REPO, "compiler")):
 def test_cada_tipo_de_simbolo_del_compilador_tiene_su_traduccion():
     """Un ``SymbolKind`` nuevo sin traducir tiene que romper aquí, no salir
     en el esquema del editor con un icono cualquiera."""
-    from suriax_sema.symbol_table import SymbolKind
+    from compiler.sema.symbol_table import SymbolKind
     from tooling.lsp import consultas
 
     del_compilador = {k.name.lower() for k in SymbolKind} | {"method"}
@@ -28,7 +28,7 @@ def test_cada_tipo_de_simbolo_del_compilador_tiene_su_traduccion():
 
 
 def test_la_version_del_indice_es_la_que_el_servidor_sabe_leer():
-    from suriax_sema.index import INDEX_VERSION
+    from compiler.sema.index import INDEX_VERSION
     from tooling.lsp import consultas
 
     assert consultas.INDEX_VERSION_SOPORTADA == INDEX_VERSION, (

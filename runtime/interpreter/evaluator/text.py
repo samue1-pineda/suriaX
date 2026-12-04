@@ -57,7 +57,7 @@ class TextMixin:
         if tipo is not None:
             global _KINDS_TEXT
             if _KINDS_TEXT is None:
-                from suriax_hir.stubs import load_hir_pb2
+                from compiler.hir.stubs import load_hir_pb2
                 k = load_hir_pb2().TypeKind
                 _KINDS_TEXT = (k.Value("ERROR"), k.Value("NULLABLE"), k.Value("NOMINAL"))
             error, nulable, nominal = _KINDS_TEXT

@@ -13,10 +13,10 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from helpers import analyze, typed  # noqa: E402
-from suriax_ast import ast_nodes as ast  # noqa: E402
-from suriax_ast.types_ast import PRIMITIVE_TYPES, TypeKind  # noqa: E402
-from suriax_sema.hooks import HookKind  # noqa: E402
-from suriax_sema.symbol_table import SymbolKind  # noqa: E402
+from compiler.syntax import ast_nodes as ast  # noqa: E402
+from compiler.syntax.types_ast import PRIMITIVE_TYPES, TypeKind  # noqa: E402
+from compiler.sema.hooks import HookKind  # noqa: E402
+from compiler.sema.symbol_table import SymbolKind  # noqa: E402
 
 
 def _first_body(program):
@@ -123,8 +123,8 @@ def test_hook_duplicado_del_mismo_kind_es_error():
 
 def test_is_assignable_coerciones():
     """Reglas del servicio de tipos (no comparar Type a mano)."""
-    from suriax_ast.types_ast import nullable_of, pointer_of
-    from suriax_sema import type_service
+    from compiler.syntax.types_ast import nullable_of, pointer_of
+    from compiler.sema import type_service
 
     INT = PRIMITIVE_TYPES["int"]
     assert type_service.is_assignable(INT, INT)

@@ -31,7 +31,7 @@ def test_la_semantica_corre_tres_pasadas():
     """Guarda contra la reaparición del recorrido duplicado."""
     import inspect
 
-    from suriax_sema import semantic
+    from compiler.sema import semantic
 
     fuente = inspect.getsource(semantic.analyze)
     assert "type_resolver" not in fuente, (
@@ -40,7 +40,7 @@ def test_la_semantica_corre_tres_pasadas():
 
 
 def test_type_resolver_ya_no_expone_una_pasada():
-    from suriax_sema import type_resolver
+    from compiler.sema import type_resolver
 
     assert not hasattr(type_resolver, "run"), (
         "'type_resolver.run' existe otra vez: sería un segundo recorrido del "

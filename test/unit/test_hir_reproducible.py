@@ -51,10 +51,10 @@ fn main() -> int {
 
 def _emitir(source: str = _PROGRAMA):
     """Fuente -> (bytes del .phir, Module), por el camino real del emisor."""
-    from suriax_parse.parser import Parser
-    from suriax_parse.typed_ast import resolve_types
-    from suriax_sema import analyze
-    from suriax_hir.emmit_IR import build_module, serialize
+    from compiler.parse.parser import Parser
+    from compiler.parse.typed_ast import resolve_types
+    from compiler.sema import analyze
+    from compiler.hir.emmit_IR import build_module, serialize
 
     tokens, lex_errors = lex(source)
     assert not lex_errors, [e.code for e in lex_errors]
@@ -78,8 +78,8 @@ def test_el_phir_reserializado_es_identico():
     construye tablas NUEVAS, así que re-serializarlo solo devuelve los mismos
     bytes si el orden no depende de ellas.
     """
-    from suriax_hir.emmit_IR import serialize
-    from suriax_hir.stubs import load_hir_pb2
+    from compiler.hir.emmit_IR import serialize
+    from compiler.hir.stubs import load_hir_pb2
 
     data, _ = _emitir()
     module = load_hir_pb2().Module()
@@ -100,11 +100,11 @@ def test_dos_procesos_emiten_los_mismos_bytes():
     script = textwrap.dedent(f"""
         import hashlib, sys
         sys.path[:0] = [{_V0!r}, {_REPO_ROOT!r}]
-        from suriax_lexer.lexer import Lexer
-        from suriax_parse.parser import Parser
-        from suriax_parse.typed_ast import resolve_types
-        from suriax_sema import analyze
-        from suriax_hir.emmit_IR import build_module, serialize
+        from compiler.lexer.lexer import Lexer
+        from compiler.parse.parser import Parser
+        from compiler.parse.typed_ast import resolve_types
+        from compiler.sema import analyze
+        from compiler.hir.emmit_IR import build_module, serialize
         program = Parser(Lexer({_PROGRAMA!r}, file="<t>").tokenize()).parse()
         resolve_types(program)
         table, _ = analyze(program, source_path="<t>")
@@ -139,7 +139,7 @@ def test_el_codec_propio_coincide_con_google_protobuf():
 
     La referencia se genera AQUÍ, con ``protoc``, en un temporal: el proyecto
     ya no genera stubs (ver ``src/HIR/stubs.py``). Antes esta prueba buscaba
-    el stub en ``compiler/suriax_hir/gen/``, que nada volvió a crear, y hacía
+    el stub en ``compiler/hir/gen/``, que nada volvió a crear, y hacía
     ``return`` — así que "pasaba" en todas partes, también en la CI, sin
     haber comparado nunca un byte.
 
@@ -161,7 +161,7 @@ def test_el_codec_propio_coincide_con_google_protobuf():
         omitir("protoc no está en el PATH: hace falta para generar desde "
                "hir.proto el descriptor de referencia")
 
-    proto = os.path.join(_V0, "suriax_hir", "proto", "hir.proto")
+    proto = os.path.join(_V0, "hir", "proto", "hir.proto")
     with tempfile.TemporaryDirectory(prefix="suriax-pb2-") as tmp:
         gen = subprocess.run(
             [protoc, f"--proto_path={os.path.dirname(proto)}",
@@ -214,8 +214,8 @@ def test_el_emisor_es_el_unico_que_serializa():
             # 'SerializeToString'. La regla es sobre quien lo LLAMA —nadie
             # debe saltarse el emisor— no sobre quien lo define.
             # (los dos son paquetes: cualquier archivo dentro de ellos)
-            if os.path.join("suriax_hir", "emmit_IR", "") in path \
-                    or os.path.join("suriax_hir", "wire", "") in path:
+            if os.path.join("compiler", "hir", "emmit_IR", "") in path \
+                    or os.path.join("compiler", "hir", "wire", "") in path:
                 continue
             with open(path, encoding="utf-8") as fh:
                 if "SerializeToString" in fh.read():

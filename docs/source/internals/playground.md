@@ -35,7 +35,7 @@ el mismo vocabulario**.
  transporte     server.py          la entrada (python tools/playground/server.py)
                 transport/         rutas, cabeceras, límites, errores HTTP
  aplicación     capas/aplicacion   a quién se le pide qué y cómo se junta
- adaptadores    capas/compilador   el compilador ── import ──▶ compiler/suriax_driver
+ adaptadores    capas/compilador   el compilador ── import ──▶ compiler/driver
                 capas/web          el target web ── proceso ─▶ node web/main.ts
 ```
 
@@ -443,7 +443,7 @@ contrato.
 
 `tools/suri/` es un **envoltorio**, no una segunda línea de comandos. Las
 banderas son las del compilador y salen de un solo sitio
-(`compiler/suriax_cli/args.py`, `build_parser`): aquí no se declara, traduce
+(`compiler/cli/args.py`, `build_parser`): aquí no se declara, traduce
 ni inventa ninguna, y por eso `suri --help` y `python compiler/main.py --help`
 imprimen lo mismo. Es la razón de que ese parser viva separado de `main()`:
 que otro front lo reutilice sin arrastrar el resto.

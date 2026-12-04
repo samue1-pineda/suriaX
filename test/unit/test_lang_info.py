@@ -15,8 +15,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from helpers import run_source  # noqa: E402
-from suriax_ast.lang_info import build_language_info  # noqa: E402
-from suriax_ast.t_types import KEYWORDS  # noqa: E402
+from compiler.syntax.lang_info import build_language_info  # noqa: E402
+from compiler.syntax.t_types import KEYWORDS  # noqa: E402
 
 
 def test_todos_los_keywords_estan_categorizados():
@@ -44,7 +44,7 @@ def test_los_simbolos_publicados_son_los_que_el_lexer_reconoce():
     scanner" y dejó de serlo en cuanto el lexer aprendió ``%``, ``+=`` y
     ``++`` — la extensión seguía sin conocerlos y nada lo detectaba. Esta
     prueba fija que la derivación siga siendo la fuente."""
-    from suriax_lexer.scanners.operators import _DOUBLE, _SINGLE
+    from compiler.lexer.scanners.operators import _DOUBLE, _SINGLE
 
     publicados = set(build_language_info()["symbols"])
     del_lexer = set(_SINGLE) | {a + b for (a, b) in _DOUBLE}
@@ -126,7 +126,7 @@ def test_emit_diagnostics_archivo_limpio_no_reporta_nada():
 # --------------------------------------------------------------------------
 
 def test_la_version_del_contrato_es_la_4():
-    from suriax_ast.lang_info import LANG_INFO_VERSION
+    from compiler.syntax.lang_info import LANG_INFO_VERSION
     info = build_language_info()
     assert LANG_INFO_VERSION == 4 and info["lang_info_version"] == 4
     assert {"syntax", "snippets"} <= set(info)
@@ -134,7 +134,7 @@ def test_la_version_del_contrato_es_la_4():
 
 def test_los_escapes_publicados_son_los_del_lexer():
     """Derivados de la tabla del scanner: un escape nuevo aparece solo."""
-    from suriax_lexer.scanners.strings import _ESCAPES
+    from compiler.lexer.scanners.strings import _ESCAPES
     syntax = build_language_info()["syntax"]
     esperados = sorted("\\" + k for k in _ESCAPES)
     assert syntax["string"]["escapes"] == esperados
@@ -153,7 +153,7 @@ def test_los_comentarios_publicados_los_ignora_el_lexer():
 
 def test_el_formato_publicado_es_el_que_valida_el_parser():
     import re
-    from suriax_parse.expressions.nud import formato_valido
+    from compiler.parse.expressions.nud import formato_valido
     spec = build_language_info()["syntax"]["fstring"]["format_spec"]
     for muestra in ("", "08", ".2f", "x", "08b", "10.3f", "X", "o"):
         assert re.fullmatch(spec, muestra) and formato_valido(muestra), muestra

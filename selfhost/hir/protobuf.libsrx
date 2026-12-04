@@ -1,5 +1,5 @@
 /- hir.protobuf — el formato de bytes de protobuf, lo justo para el `.phir`
-   (`compiler/suriax_hir/wire.py`, la parte que ESCRIBE).
+   (`compiler/hir/wire.py`, la parte que ESCRIBE).
 
  Un mensaje de protobuf es una lista de campos. Cada campo empieza con una
  ETIQUETA (su número y su tipo de wire) y sigue con su valor:

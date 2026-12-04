@@ -1,4 +1,4 @@
-#include "suriax/mir/verify.hpp"
+#include "mir/verify.hpp"
 
 #include <algorithm>
 #include <map>

@@ -1,11 +1,11 @@
 # El esquema 1 del HIR, tal como era
 
 [`hir_v1_original.proto`](hir_v1_original.proto) es una copia **literal** de
-`compiler/suriax_hir/proto/hir.proto` en el commit `8b8e65e` (el último con
+`compiler/hir/proto/hir.proto` en el commit `8b8e65e` (el último con
 `schema_version == 1`), sacada con:
 
 ```console
-git show 8b8e65e:compiler/suriax_hir/proto/hir.proto > utils/diff/schema/hir_v1_original.proto
+git show 8b8e65e:compiler/hir/proto/hir.proto > utils/diff/schema/hir_v1_original.proto
 ```
 
 (sha256 `7b2e8a8a992aaff516b66dbf0dfef8bad98244b6e19a423657a5cc0bbeb91b14`, el

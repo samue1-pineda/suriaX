@@ -50,7 +50,7 @@ for _p in (_V0_ROOT, _REPO_ROOT):
 # (ExpressionTooDeepError).
 sys.setrecursionlimit(10_000)
 
-from suriax_cli import main  # noqa: E402  (después del bootstrap de sys.path)
+from compiler.cli import main  # noqa: E402  (después del bootstrap de sys.path)
 
 __all__ = ["main"]
 

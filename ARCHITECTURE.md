@@ -24,7 +24,7 @@ compilador) y a LLVM (documentación, herramientas y pruebas).
 
 | Carpeta | Qué contiene |
 |---|---|
-| `compiler/` | El compilador de referencia (la V0, en Python), un paquete por responsabilidad: `suriax_lexer`, `suriax_parse`, `suriax_ast`, `suriax_sema`, `suriax_hir`, `suriax_linker`, `suriax_errors`, `suriax_htims`, `suriax_driver`, `suriax_cli` y `suriax_config`. La entrada es `compiler/main.py`. |
+| `compiler/` | El compilador de referencia (la V0, en Python), un paquete por responsabilidad: `compiler.lexer`, `compiler.parse`, `compiler.syntax`, `compiler.sema`, `compiler.hir`, `compiler.linker`, `compiler.errors`, `compiler.htims`, `compiler.driver`, `compiler.cli` y `compiler.config`. La entrada es `compiler/main.py`. |
 | `runtime/` | El intérprete del HIR, la memoria nativa y el puente a C++. |
 | `backend/` | La VM en C++: lector del HIR, MIR (`src/mir/`), VM (`src/vm/`) y la herramienta `suriax-hir`. |
 | `web/` | El target web (TypeScript): HIR → WIR → WebAssembly. |
@@ -96,24 +96,24 @@ dónde van los volcados, enseñarla en una página). El tooling se llama
 | | qué es | quién |
 |---|---|---|
 | **Compilador** | fuente -> artefactos | `compiler/suriax_{lexer,parse,ast,sema,hir,linker,errors,htims,driver}/`, `runtime/`, `backend/`, `web/`, `stdlib/` |
-| **suriniX** | todo lo que rodea a compilar | `tools/suri/` (el comando), `compiler/suriax_cli/` (argparse y formato de terminal), `compiler/suriax_config/` (el `.suriaX_config.yaml`, los logs, los volcados y la caché de build), `tools/playground/`, `tooling/` (el servidor de lenguaje y la extensión de VS Code, fuera del repositorio) |
+| **suriniX** | todo lo que rodea a compilar | `tools/suri/` (el comando), `compiler/cli/` (argparse y formato de terminal), `compiler/config/` (el `.suriaX_config.yaml`, los logs, los volcados y la caché de build), `tools/playground/`, `tooling/` (el servidor de lenguaje y la extensión de VS Code, fuera del repositorio) |
 
 **La dirección de la dependencia es una sola: suriniX conoce al compilador, y
 el compilador no conoce a suriniX.** Un compilador que sabe formatear para una
 terminal o que lee el yaml del proyecto no se puede embeber en un editor, en
-un servidor ni en otra herramienta sin arrastrar esas decisiones. `compiler/suriax_driver/`
+un servidor ni en otra herramienta sin arrastrar esas decisiones. `compiler/driver/`
 se queda del lado del compilador porque es su API —*el compilador como
 librería*—, no una herramienta sobre él.
 
 Hoy la frontera se cruza en **un solo sitio**, y está anotado como tal:
-`compiler/suriax_driver/pipeline/tooling_bridge.py` importa `config/` (el resto del
+`compiler/driver/pipeline/tooling_bridge.py` importa `config/` (el resto del
 paquete toma `compilerconfig` de ese archivo). Cerrarlo significa que el driver
 reciba la configuración ya cargada y un destino para sus volcados en vez de ir
 a buscarlos, que es el trabajo pendiente de la separación.
 
 Que no se cruce en ningún sitio más lo comprueba
 `test/unit/test_frontera_tooling.py` sobre el código fuente, igual que la
-frontera de `compiler/suriax_htims/` (que no puede importar `compiler/`). La lista de cruces
+frontera de `compiler/htims/` (que no puede importar `compiler/`). La lista de cruces
 conocidos solo puede ENCOGER: añadir uno nuevo rompe la prueba.
 
 ## El entrypoint: `cli/` y `driver/`
@@ -123,8 +123,8 @@ El compilador se invoca hoy por línea de comandos y mañana por suriniX
 
 | Paquete | Responsabilidad |
 |---------|-----------------|
-| [`compiler/suriax_cli/`](compiler/suriax_cli/) | Qué se pide (`argparse`), cómo se muestra (hechos a stdout, diagnósticos a stderr) y con qué código termina el proceso. |
-| [`compiler/suriax_driver/`](compiler/suriax_driver/) | El compilador **como librería**: compila y ejecuta sin terminal. `compile_source()` devuelve un `CompileResult` (métricas, artefactos, diagnósticos, tiempos) y no imprime nada; lo que quiera contar sale por un `Reporter` que pasa el llamador. |
+| [`compiler/cli/`](compiler/cli/) | Qué se pide (`argparse`), cómo se muestra (hechos a stdout, diagnósticos a stderr) y con qué código termina el proceso. |
+| [`compiler/driver/`](compiler/driver/) | El compilador **como librería**: compila y ejecuta sin terminal. `compile_source()` devuelve un `CompileResult` (métricas, artefactos, diagnósticos, tiempos) y no imprime nada; lo que quiera contar sale por un `Reporter` que pasa el llamador. |
 
 `compiler/main.py` solo prepara `sys.path` y cede el control. La frontera existe
 para que suriniX reutilice el pipeline entero en vez de invocar al proceso o
@@ -141,15 +141,15 @@ habría sido un segundo compilador que mantener sincronizado con este.
 
 | Fase | Entrada → Salida | Responsabilidad |
 |------|------------------|-----------------|
-| **HTIMS** | proyecto → `ExtensionSet` | Capa **previa al léxico**: descubre y valida las extensiones del proyecto (`extends.srcx` + `extensions:` del yaml) para que el vocabulario de hooks pueda declararlo el usuario. Vive en [compiler/suriax_htims/](compiler/suriax_htims/readme.md); no importa nada del frontend y nunca ejecuta el `.py` del usuario. |
+| **HTIMS** | proyecto → `ExtensionSet` | Capa **previa al léxico**: descubre y valida las extensiones del proyecto (`extends.srcx` + `extensions:` del yaml) para que el vocabulario de hooks pueda declararlo el usuario. Vive en [compiler/htims/](compiler/htims/readme.md); no importa nada del frontend y nunca ejecuta el `.py` del usuario. |
 | **source_reader** | bytes → `str` Unicode | Decodifica UTF-8 (una vez), normaliza saltos de línea. No tokeniza. |
 | **Lexer** | `str` → `list[Token]` | Tokeniza en una pasada; salta comentarios; reconoce f-strings (`f"..."`, única forma con interpolación) y el bloque crudo `#extern cpp{}`. Termina en `EOF`. Recupera ante caracteres inválidos en vez de abortar. |
 | **Parser** | `list[Token]` → AST | Descenso recursivo + Pratt para expresiones. Recuperación en modo pánico: ante un error anota y resincroniza, así un fallo no oculta los demás. |
 | **AST-tipado** | AST → AST con tipos | Anota el `restype` de **toda** expresión (sistema **estático, fuerte y nominal**). |
 | **Semántica** | AST-tipado → AST validado | Símbolos y scopes, visibilidad, reglas de punteros y `mutable`/`const`, move-semantics, enlace de hooks, resolución de librerías `.libsrx`. |
-| **HIR (protobuf)** | AST validado → `.phir` | Representación intermedia **serializada**, frontera única hacia todos los backends. Ver [docs/source/internals/hir.md](docs/source/internals/hir.md) y [PROTOBUF_BRIDGE.md](compiler/suriax_hir/PROTOBUF_BRIDGE.md). |
+| **HIR (protobuf)** | AST validado → `.phir` | Representación intermedia **serializada**, frontera única hacia todos los backends. Ver [docs/source/internals/hir.md](docs/source/internals/hir.md) y [PROTOBUF_BRIDGE.md](compiler/hir/PROTOBUF_BRIDGE.md). |
 
-El **linker de librerías** (`compiler/suriax_linker/`) resuelve `#import`/`#from`
+El **linker de librerías** (`compiler/linker/`) resuelve `#import`/`#from`
 contra archivos `.libsrx` y paquetes, con caché por ruta. Cada unidad compila
 a **su propio `.phir`**; el módulo principal solo las referencia.
 
@@ -321,7 +321,7 @@ lo **rechaza** (`WEB001`): no hay toolchain C++ en el navegador.
 
 ## `compilerconfig` y la selección de target
 
-`compiler/suriax_config/compilerconfig.py` es transversal a la compilación:
+`compiler/config/compilerconfig.py` es transversal a la compilación:
 
 - detecta plataforma, dependencias opcionales (pyyaml, protobuf, pybind11) y
   el toolchain de C++ que usa `#extern cpp{}`. LLVM no se detecta: no forma
@@ -336,14 +336,14 @@ Cada fase tiene su familia de códigos estables (`CFGxxx`, `EXTxxx`,
 `LEXxxx`, `PARxxx`, `ASTxxx`, `SEMxxx`, `HIRxxx`, `RTxxx`, `EXCxxx`,
 `VMxxx`, `WEBxxx`, `ICE000`; el catálogo completo está en
 [errors.rst](docs/source/errors.rst)). Los del frontend viven bajo
-`compiler/suriax_errors/`, todos derivados de `CompilerError`. Ninguna fase lanza
+`compiler/errors/`, todos derivados de `CompilerError`. Ninguna fase lanza
 por construcciones del programa: **acumulan** diagnósticos con posición y los
 devuelven, de modo que una compilación reporta todo lo que está mal de una
 vez. `--emit-diagnostics` los expone en JSON para el editor.
 
 Un fallo **del compilador** —una excepción que ninguna fase esperaba— no es
 un diagnóstico del programa y no se mezcla con ellos: es `ICE000`
-([`InternalCompilerError`](compiler/suriax_errors/InternalCompilerError.py)). El
+([`InternalCompilerError`](compiler/errors/InternalCompilerError.py)). El
 driver lo lanza con la fase en la que ocurrió y la excepción original
 encadenada; la CLI lo muestra como un traceback de Python seguido de la fase y
 el archivo, y termina con el código **6** (distinto del `1` de "el programa

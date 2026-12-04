@@ -156,7 +156,7 @@ def test_los_archivos_de_la_extension_estan_al_dia():
 
 
 def test_la_extension_reconoce_los_archivos_de_suriaX():
-    from suriax_ast.lang_info import build_language_info
+    from compiler.syntax.lang_info import build_language_info
 
     info = build_language_info()
     manifiesto = _leer("package.json")
@@ -209,7 +209,7 @@ def test_la_extension_se_genero_con_el_lang_info_del_compilador():
     """El cliente compara esta versión con la que anuncia el servidor: si
     alguien instala una extensión vieja contra un compilador nuevo, se le
     dice que los colores pueden no coincidir."""
-    from suriax_ast.lang_info import LANG_INFO_VERSION
+    from compiler.syntax.lang_info import LANG_INFO_VERSION
 
     assert _leer("package.json")["suriax"] == {"langInfoVersion": LANG_INFO_VERSION}
 
@@ -264,7 +264,7 @@ def test_las_banderas_que_la_extension_anuncia_son_las_que_el_depurador_acepta()
     la terminal. La extensión las NOMBRA en su ayuda: si anunciara una que el
     depurador rechaza, o callara una que acepta, la ayuda mentiría."""
     import generar
-    from suriax_cli.depurar import banderas
+    from compiler.cli.depurar import banderas
 
     propiedades = _leer("package.json")["contributes"]["debuggers"][0][
         "configurationAttributes"]["launch"]["properties"]
@@ -276,7 +276,7 @@ def test_las_banderas_que_la_extension_anuncia_son_las_que_el_depurador_acepta()
     for bandera in generar.BANDERAS_AL_DEPURAR:
         banderas(programa, [bandera])               # no lanza: se acepta
     # y TODA bandera del compilador que no está en la lista se rechaza
-    from suriax_cli.args import build_parser
+    from compiler.cli.args import build_parser
     del_compilador = {opcion for accion in build_parser()._actions
                       for opcion in accion.option_strings
                       if opcion.startswith("--") and opcion not in ("--help", "--version")}
@@ -308,7 +308,7 @@ def test_cada_archivo_que_el_manifiesto_nombra_existe():
 
 
 def test_los_fragmentos_son_los_del_compilador():
-    from suriax_ast.lang_info import build_language_info
+    from compiler.syntax.lang_info import build_language_info
 
     del_compilador = build_language_info()["snippets"]
     fragmentos = _leer(os.path.join("snippets", "suriax.json"))
@@ -389,7 +389,7 @@ def test_la_gramatica_colorea_cada_token_como_lo_clasifica_el_lexer():
     """Sobre TODO el suriaX del repositorio: la librería estándar, el
     compilador V1 y los programas de prueba. Un resaltador que decide por su
     cuenta acaba pintando ``move`` como un nombre."""
-    from suriax_ast.lang_info import build_language_info
+    from compiler.syntax.lang_info import build_language_info
 
     categorias = build_language_info()["token_categories"]
     gramatica = _gramatica()

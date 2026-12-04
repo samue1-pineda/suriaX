@@ -1,9 +1,9 @@
 // Aritmetica de la VM con la semantica del interprete: enteros de ancho fijo, binary32/16, division truncada y el texto de un flotante. Todo inline: lo usa el bucle de despacho.
 #pragma once
 
-#include "suriax/mir/vm.hpp"
-#include "suriax/mir/externo.hpp"
-#include "suriax/mir/rutas.hpp"
+#include "mir/vm.hpp"
+#include "mir/externo.hpp"
+#include "mir/rutas.hpp"
 
 #include <algorithm>
 #include <charconv>
