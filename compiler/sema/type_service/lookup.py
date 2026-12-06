@@ -70,7 +70,7 @@ def lookup_type_path(name: str, scope: Scope) -> TypeLookupResult:
         if nxt is None:
             return TypeLookupResult(
                 TypeLookup.NO_MEMBER, owner=".".join(parts[:i]), missing=part,
-                available=_type_names(members),
+                available=_equality._type_names(members),
             )
         current = nxt
 
@@ -121,3 +121,6 @@ def _type_by_canonical(members: Dict[str, Symbol], name: str,
             if hallado is not None:
                 return hallado
     return None
+
+
+from . import equality as _equality  # noqa: E402  (al final: el ciclo se cierra con el módulo ya completo)

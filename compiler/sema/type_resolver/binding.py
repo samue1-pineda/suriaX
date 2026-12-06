@@ -85,7 +85,7 @@ class TypeBindingMixin:
         if t.inner is None:
             return t
         return Type(t.kind, name=t.name, mut=t.mut, args=t.args,
-                    inner=TypeBinder._recanonicalize(t.inner, canonical))
+                    inner=_binder.TypeBinder._recanonicalize(t.inner, canonical))
 
     @staticmethod
     def _wrap(t: Type, escrito: ast.TypeExpr) -> Type:
@@ -149,3 +149,6 @@ class TypeBindingMixin:
         canonical = type_service.canonical_name(symbol, t.name)
         if canonical != t.name:
             node.restype = Type(TypeKind.NOMINAL, name=canonical)
+
+
+from . import binder as _binder  # noqa: E402  (al final: el ciclo se cierra con el módulo ya completo)

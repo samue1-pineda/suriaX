@@ -4,9 +4,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from compiler.syntax.types_ast import Type
-from typing import Dict, List, Optional, Union
+from typing import Dict, List, Optional, TYPE_CHECKING, Union
 from .base import Expression, Statement, TypeExpr
 from .drops import Drop
+
+if TYPE_CHECKING:
+    from .decl_functions import TypeBound
+    from .directives import FromDirective, ImportDirective
 
 
 @dataclass(slots=True)

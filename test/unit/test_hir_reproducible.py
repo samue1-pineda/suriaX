@@ -79,7 +79,6 @@ def test_dos_procesos_emiten_los_mismos_bytes():
     """La garantía de verdad: compilar el mismo programa en dos procesos
     distintos produce artefactos idénticos. Es lo que hace comparables los
     golden del backend web y lo que permite cachear un build por hash."""
-    import hashlib
     import subprocess
     import textwrap
 

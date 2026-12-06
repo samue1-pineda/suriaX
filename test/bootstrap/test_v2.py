@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(_AQUI))
 from helpers import omitir, vm_sanitizada  # noqa: E402
 import test_bootstrap_v1 as bv1  # noqa: E402
 from test_bootstrap_v1 import (_CORPUS, _MAIN, _PROYECTOS, _REPO, _STDLIB,  # noqa: E402
-                               _comparar, _comparar_proyecto, _correr, _igual, _v1)
+                               _comparar, _comparar_proyecto, _correr, _v1)
 from test_diagnosticos_v1 import comparar_diagnosticos  # noqa: E402
 
 _estado: dict = {}

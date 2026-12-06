@@ -63,5 +63,8 @@ def _fixed(x: float, precision: int) -> str:
 
 
 def _signed(x: int) -> int:
-    x &= _M64
+    x &= _hashing._M64
     return x - (1 << 64) if x >> 63 else x
+
+
+from . import hashing as _hashing  # noqa: E402  (al final: el ciclo se cierra con el módulo ya completo)

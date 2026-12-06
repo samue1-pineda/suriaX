@@ -68,7 +68,7 @@ def test_cadena_muy_larga():
 
 
 def test_muchas_interpolaciones_en_una_fstring():
-    parts = "".join(f"{{a}}" for _ in range(500))
+    parts = "".join("{a}" for _ in range(500))
     src = f'fn f() -> void {{ var int a = 1; var str s = f"{parts}"; }};'
     _, _, errors = analyze(src)
     assert not errors, errors[:3]
@@ -258,7 +258,6 @@ def test_anidamiento_semantico_degrada_a_diagnostico():
     """Sin margen de pila, la Semántica reporta SEM017 en vez de reventar. Un
     programa ya no lo alcanza (antes es ``PAR025``): se prueba con un árbol
     que el parser no habría entregado."""
-    from compiler.syntax import ast_nodes as ast
     from compiler.parse.typed_ast import resolve_types
     from compiler.sema import analyze as semantic_analyze
 

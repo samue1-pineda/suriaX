@@ -26,8 +26,3 @@ class TypeBinder(TypeBindingMixin, TypeChecksMixin):
         """Olvida lo cacheado al entrar o salir de un scope con tipos propios:
         un tipo local no puede sobrevivir a su bloque."""
         self.seen.clear()
-
-
-# 'binding' lo usa en ejecución y no puede importarlo sin un ciclo
-from . import binding as _binding_module  # noqa: E402
-_binding_module.TypeBinder = TypeBinder

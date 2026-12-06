@@ -1,4 +1,9 @@
-import json, subprocess, sys, threading, queue, os
+import json
+import subprocess
+import sys
+import threading
+import queue
+import os
 prog = os.path.abspath(sys.argv[1])
 p = subprocess.Popen([sys.executable, "compiler/main.py", "--dap"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 q = queue.Queue()
@@ -19,6 +24,6 @@ while True:
     m = q.get(timeout=60)
     if m is None: break
     if m.get("type") == "event": print("evento:", m["event"], (m.get("body") or {}).get("reason", ""), (m.get("body") or {}).get("output", "").strip()[:120])
-    if m.get("event") == "stopped": manda("disconnect"); 
+    if m.get("event") == "stopped": manda("disconnect")
     if m.get("event") in ("terminated", "exited") : break
 manda("disconnect"); p.wait(timeout=30)

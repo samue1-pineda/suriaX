@@ -83,7 +83,7 @@ class _Emitter(SymbolsEmitMixin, TypesEmitMixin, DeclarationsEmitMixin, Statemen
 
     def emit_module(self, program: ast.Program, table: SymbolTable):
         module = self.pb.Module(
-            schema_version=SCHEMA_VERSION, source_file=self.source_file,
+            schema_version=_api.SCHEMA_VERSION, source_file=self.source_file,
         )
         # entrada 0 = "sin tipo": coincide con el default de proto3
         self._types = module.types
@@ -95,3 +95,6 @@ class _Emitter(SymbolsEmitMixin, TypesEmitMixin, DeclarationsEmitMixin, Statemen
                 continue
             self._emit_decl(item, module.items.add())
         return module
+
+
+from . import api as _api  # noqa: E402  (al final: el ciclo se cierra con el módulo ya completo)

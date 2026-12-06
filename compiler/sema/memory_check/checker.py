@@ -18,8 +18,3 @@ class _PropiedadChecker(StatementsCheckMixin, ExpressionsCheckMixin, MarksMixin)
     def __init__(self, ctx: SemanticContext, fn_locals: Dict[str, Symbol]) -> None:
         self.ctx = ctx
         self.locals = fn_locals
-
-
-# 'expressions' lo usa en ejecución y no puede importarlo sin un ciclo
-from . import expressions as _expressions_module  # noqa: E402
-_expressions_module._PropiedadChecker = _PropiedadChecker

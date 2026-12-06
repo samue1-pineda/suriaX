@@ -71,8 +71,11 @@ def _type_param(cursor: Cursor) -> str:
 def parse_type_args(cursor: Cursor, ctx: ParserContext) -> list[ast.TypeExpr]:
     """``type_args = "<" type { "," type } ">"``; el llamador ya decidió que no es una comparación."""
     cursor.expect(TokenType.LESS)
-    args = [parse_type(cursor, ctx)]
+    args = [_base_type.parse_type(cursor, ctx)]
     while cursor.match(TokenType.COMMA):
-        args.append(parse_type(cursor, ctx))
+        args.append(_base_type.parse_type(cursor, ctx))
     cursor.expect(TokenType.GREATER)
     return args
+
+
+from . import base_type as _base_type  # noqa: E402  (al final: el ciclo se cierra con el módulo ya completo)

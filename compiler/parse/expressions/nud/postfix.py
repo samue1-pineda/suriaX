@@ -13,7 +13,7 @@ from .struct_literal import _struct_literal, _struct_literals_allowed
 
 def parse_postfix(cursor: Cursor, ctx: ParserContext) -> ast.Expression:
     """``postfix = ( primary | struct_literal ) { "." IDENTIFIER | "(" [arg_list] ")" | "[" expression "]" }``."""
-    expr = parse_primary(cursor, ctx)
+    expr = _primary.parse_primary(cursor, ctx)
     if expr.__class__ is ast.Lambda:
         # una lambda no lleva sufijos: solo vale como argumento, y en la forma
         # corta el sufijo ya lo consumió su cuerpo
@@ -85,7 +85,4 @@ def parse_postfix(cursor: Cursor, ctx: ParserContext) -> ast.Expression:
             return expr
 
 
-# nombres que otros archivos del paquete usan al ejecutar y no pueden importar
-# al cargar sin formar un ciclo
-from . import unary as _unary_module  # noqa: E402
-_unary_module.parse_postfix = parse_postfix
+from . import primary as _primary  # noqa: E402  (al final: el ciclo se cierra con el módulo ya completo)

@@ -61,13 +61,13 @@ def definidos_coff(contenido: bytes) -> List[str]:
 
 def _build(fuente: str, destino_dir: str, flags: List[str],
                compilador: Optional[str],
-               nombres: Optional[List[str]] = None) -> Report:
+               nombres: Optional[List[str]] = None) -> _binding.Report:
     """Escribe el ``.cpp`` y lo compila a una biblioteca compartida, salvo que no haya cambiado.
 
     ``nombres`` son los prototipos del programa: con la ABI de MSVC son lo que
     se exporta (ver :func:`definidos_coff`).
     """
-    report = Report()
+    report = _binding.Report()
     if compilador is None:
         report.error = (
             "no hay compilador de C++ que usar: escribe uno en "
@@ -126,3 +126,6 @@ def _build(fuente: str, destino_dir: str, flags: List[str],
         return report
     report.biblioteca = so
     return report
+
+
+from . import binding as _binding  # noqa: E402  (al final: el ciclo se cierra con el módulo ya completo)

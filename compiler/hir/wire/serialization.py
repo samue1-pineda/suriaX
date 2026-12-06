@@ -95,7 +95,7 @@ class SerializationMixin:
             clase = esq.kind_of(desc.type)
             if clase == "message":
                 largo, pos = _read_varint(datos, pos)
-                hijo = Message(desc.type, esq, dueno=None)
+                hijo = _message.Message(desc.type, esq, dueno=None)
                 hijo._read_fields(datos, pos, pos + largo)
                 pos += largo
                 if desc.repeated:
@@ -123,3 +123,6 @@ class SerializationMixin:
             else:
                 self._valores[desc.name] = valor
                 self._marcar_oneof(desc)
+
+
+from . import message as _message  # noqa: E402  (al final: el ciclo se cierra con el módulo ya completo)

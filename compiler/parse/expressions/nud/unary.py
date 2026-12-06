@@ -34,4 +34,7 @@ def parse_unary(cursor: Cursor, ctx: ParserContext) -> ast.Expression:
             return ast.Literal(ln=tok.ln, col=tok.col, value=-operand.value,
                                literal_kind=operand.literal_kind)
         return ast.UnaryOp(ln=tok.ln, col=tok.col, operator=operator, operand=operand)
-    return parse_postfix(cursor, ctx)
+    return _postfix.parse_postfix(cursor, ctx)
+
+
+from . import postfix as _postfix  # noqa: E402  (al final: el ciclo se cierra con el módulo ya completo)

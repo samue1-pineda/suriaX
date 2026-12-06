@@ -22,8 +22,3 @@ def _fnv1a(datos: bytes) -> int:
     for b in datos:
         h = ((h ^ b) * 0x100000001B3) & _M64
     return _signed(h)
-
-
-# 'formatting' usa estos nombres al ejecutar y no puede importarlos sin un ciclo
-from . import formatting as _formatting_module  # noqa: E402
-_formatting_module._M64 = _M64

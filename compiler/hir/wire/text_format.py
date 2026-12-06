@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Any, List
+from typing import Any, List, TYPE_CHECKING
 from ..schema import DEFAULTS
+
+if TYPE_CHECKING:
+    from .message import Message
 
 
 _ESCAPES = {

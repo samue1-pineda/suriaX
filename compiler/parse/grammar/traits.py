@@ -23,7 +23,6 @@ try:
 except ImportError:  # pragma: no cover - ejecucion directa
     from compiler.syntax import ast_nodes as ast  # type: ignore
     from t_types import TokenType  # type: ignore
-    import ParseError  # type: ignore
 
 from ..context import ParserContext
 from ..cursor import Cursor

@@ -1,4 +1,11 @@
-import json, subprocess, sys, threading, queue, os, time, pathlib
+import json
+import subprocess
+import sys
+import threading
+import queue
+import os
+import time
+import pathlib
 f = os.path.abspath(sys.argv[1]); uri = pathlib.Path(f).as_uri(); txt = open(f, encoding="utf-8").read()
 p = subprocess.Popen([sys.executable, "compiler/main.py", "--lsp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 q = queue.Queue()

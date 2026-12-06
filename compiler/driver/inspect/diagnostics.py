@@ -117,9 +117,3 @@ def emit_diagnostics(path: str, *, from_stdin: bool = False,
             "phase": "internal"})
 
     return _emit({"file": path, "diagnostics": diagnostics})
-
-
-# 'index' necesita estos nombres al ejecutar y no puede importarlos al
-# cargar sin formar un ciclo
-from . import index as _index_module  # noqa: E402
-_index_module.emit_diagnostics = emit_diagnostics

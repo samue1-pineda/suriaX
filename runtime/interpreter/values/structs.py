@@ -31,7 +31,7 @@ def _field_repr(value: Any) -> str:
         return '"' + value.replace("\\", "\\\\").replace('"', '\\"') \
             .replace("\n", "\\n").replace("\t", "\\t").replace("\r", "\\r") \
             .replace("\0", "\\0") + '"'
-    return format_value(value)
+    return _formatting.format_value(value)
 
 
 def copy_on_bind(value: Any) -> Any:
@@ -46,8 +46,8 @@ def copy_on_bind(value: Any) -> Any:
             {name: Cell(_copy_field(cell.value), name=name)
              for name, cell in value.fields.items()},
         )
-    if isinstance(value, EnumValue) and value.fields:
-        return EnumValue(value.enum_name, value.variant,
+    if isinstance(value, _enums.EnumValue) and value.fields:
+        return _enums.EnumValue(value.enum_name, value.variant,
                          [Cell(_copy_field(c.value), name=c.name)
                           for c in value.fields])
     return value
@@ -63,3 +63,7 @@ def _copy_field(value: Any) -> Any:
             destino.state = origen.state
         return copia
     return copy_on_bind(value)
+
+
+from . import enums as _enums  # noqa: E402  (al final: el ciclo se cierra con el módulo ya completo)
+from . import formatting as _formatting  # noqa: E402

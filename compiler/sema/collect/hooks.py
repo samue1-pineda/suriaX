@@ -186,9 +186,3 @@ def _returned_literal(fn: ast.FunctionDecl) -> Optional[int]:
     if isinstance(valor, ast.Literal) and valor.literal_kind == "int":
         return signo * valor.value
     return None
-
-
-# 'functions' los usa en ejecución y no puede importarlos sin un ciclo
-from . import functions as _functions_module  # noqa: E402
-_functions_module._collect_dunder = _collect_dunder
-_functions_module._collect_hook = _collect_hook

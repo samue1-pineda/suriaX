@@ -23,12 +23,12 @@ def to_schema_v1(module):
     def desplegar(msg, id_campo: str, inline: str, repetido: bool) -> None:
         if repetido:
             for tid in getattr(msg, id_campo):
-                getattr(msg, inline).add().CopyFrom(_from_pool(pool, tid))
+                getattr(msg, inline).add().CopyFrom(_normalize._from_pool(pool, tid))
             msg.ClearField(id_campo)
             return
         tid = getattr(msg, id_campo)
         if tid:
-            getattr(msg, inline).CopyFrom(_from_pool(pool, tid))
+            getattr(msg, inline).CopyFrom(_normalize._from_pool(pool, tid))
         msg.ClearField(id_campo)
 
     for decl in copia.items:
@@ -36,3 +36,6 @@ def to_schema_v1(module):
     copia.ClearField("types")
     copia.schema_version = SCHEMA_V1
     return copia
+
+
+from . import normalize as _normalize  # noqa: E402  (al final: el ciclo se cierra con el módulo ya completo)

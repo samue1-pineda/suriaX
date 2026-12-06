@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import os
 import re
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional
 
 #: tipos escalares y su forma en el wire (ver ``wire/``).
 SCALARS: Dict[str, str] = {

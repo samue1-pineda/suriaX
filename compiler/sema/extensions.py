@@ -14,7 +14,6 @@ try:
     from compiler.syntax.types_ast import Type
     from compiler.errors.error import CompilerError
 except ImportError:  # pragma: no cover - ejecucion directa
-    from compiler.syntax import ast_nodes as ast  # type: ignore
     from compiler.syntax.types_ast import Type  # type: ignore
     from error import CompilerError  # type: ignore
 

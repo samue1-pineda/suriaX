@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 from ..schema import Schema
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .message import Message
 
 
 class _Repeated(list):
@@ -56,7 +60,7 @@ class RepeatedMessage(_Repeated):
         self._dueno = dueno
 
     def add(self) -> "Message":
-        hijo = Message(self._tipo, self._esquema, dueno=None)
+        hijo = _message.Message(self._tipo, self._esquema, dueno=None)
         self.append(hijo)
         return hijo
 
@@ -80,6 +84,9 @@ class MapField(dict):
     def __getitem__(self, clave: str) -> "Message":
         if clave not in self:
             self._dueno._marcar()
-            super().__setitem__(clave, Message(self._tipo, self._esquema,
+            super().__setitem__(clave, _message.Message(self._tipo, self._esquema,
                                                dueno=None))
         return super().__getitem__(clave)
+
+
+from . import message as _message  # noqa: E402  (al final: el ciclo se cierra con el módulo ya completo)

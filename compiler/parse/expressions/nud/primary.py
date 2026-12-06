@@ -42,9 +42,3 @@ PRIMARY_HANDLERS: Dict[TokenType, Callable[[Cursor, ParserContext], ast.Expressi
     TokenType.MOVE: _move,
     TokenType.LAMBDA: _lambda,
 }
-
-
-# nombres que otros archivos del paquete usan al ejecutar y no pueden importar
-# al cargar sin formar un ciclo
-from . import postfix as _postfix_module  # noqa: E402
-_postfix_module.parse_primary = parse_primary

@@ -1,4 +1,9 @@
-import json, subprocess, sys, threading, queue, os
+import json
+import subprocess
+import sys
+import threading
+import queue
+import os
 prog = os.path.abspath(sys.argv[1]); linea = int(sys.argv[2]); flags = sys.argv[3:]
 p = subprocess.Popen([sys.executable, "compiler/main.py", "--dap"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 q = queue.Queue()
@@ -26,7 +31,7 @@ manda("configurationDone")
 st = espera(lambda m: m.get("event") == "stopped"); print("stopped:", st["body"].get("reason"))
 s = manda("stackTrace", {"threadId": 1}); r = espera(lambda m: m.get("request_seq") == s); print("frames:", [f["name"] for f in r["body"]["stackFrames"]])
 fid = r["body"]["stackFrames"][0]["id"]
-for e in sys_exprs if False else ["a", "b", "a + 1"]:
+for e in ["a", "b", "a + 1"]:
     s = manda("evaluate", {"expression": e, "frameId": fid, "context": "watch"}); r = espera(lambda m: m.get("request_seq") == s)
     print(f"evaluate {e!r}:", r.get("success"), r.get("body"), r.get("message"))
 s = manda("setVariable", {"variablesReference": 1, "name": "a", "value": "5"}); r = espera(lambda m: m.get("request_seq") == s); print("setVariable:", r.get("success"), r.get("message"))

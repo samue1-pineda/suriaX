@@ -136,8 +136,3 @@ def bind(image, *, dumps_dir: str, config: Optional[dict] = None) -> Report:
         intrinsics.register(fn.name, _wrap(simbolo, params, resultado))
         report.ligados.append(fn.name)
     return report
-
-
-# 'build' usa 'Report' al ejecutar y no puede importarlo sin un ciclo
-from . import build as _build_module  # noqa: E402
-_build_module.Report = Report

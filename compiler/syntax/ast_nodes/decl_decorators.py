@@ -4,9 +4,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from compiler.syntax.types_ast import Type
-from typing import Dict, List, Optional, Union
+from typing import Dict, List, Optional, TYPE_CHECKING, Union
 from .base import ASTNode, Declaration, TypeExpr
 from .decl_functions import FunctionDecl
+
+if TYPE_CHECKING:
+    from .decl_functions import TypeBound
+    from .decl_types import EnumDecl, StructDecl
 
 
 @dataclass(slots=True)

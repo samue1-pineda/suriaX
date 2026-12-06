@@ -9,7 +9,6 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from helpers import analyze, typed  # noqa: E402
-from compiler.syntax import ast_nodes as ast  # noqa: E402
 from compiler.syntax.types_ast import PRIMITIVE_TYPES, TypeKind  # noqa: E402
 from compiler.sema.hooks import HookKind  # noqa: E402
 from compiler.sema.symbol_table import SymbolKind  # noqa: E402

@@ -225,7 +225,6 @@ def test_un_programa_con_solo_avisos_emite_su_hir():
     ``match`` no exhaustivo (SEM030) avisa y el artefacto se emite igual."""
     import os
     import sys
-    import tempfile
 
     repo = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
     if repo not in sys.path:

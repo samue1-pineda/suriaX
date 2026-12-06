@@ -275,7 +275,7 @@ def _ejecutar_web(major: int, phir_path: str, *, backend: str) -> tuple[str, int
         if line.strip() and not line.startswith(("[wasm] main()", "[js] main()"))
     ]
     assert not ruido, (
-        f"el target web no ejecutó el programa:\n" + "\n".join(ruido))
+        "el target web no ejecutó el programa:\n" + "\n".join(ruido))
     return result.stdout, result.returncode
 
 

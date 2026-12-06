@@ -117,11 +117,3 @@ def _parse_error_inner(cursor: Cursor, ctx: ParserContext):
     if cursor.peek().type in _TYPE_STARTERS:
         return parse_type(cursor, ctx)
     return None
-
-
-# nombres que otros archivos del paquete usan al ejecutar y no pueden importar
-# al cargar sin formar un ciclo
-from . import type_params as _type_params_module  # noqa: E402
-_type_params_module.parse_type = parse_type
-from . import function_type as _function_type_module  # noqa: E402
-_function_type_module.parse_type = parse_type

@@ -73,8 +73,3 @@ class EnumValue:
 
     def __repr__(self) -> str:
         return f"{self.variant}({', '.join(repr(f) for f in self.fields)})"
-
-
-# 'structs' usa EnumValue al ejecutar y no puede importarlo sin un ciclo
-from . import structs as _structs_module  # noqa: E402
-_structs_module.EnumValue = EnumValue

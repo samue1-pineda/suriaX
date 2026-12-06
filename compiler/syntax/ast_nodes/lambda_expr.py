@@ -4,8 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from compiler.syntax.types_ast import Type
-from typing import List, Optional
+from typing import List, Optional, TYPE_CHECKING
 from .base import Expression, TypeExpr
+
+if TYPE_CHECKING:
+    from .decl_functions import Parameter
+    from .stmt_bindings import Block
 
 
 @dataclass(slots=True)

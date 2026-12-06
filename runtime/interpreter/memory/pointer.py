@@ -7,7 +7,7 @@ RT002); ``FREED`` (cualquier acceso es RT003).
 from __future__ import annotations
 
 from enum import Enum, auto
-from typing import Any, Optional
+from typing import Any
 
 from ..errors import (
     DoubleMoveError, UseAfterFreeError, UseAfterMoveError,

@@ -9,7 +9,7 @@ class _Narrator:
     """Lo que el compilador cuenta mientras compila, para la consola del
     editor: los diagnósticos van a ``stderr``, lo demás no hace falta."""
 
-    def __init__(self, adaptador: Adaptador) -> None:
+    def __init__(self, adaptador: _adapter.Adaptador) -> None:
         self._adaptador = adaptador
 
     def _dice(self, texto: str) -> None:
@@ -29,3 +29,6 @@ class _Narrator:
             severidad = getattr(error, "severity", "critical")
             self._dice(f"  [{severidad}] {error.code}: {error.message}  "
                        f"({error.loc})")
+
+
+from . import adapter as _adapter  # noqa: E402  (al final: el ciclo se cierra con el módulo ya completo)

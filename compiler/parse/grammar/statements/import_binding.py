@@ -25,10 +25,3 @@ def _parse_import_binding(cursor: Cursor, ctx: ParserContext, start_tok, qualifi
     source = parse_import_dir(cursor, ctx) if directive_name == "import" else parse_from_dir(cursor, ctx)
     return ast.ImportBinding(ln=start_tok.ln, col=start_tok.col, qualifier=qualifier,
                               name=name_tok.lexeme, source=source)
-
-
-# nombres que otros archivos del paquete usan al ejecutar y no pueden importar
-# al cargar sin formar un ciclo
-from . import var_decl as _var_decl_module  # noqa: E402
-_var_decl_module._looks_like_import_binding = _looks_like_import_binding
-_var_decl_module._parse_import_binding = _parse_import_binding

@@ -7,7 +7,7 @@ from typing import Dict, List, Optional, Tuple
 from ..hooks import HookKind
 from .kinds import ScopeKind
 from .scope import Scope
-from .symbol import Symbol
+from .symbol import Symbol, TraitSig
 
 
 class SymbolTable:

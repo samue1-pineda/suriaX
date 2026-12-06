@@ -81,7 +81,6 @@ def test_both_forms_parse_into_one_node_with_a_block_body():
 
 
 def test_a_short_void_lambda_is_its_expression_alone():
-    from compiler.syntax import ast_nodes as ast
     program, errors, lex_errors = parse(_main(
         "    each(lambda (int x) -> void: show(x));",
         before="fn each(fn(int) -> void f) -> void { f(1); }\n"

@@ -66,7 +66,6 @@ def _token_categories() -> Dict[str, str]:
     Además de las de keyword: ``literal`` (los ``*_LIT`` salvo la cadena),
     ``string``, ``name``, ``comment``, ``punctuation``, ``operator`` y ``meta``.
     """
-    from ..t_types import TokenType as _TT  # el mismo módulo, ya importado
 
     delimitadores = {"L_PAREN", "R_PAREN", "L_BRACE", "R_BRACE", "L_BRACKET",
                      "R_BRACKET", "SEMICOLON", "COMMA", "DOT", "COLON", "ARROW"}

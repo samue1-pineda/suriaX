@@ -10,7 +10,6 @@ from typing import List, Optional
 
 def _cpp_standard() -> str:
     """El estándar de C++ del proyecto: ``CXX_STANDARD`` de ``version.py``, el mismo que lee CMake."""
-    import sys
     # la raíz del repositorio, tres niveles arriba
     raiz = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     if raiz not in sys.path:

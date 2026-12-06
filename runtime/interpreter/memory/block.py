@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Any
 
 from ..errors import IndexOutOfRangeError, MemoryLimitError
 from .pointer import Cell

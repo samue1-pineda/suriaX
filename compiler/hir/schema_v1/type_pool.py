@@ -35,10 +35,3 @@ def with_type_pool(module):
     copia = load_hir_pb2().Module()
     copia.ParseFromString(serialize(module))
     return normalize_v1(copia)
-
-
-# 'normalize' necesita _mix y type_key al ejecutar y no puede importarlos al
-# cargar sin formar un ciclo.
-from . import normalize as _normalize_module  # noqa: E402
-_normalize_module._mix = _mix
-_normalize_module.type_key = type_key

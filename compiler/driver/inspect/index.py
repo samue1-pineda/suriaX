@@ -18,7 +18,7 @@ def emit_index(path: str, *, from_stdin: bool = False,
     vacio = {"index_version": INDEX_VERSION, "symbols": [],
              "references": [], "members": {}}
     estado: dict = {}
-    payload = emit_diagnostics(path, from_stdin=from_stdin, source=source,
+    payload = _diagnostics.emit_diagnostics(path, from_stdin=from_stdin, source=source,
                                _estado=estado)
     if "table" not in estado:
         payload.update(vacio)
@@ -37,3 +37,6 @@ def emit_index(path: str, *, from_stdin: bool = False,
             "phase": "index", "file": path})
         payload.update(vacio)
     return payload
+
+
+from . import diagnostics as _diagnostics  # noqa: E402  (al final: el ciclo se cierra con el módulo ya completo)

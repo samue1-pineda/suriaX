@@ -113,9 +113,3 @@ def formato_valido(formato: str) -> bool:
     """¿``formato`` cumple ``[0][ancho][.precision][tipo]``? Si el tipo del valor lo admite lo decide la semántica."""
     import re
     return re.fullmatch(FORMAT_SPEC, formato) is not None
-
-
-# nombres que otros archivos del paquete usan al ejecutar y no pueden importar
-# al cargar sin formar un ciclo
-from . import literals as _literals_module  # noqa: E402
-_literals_module._parse_interp = _parse_interp

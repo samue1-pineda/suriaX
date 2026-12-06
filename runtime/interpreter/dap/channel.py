@@ -1,6 +1,10 @@
 """El canal con el editor: el fin pedido y la salida del programa hacia la consola del editor."""
 
 from __future__ import annotations
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .adapter import Adaptador
 
 
 

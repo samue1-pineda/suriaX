@@ -38,7 +38,7 @@ class ExpressionsCheckMixin:
             body_dead = dict(muertos)
             for param in expr.params:
                 _revive(body_dead, param.name)
-            checker = _PropiedadChecker(self.ctx,
+            checker = _checker._PropiedadChecker(self.ctx,
                                         self.ctx.fn_locals.get(id(expr), {}))
             checker.check_block(expr.body.statements, body_dead)
             return
@@ -80,3 +80,6 @@ class ExpressionsCheckMixin:
                         self.check_expr(item, muertos)
             elif isinstance(child, ast.ASTNode):
                 self.check_expr(child, muertos)
+
+
+from . import checker as _checker  # noqa: E402  (al final: el ciclo se cierra con el módulo ya completo)

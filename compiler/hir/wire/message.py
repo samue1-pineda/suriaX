@@ -134,13 +134,3 @@ class Message(SerializationMixin):
                 if hermano != desc.name:
                     self._presentes.discard(hermano)
                     self._valores.pop(hermano, None)
-
-
-# estos módulos necesitan Message al ejecutar y no pueden importarlo al
-# cargar sin formar un ciclo
-from . import containers as _containers_module  # noqa: E402
-_containers_module.Message = Message
-from . import scalars as _scalars_module  # noqa: E402
-_scalars_module.Message = Message
-from . import serialization as _serialization_module  # noqa: E402
-_serialization_module.Message = Message

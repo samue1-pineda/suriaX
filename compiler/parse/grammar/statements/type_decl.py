@@ -32,9 +32,3 @@ def parse_type_decl(cursor: Cursor, ctx: ParserContext, start_tok=None,
     return ast.TypeDecl(ln=start_tok.ln, col=start_tok.col,
                         qualifier=qualifier, name=name_tok.lexeme, value=value,
                         type_params=params, type_bounds=bounds)
-
-
-# nombres que otros archivos del paquete usan al ejecutar y no pueden importar
-# al cargar sin formar un ciclo
-from . import var_decl as _var_decl_module  # noqa: E402
-_var_decl_module.parse_type_decl = parse_type_decl

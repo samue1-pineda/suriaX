@@ -27,12 +27,12 @@ def parse_var_decl(cursor: Cursor, ctx: ParserContext) -> ast.Statement:
         qualifier = "var"
         cursor.advance()
 
-    if _looks_like_import_binding(cursor):
-        return _parse_import_binding(cursor, ctx, start_tok, qualifier)
+    if _import_binding._looks_like_import_binding(cursor):
+        return _import_binding._parse_import_binding(cursor, ctx, start_tok, qualifier)
 
     # 'const type int8;' declara un tipo, no una variable
     if cursor.check(TokenType.TYPE):
-        return parse_type_decl(cursor, ctx, start_tok, qualifier)
+        return _type_decl.parse_type_decl(cursor, ctx, start_tok, qualifier)
 
     type_expr = parse_type(cursor, ctx)
     if isinstance(type_expr, ast.FunctionTypeExpr) and qualifier is None \
@@ -76,3 +76,7 @@ def parse_var_decl(cursor: Cursor, ctx: ParserContext) -> ast.Statement:
                                     name_tok, capacidad, value)
     return ast.VarDecl(ln=start_tok.ln, col=start_tok.col, qualifier=qualifier,
                         type=type_expr, name=name_tok.lexeme, value=value)
+
+
+from . import import_binding as _import_binding  # noqa: E402  (al final: el ciclo se cierra con el módulo ya completo)
+from . import type_decl as _type_decl  # noqa: E402

@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from compiler.syntax.types_ast import Type
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, TYPE_CHECKING
 from .base import ASTNode, Declaration, Expression, TypeExpr
+
+if TYPE_CHECKING:
+    from .decl_functions import TypeBound
 
 
 @dataclass(slots=True)

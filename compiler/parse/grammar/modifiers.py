@@ -20,7 +20,6 @@ except ImportError:  # pragma: no cover - ejecucion directa
 
 from ..context import ParserContext
 from ..cursor import Cursor
-from .block import parse_block
 from .decorators import parse_decorator_decl
 from .directives import parse_directive
 from .enums import parse_enum_decl

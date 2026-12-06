@@ -11,7 +11,6 @@ except ImportError:  # pragma: no cover - ejecucion directa
     import SemanticError  # type: ignore
 
 from . import cache
-from .cache import clear_cache, nueva_compilacion
 from .library import LoadedLibrary
 from .loader import (NOTE_SRCX_AS_LIB, parse_and_collect, reubicar,
                      validated_alias)

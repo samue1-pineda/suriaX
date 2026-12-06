@@ -83,9 +83,3 @@ def emit_text(program: ast.Program, table: SymbolTable, *, source_file: str = ""
     if module is None:
         return None, errors
     return module_to_text(module), []
-
-
-# 'emitter' necesita SCHEMA_VERSION al ejecutar y no puede importarlo al
-# cargar sin formar un ciclo con este archivo.
-from . import emitter as _emitter_module  # noqa: E402
-_emitter_module.SCHEMA_VERSION = SCHEMA_VERSION

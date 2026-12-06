@@ -34,10 +34,10 @@ def normalize_v1(module):
             "mezcla los dos esquemas")
     pool = module.types
     vacio = pool.add()                       # 0 = sin tipo
-    ids: Dict[str, int] = {type_key(vacio): 0}
+    ids: Dict[str, int] = {_type_pool.type_key(vacio): 0}
 
     def indice(tipo) -> int:
-        clave = type_key(tipo)
+        clave = _type_pool.type_key(tipo)
         tid = ids.get(clave)
         if tid is None:
             tid = len(pool)
@@ -48,7 +48,7 @@ def normalize_v1(module):
     def plegar(msg, id_campo: str, inline: str, repetido: bool) -> None:
         if repetido:
             if len(getattr(msg, id_campo)) != 0:
-                raise SchemaV1Error(_mix(msg, id_campo))
+                raise SchemaV1Error(_type_pool._mix(msg, id_campo))
             tipos = list(getattr(msg, inline))
             msg.ClearField(inline)
             destino = getattr(msg, id_campo)
@@ -56,7 +56,7 @@ def normalize_v1(module):
                 destino.append(indice(tipo))
             return
         if getattr(msg, id_campo) != 0:
-            raise SchemaV1Error(_mix(msg, id_campo))
+            raise SchemaV1Error(_type_pool._mix(msg, id_campo))
         if msg.HasField(inline):
             tid = indice(getattr(msg, inline))
             msg.ClearField(inline)
@@ -68,7 +68,4 @@ def normalize_v1(module):
     return module
 
 
-# 'downgrade' necesita _from_pool al ejecutar y no puede importarlo al
-# cargar sin formar un ciclo.
-from . import downgrade as _downgrade_module  # noqa: E402
-_downgrade_module._from_pool = _from_pool
+from . import type_pool as _type_pool  # noqa: E402  (al final: el ciclo se cierra con el módulo ya completo)

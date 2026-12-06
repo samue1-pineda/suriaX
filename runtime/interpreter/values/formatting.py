@@ -20,8 +20,3 @@ def format_value(value: Any) -> str:
         dentro = ", ".join(format_value(c.value) for c in value.fields)
         return f"{value.variant}({dentro})"
     return str(value)
-
-
-# 'structs' usa format_value al ejecutar y no puede importarlo sin un ciclo
-from . import structs as _structs_module  # noqa: E402
-_structs_module.format_value = format_value

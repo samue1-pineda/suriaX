@@ -32,7 +32,7 @@ def _parse_function_type(cursor: Cursor, ctx: ParserContext) -> ast.TypeExpr:
             params.append(_param_type(cursor, ctx))
     cursor.expect(TokenType.R_PAREN)
     if cursor.match(TokenType.ARROW):
-        ret = parse_type(cursor, ctx)
+        ret = _base_type.parse_type(cursor, ctx)
     else:
         ret = ast.PrimitiveTypeExpr(ln=tok.ln, col=tok.col, name="void")
     return ast.FunctionTypeExpr(ln=tok.ln, col=tok.col, params=params, ret=ret)
@@ -40,7 +40,7 @@ def _parse_function_type(cursor: Cursor, ctx: ParserContext) -> ast.TypeExpr:
 
 def _param_type(cursor: Cursor, ctx: ParserContext) -> ast.TypeExpr:
     """Un parámetro de un tipo función: solo su tipo; un nombre detrás es una declaración sin nombre, y se dice así."""
-    t = parse_type(cursor, ctx)
+    t = _base_type.parse_type(cursor, ctx)
     nxt = cursor.peek()
     if nxt.type is TokenType.IDENTIFIER:
         raise ParseError.ExpectedTokenError(
@@ -50,3 +50,6 @@ def _param_type(cursor: Cursor, ctx: ParserContext) -> ast.TypeExpr:
             line=nxt.ln, column=nxt.col,
         )
     return t
+
+
+from . import base_type as _base_type  # noqa: E402  (al final: el ciclo se cierra con el módulo ya completo)

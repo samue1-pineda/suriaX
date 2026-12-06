@@ -57,7 +57,7 @@ def _read_scalar(datos: bytes, pos: int, desc: Field, tipo_wire: int,
 def _read_map_entry(datos: bytes, pos: int, fin: int, tipo: str,
                       esq: Schema) -> tuple:
     clave = ""
-    valor = Message(tipo, esq, dueno=None)
+    valor = _message.Message(tipo, esq, dueno=None)
     while pos < fin:
         etiqueta, pos = _read_varint(datos, pos)
         numero, tipo_wire = etiqueta >> 3, etiqueta & 7
@@ -83,3 +83,6 @@ def _skip(datos: bytes, pos: int, tipo_wire: int) -> int:
         largo, pos = _read_varint(datos, pos)
         return pos + largo
     raise DecodeError(f"tipo de wire desconocido ({tipo_wire}) en {pos}")
+
+
+from . import message as _message  # noqa: E402  (al final: el ciclo se cierra con el módulo ya completo)

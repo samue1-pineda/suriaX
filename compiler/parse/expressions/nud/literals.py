@@ -48,5 +48,8 @@ def _lit_string(cursor: Cursor, ctx: ParserContext) -> ast.Expression:
 
     parts: List[Union[str, ast.Expression]] = []
     for part in sv.parts:
-        parts.append(part if isinstance(part, str) else _parse_interp(part, tok, ctx))
+        parts.append(part if isinstance(part, str) else _fstrings._parse_interp(part, tok, ctx))
     return ast.InterpolatedString(ln=tok.ln, col=tok.col, parts=parts)
+
+
+from . import fstrings as _fstrings  # noqa: E402  (al final: el ciclo se cierra con el módulo ya completo)

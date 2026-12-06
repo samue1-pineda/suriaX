@@ -66,8 +66,3 @@ def es_desconocido(t: Optional[Type]) -> bool:
     """¿``t`` no dice nada del valor? ``None`` (no inferido) o ``error`` sin
     envolver (el de un ``catch (e)``: ``throw`` acepta cualquier valor)."""
     return t is None or (t.kind is TypeKind.ERROR and t.inner is None)
-
-
-# 'lookup' lo usa en ejecución y no puede importarlo sin un ciclo
-from . import lookup as _lookup_module  # noqa: E402
-_lookup_module._type_names = _type_names

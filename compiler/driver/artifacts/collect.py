@@ -83,7 +83,7 @@ def collect(source: str, *, path: str = "<buffer>") -> Dict[str, Any]:
 
     try:
         from compiler.hir.emmit_IR import build_module, module_to_text, serialize
-        from compiler.hir.pretty import format_type, pretty
+        from compiler.hir.pretty import pretty
         from compiler.hir.stubs import load_hir_pb2
     except Exception as exc:  # noqa: BLE001 - se informa con su causa
         # que el emisor no cargue es un fallo interno: se dice con su causa

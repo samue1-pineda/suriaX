@@ -60,8 +60,3 @@ class Adaptador(TransportMixin, SessionMixin, ExecutionMixin, BreakpointsMixin, 
                 break
         self._shut_down()
         return 0
-
-
-# 'narrator' usa estos nombres al ejecutar y no puede importarlos sin un ciclo
-from . import narrator as _narrator_module  # noqa: E402
-_narrator_module.Adaptador = Adaptador

@@ -14,10 +14,10 @@ from .registry import _declare_type_params
 def _collect_function(fn: ast.FunctionDecl, ctx: SemanticContext) -> None:
     # lo decide el especificador, no la forma '__x__'
     if fn.specifier == "hook":
-        _collect_hook(fn, ctx)
+        _hooks._collect_hook(fn, ctx)
         return
     if fn.specifier == "dunder":
-        _collect_dunder(fn, ctx)
+        _hooks._collect_dunder(fn, ctx)
         return
 
     # los parámetros de tipo antes que la firma, que los nombra
@@ -52,3 +52,6 @@ def _collect_global_var(node: ast.VarDecl, ctx: SemanticContext) -> None:
             f"'{node.name}' ya está declarado en este scope",
             line=node.ln, column=node.col,
         ))
+
+
+from . import hooks as _hooks  # noqa: E402  (al final: el ciclo se cierra con el módulo ya completo)
