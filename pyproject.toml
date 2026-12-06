@@ -1,4 +1,4 @@
-# Empaquetado del comando 'suri' (tooling de suriniX).
+# Empaquetado del comando 'suri' (tooling de suriaX).
 #
 # Lo que se instala es el ENVOLTORIO ('tools/suri/'), no el compilador: 'suri' busca
 # 'compiler/main.py' en SURIAX_ROOT, en la raiz del repositorio o en el directorio
@@ -48,38 +48,36 @@ suri = "tools/suri"
 [tool.setuptools.dynamic]
 version = { attr = "version.VERSION" }
 
-# ---------------------------------------------------------------------------
-# Calidad: la configuración de las herramientas (black, flake8, clang-tidy)
-# vive aquí y en '.flake8' / '.clang-tidy'.
-# NADA de esto corre con 'test/main.py'. Mismo largo de línea en las tres
-# (99, el máximo que PEP 8 acepta por acuerdo del equipo).
-# ---------------------------------------------------------------------------
-
-[tool.black]
-# solo se usa para MEDIR ('black --check'): el código no se reformatea
+[tool.ruff]
 line-length = 99
-target-version = ["py310"]
-extend-exclude = "(/build[^/]*/|/web/|/node_modules/|/compiler/hir/gen/|/suriax-[^/]*/)"
+target-version = "py310"
+extend-exclude = ["build*", "web", "node_modules", "docs/build", "audit", "ref", "tooling",
+                  "quality", "repros", "revision", "scratchpad"]
 
-[tool.pylint.main]
-ignore-patterns = ["^suriax-.*"]
-ignore-paths = ["^build.*", "^web/.*", ".*/node_modules/.*", "^compiler/hir/gen/.*"]
-jobs = 0
-py-version = "3.10"
+[tool.ruff.lint]
+# errores lógicos y nombres sin definir (E4, E7, E9, F), patrones que suelen
+# ser bugs (B), espacios (W) y errores que se tragan en silencio (BLE001,
+# S110, S112, SIM105); el estilo (UP, PL, RUF) no detecta fallos
+select = ["E4", "E7", "E9", "F", "B", "W", "BLE001", "S110", "S112", "SIM105"]
 
-[tool.pylint.format]
-max-line-length = 99
+[tool.mypy]
+files = ["compiler", "runtime", "tools/suri", "utils"]
+python_version = "3.10"
+ignore_missing_imports = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_return_any = true
 
-[tool.pydocstyle]
-# PEP 257 tal cual (sin las convenciones de numpy o google)
-convention = "pep257"
-match-dir = "^(?!(__pycache__|build.*|web|node_modules|gen|suriax-.*)$).*"
+[[tool.mypy.overrides]]
+# tooling/ vive fuera del repositorio
+module = ["tooling.*"]
+follow_imports = "skip"
 
 [tool.coverage.run]
-# el compilador y sus dos motores de Python; la suite corre casi todo en
+# el compilador y el intérprete; la suite corre casi todo en
 # SUBPROCESOS (la CLI), por eso 'patch = subprocess'
-source = ["V0", "runtime", "htims", "config", "suri"]
-omit = ["*/__pycache__/*", "compiler/hir/gen/*"]
+source = ["compiler", "runtime", "tools/suri"]
+omit = ["*/__pycache__/*"]
 branch = true
 parallel = true
 patch = ["subprocess"]

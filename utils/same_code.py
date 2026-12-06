@@ -3,7 +3,7 @@
 Compara cada archivo con su versión en una revisión de git (por defecto
 ``HEAD``):
 
-- Python: el AST, sin los docstrings;
+- Python: el AST, sin docstrings ni ninguna otra cadena que sea una sentencia por sí sola;
 - C++, TypeScript y suriaX (``.srcx``/``.libsrx``): los tokens, sin los
   comentarios.
 
@@ -28,15 +28,20 @@ _C_LIKE = (".cpp", ".hpp", ".h", ".cc", ".ts", ".js")
 _SURIAX = (".srcx", ".libsrx")
 
 
+def _is_bare_string(stmt) -> bool:
+    """Una cadena como sentencia (docstring o "docstring de atributo"): no hace nada."""
+    return (isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant)
+            and isinstance(stmt.value.value, str))
+
+
 def _python_key(source: str) -> str:
     tree = ast.parse(source)
     for node in ast.walk(tree):
-        body = getattr(node, "body", None)
-        if (isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
-                and body and isinstance(body[0], ast.Expr)
-                and isinstance(body[0].value, ast.Constant)
-                and isinstance(body[0].value.value, str)):
-            node.body = body[1:] or [ast.Pass()]
+        for campo in ("body", "orelse", "finalbody"):
+            cuerpo = getattr(node, campo, None)
+            if isinstance(cuerpo, list) and any(_is_bare_string(s) for s in cuerpo):
+                limpio = [s for s in cuerpo if not _is_bare_string(s)]
+                setattr(node, campo, limpio or [ast.Pass()])
     return ast.dump(tree, include_attributes=False)
 
 

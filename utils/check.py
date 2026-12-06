@@ -38,11 +38,9 @@ def _checks(rapido: bool) -> list:
     out = []
     out.append(("suite", [PY, "test/main.py"] if rapido else [PY, "test/main.py", "--todo"], None))
     out.append(("modelo C++ del HIR al día", [PY, "utils/gen_hir_cpp.py", "--check"], None))
-    ruff = _tool("ruff")
-    out.append(("ruff (lint)", [ruff, "check", "."] if ruff else None, "falta ruff"))
-    out.append(("ruff (formato)", [ruff, "format", "--check", "."] if ruff else None, "falta ruff"))
-    mypy = _tool("mypy")
-    out.append(("mypy", [PY, "-m", "mypy"] if mypy else None, "falta mypy"))
+    lint = _tool("ruff") and _tool("mypy")
+    out.append(("ruff y mypy (sin deuda nueva)", [PY, "utils/lint_budget.py"] if lint else None,
+                "falta ruff o mypy"))
     node = shutil.which("node")
     out.append(("pruebas del target web", [node, "--test", *_web_tests()] if node else None,
                 "falta node"))

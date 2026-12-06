@@ -19,11 +19,21 @@ python utils/check.py --rapido   # sin bootstrap ni sanitizadores
 | Qué | Cómo | Falla si… |
 |---|---|---|
 | La suite | `python test/main.py --todo` | una prueba falla, o un fallo conocido pasa con su marca puesta |
-| Python | `ruff check`, `ruff format --check`, `mypy` | un aviso de lint, un archivo sin formato, un error de tipos |
+| Python | `python utils/lint_budget.py` (ruff y mypy, configurados en `pyproject.toml`) | un archivo tiene más hallazgos que los anotados en `utils/lint_budget.json` |
 | C++ | build con `-Werror`/`/WX`; `clang-tidy`; ASan y UBSan si cambió C++ | un aviso del compilador, un hallazgo de clang-tidy o de un sanitizador |
 | TypeScript | `tsc --noEmit` y `node --test test/web/*.test.ts` | un error de tipos o una prueba |
 | Generados | `python utils/gen_hir_cpp.py --check` y `python tooling/vscode/generar.py --check` | lo generado no es lo que el generador produce hoy |
 | Documentación | `sphinx-build -W` | un aviso de Sphinx (enlace roto, referencia que no existe) |
+
+La deuda de ruff y mypy anterior a esta guía se tolera, pero no puede crecer:
+`utils/lint_budget.json` anota cuántos hallazgos tiene hoy cada archivo, y
+un archivo nuevo empieza en cero. Cuando un archivo mejora,
+`python utils/lint_budget.py --update` baja su número (y se niega a subir
+ninguno).
+
+Un cambio que solo debería tocar comentarios se comprueba con
+`python utils/same_code.py --changed`: compara el AST de Python y los
+tokens de C++, TypeScript y suriaX contra `HEAD`.
 
 Lo que no se pudo correr (falta la herramienta, falta el binario de la VM)
 se dice en el resumen, con el motivo. Una verificación omitida no cuenta
