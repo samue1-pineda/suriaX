@@ -580,7 +580,7 @@ Semántica de hoy no hace (quedó fuera de la 0.4.1 por decisión).
 
 ## 7. Playground
 
-El detalle está en [tools/playground/ARQUITECTURA.md](tools/playground/ARQUITECTURA.md).
+El detalle está en [docs/source/internals/playground.md](docs/source/internals/playground.md).
 
 - **[PG-1]** **La página no tiene prueba automática**: se comprobó a mano en Chrome sin
   ventana. Su accesibilidad (WCAG 2.2) está hecha solo en lo básico
@@ -706,7 +706,7 @@ El detalle está en [tools/playground/ARQUITECTURA.md](tools/playground/ARQUITEC
   inicialización de `limite_bytes_` y `traza_` (`-Wreorder-ctor` en Clang,
   `-Wreorder` en GCC). Inofensivo, pero ensucia el build.
 - **[REPO-6]** **Falta un archivo que se cita**: `docs/propuesta_vm_bytecode.md` (lo citan
-  `runtime/interpreter/ARQUITECTURA.md`, que lo llama "regla no negociable",
+  `docs/source/internals/interpreter.md`, que lo llama "regla no negociable",
   `runtime/interpreter/readme.md` y el ROADMAP).
 - **[REPO-7]** **`test/docs_examples.py` cita `test/e2e/test_docs_examples.py`, que no
   existe**: los ejemplos de la documentación solo los comprueba el workflow

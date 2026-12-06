@@ -59,7 +59,8 @@ extensions = [
 ]
 
 templates_path = ["_templates"]
-exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", "_appendices.rst"]
+# internals/: se publican las copias de repo/, con los enlaces reescritos
+exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", "_internals.rst", "internals/**"]
 language = "es"
 
 # Los dos formatos conviven: las páginas nuevas en Markdown, las antiguas en
@@ -135,24 +136,24 @@ REPO_DOCS: tuple[tuple[str, str], ...] = (
     # su fuente sigue siendo el archivo del repositorio.
     ("ARCHITECTURE.md", "repo/ARCHITECTURE.md"),
     ("ROADMAP.md", "repo/ROADMAP.md"),
-    ("docs/source/internals/design_principles.md", "repo/DESIGN_PRINCIPLES.md"),
     ("CONTRIBUTING.md", "repo/CONTRIBUTING.md"),
     # Referencia que produce el propio compilador: la gramática es la fuente de
     # verdad sintáctica y el vocabulario de tokens su tabla de terminales. Se
     # publican desde donde viven, sin copia editable en medio.
     ("docs/source/reference/grammar.ebnf", "repo/grammar.ebnf"),
-    ("docs/source/internals/t_types.md", "repo/t_types.md"),
     # La guía de hooks/dunders/traits vive junto a las librerías, que es donde
     # se escribe: se publica desde ahí para no tener dos versiones del mismo
     # vocabulario (el capítulo del sitio y el archivo que lee quien abre lib/).
     ("stdlib/HOOKS.md", "repo/hooks.md"),
-    # Documentos técnicos de un subsistema, con más detalle del que cabe en un
-    # capítulo: se publican como apéndices.
-    ("compiler/hir/PROTOBUF_BRIDGE.md", "repo/protobuf_bridge.md"),
-    ("runtime/interpreter/ARQUITECTURA.md", "repo/interpreter_internals.md"),
-    ("web/README.md", "repo/web_backend.md"),
-    ("compiler/htims/readme.md", "repo/htims.md"),
 )
+
+#: Cómo está hecho cada subsistema y por qué (``docs/source/internals/``).
+INTERNALS: tuple[str, ...] = tuple(sorted(
+    p.stem for p in (Path(__file__).parent / "internals").glob("*.md")))
+REPO_DOCS += tuple((f"docs/source/internals/{name}.md", f"repo/{name}.md") for name in INTERNALS)
+
+#: Los que ya tienen sitio en otro índice (index.rst, grammar.rst).
+_INTERNALS_ELSEWHERE = {"design_principles", "t_types"}
 
 _SOURCE_DIR = Path(__file__).parent
 _REPO_ROOT = _SOURCE_DIR.parents[1]
@@ -243,41 +244,14 @@ def _normalize(path: str) -> str:
     return "/".join(parts)
 
 
-#: Apéndices técnicos: se publican si su archivo está en el repositorio.
-#: La lista se resuelve contra el checkout en vez de darse por hecha: un
-#: subsistema puede documentarse antes de existir, o quedarse fuera de un
-#: paquete recortado, y ni una cosa ni la otra debe romper la construcción
-#: del sitio.
-APPENDICES: tuple[tuple[str, str], ...] = (
-    ("repo/protobuf_bridge", "El puente protobuf en detalle"),
-    ("repo/interpreter_internals", "Interioridades del intérprete"),
-    ("repo/web_backend", "Backend web: guía del paquete"),
-    ("repo/htims", "HTIMS: extensiones del proyecto"),
-)
-
-
-def _write_appendix_toc(publicados: set[str]) -> None:
-    """Escribe el ``toctree`` de apéndices con los que EXISTEN.
-
-    Un ``toctree`` es estático y falla si nombra un documento ausente. Como la
-    lista depende de qué haya en el checkout —hay documentación que vive junto
-    a código todavía sin versionar—, se genera aquí, con la misma pasada que
-    copia los archivos. Así el sitio se construye igual con el repositorio
-    completo o con una parte.
-    """
-    lineas = [
-        ".. Generado por conf.py: no editar a mano.",
-        "",
-        ".. toctree::",
-        "   :maxdepth: 1",
-        "   :caption: Referencia técnica",
-        "",
-    ]
-    lineas += [f"   {doc}" for doc, _ in APPENDICES if doc in publicados]
-    if len(lineas) == 6:            # ninguno disponible: un toctree vacío avisa
-        lineas = [".. Generado por conf.py: no hay apéndices en este checkout."]
-    (_SOURCE_DIR / "_appendices.rst").write_text("\n".join(lineas) + "\n",
-                                                 encoding="utf-8")
+def _write_internals_toc(publicados: set[str]) -> None:
+    """Escribe el ``toctree`` de ``internals/``: la lista sale de la carpeta."""
+    docs = [f"repo/{n}" for n in INTERNALS
+            if n not in _INTERNALS_ELSEWHERE and f"repo/{n}" in publicados]
+    lineas = [".. Generado por conf.py: no editar a mano.", "", ".. toctree::",
+              "   :maxdepth: 1", "   :caption: Cómo está hecho", ""]
+    lineas += [f"   {doc}" for doc in docs]
+    (_SOURCE_DIR / "_internals.rst").write_text("\n".join(lineas) + "\n", encoding="utf-8")
 
 
 def _sync_repo_docs(app, config) -> None:  # noqa: ANN001 - firma de Sphinx
@@ -303,7 +277,7 @@ def _sync_repo_docs(app, config) -> None:  # noqa: ANN001 - firma de Sphinx
             destination.write_text(text, encoding="utf-8")
         else:
             shutil.copyfile(origin, destination)
-    _write_appendix_toc(publicados)
+    _write_internals_toc(publicados)
 
 
 # -- Resaltado de suriaX -----------------------------------------------------

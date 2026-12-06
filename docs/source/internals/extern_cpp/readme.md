@@ -10,7 +10,7 @@ SURIAX_CPP_FLAGS="-lX11" suri docs/source/internals/extern_cpp/ventana.srcx
 ```
 
 La VM hace lo mismo: `suriax-hir programa.phir --run` construye el C++ junto
-al `.phir` y liga los prototipos (ver [backend/README.md](../../../backend/README.md)).
+al `.phir` y liga los prototipos (ver [backend/README.md](../../../../backend/README.md)).
 
 | archivo | qué demuestra |
 |---|---|

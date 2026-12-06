@@ -51,8 +51,8 @@ medido en `docs/source/vm_decision.rst` (`python utils/bench/bench_vm.py`).
 
 ### Por qué existió antes que el MIR
 
-El lector (`hir/loader.hpp`) es el paso 3 de `compiler/hir/PROTOBUF_BRIDGE.md`
-(sección 4) y su propósito original no era ejecutar nada sino **congelar el
+El lector (`hir/loader.hpp`) es el paso 3 del plan del puente protobuf
+([hir.md](hir.md)) y su propósito original no era ejecutar nada sino **congelar el
 contrato de la frontera**: mientras exista un consumidor C++ que lee todo lo
 que el emisor escribe, y una prueba que lo compara con el lector de Python, el
 HIR no puede derivar sin que se note. Cuando empezó el lowering a MIR, la
@@ -107,7 +107,7 @@ esquemas es un `.phir` mal formado, no "casi un v2", y se rechaza.
 
 **2. Ningún nodo se salta en silencio.** El recorrido es un `switch` por cada
 `oneof` **sin rama `default`**: añadir un caso al esquema rompe la compilación
-(la exhaustividad verificable que promete `PROTOBUF_BRIDGE.md`; la
+(la exhaustividad verificable que promete [hir.md](hir.md); la
 normalización del esquema 1 sigue la misma regla). Un mensaje que llega sin
 caso puesto (un tag que el lector no conoce, que protobuf deja en los campos
 desconocidos) se **anota con su posición** (`Unknown`) en vez de saltarse,

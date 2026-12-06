@@ -14,7 +14,7 @@
 
 #backend / IR
 #   El HIR ya NO necesita protobuf ni protoc: se serializa a mano contra el
-#   propio hir.proto (compiler/hir/{schema,wire}.py). Ver PROTOBUF_BRIDGE.md
+#   propio hir.proto (compiler/hir/{schema,wire}.py). Ver docs/source/internals/hir.md
 #   secc. 2 — el motivo es que protoc y el runtime se instalan por vias
 #   distintas y tienen que ser compatibles entre si, cosa que nada garantiza.
 protobuf==7.36.2   # OPCIONAL: solo para la comprobacion cruzada del codec

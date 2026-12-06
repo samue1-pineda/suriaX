@@ -2,9 +2,9 @@
 
 Guía de uso para quien llega por primera vez: cómo ejecutar un programa, las
 tareas de todos los días y, al final, la referencia. La lista **completa** de
-banderas está en [docs/source/flags.md](docs/source/flags.md); la arquitectura interna, en
-[ARCHITECTURE.md](ARCHITECTURE.md); lo que hoy falla, en
-[c_errorstfix.md](c_errorstfix.md).
+banderas está en [docs/source/flags.md](flags.md); la arquitectura interna, en
+[ARCHITECTURE.md](../../ARCHITECTURE.md); lo que hoy falla, en
+[c_errorstfix.md](../../c_errorstfix.md).
 
 **Índice**
 
@@ -42,7 +42,7 @@ banderas está en [docs/source/flags.md](docs/source/flags.md); la arquitectura 
   archivo o a otro programa (`> salida.txt`, `| ...`) y lleva caracteres
   fuera del juego de Windows (`✓`, emoji, ideogramas). Sin ella el
   intérprete falla con un error interno (`ICE000`, ver
-  [c_errorstfix.md](c_errorstfix.md), UB-1). Con ella funciona:
+  [c_errorstfix.md](../../c_errorstfix.md), UB-1). Con ella funciona:
 
   ```powershell
   # PowerShell: vale para el resto de la sesión
@@ -226,7 +226,7 @@ cmake --build build --target suriax-hir
 ```
 
 Las trampas de Windows, las demás opciones de CMake y los builds con
-sanitizadores están en [cmake/README.md](cmake/README.md).
+sanitizadores están en [cmake/README.md](../../cmake/README.md).
 
 Con la VM en `build/bin/`, `python compiler/main.py prog.srcx --run` ya la usa.
 Las pruebas la buscan en `build/bin` y en los `build-*/bin`; la variable
@@ -264,7 +264,7 @@ argumentos.
 `--pasos N` (por defecto 100 millones) y `--memoria-max` existen para
 máquinas modestas: cortan con un error que dice dónde (`RT010`, `RT023`) en
 vez de que el sistema mate el proceso. La lista completa está en
-[docs/source/flags.md](docs/source/flags.md#suriax-hir--el-backend-nativo-en-c).
+[docs/source/flags.md](flags.md#suriax-hir--el-backend-nativo-en-c).
 
 ### 2.4 El target web (WebAssembly)
 
@@ -282,7 +282,7 @@ node web/main.ts dumps/hola.srcx.phir --emit-wat hola.wat --emit-wasm hola.wasm
 
 `--run` imprime la salida del programa y `[wasm] main() -> 0`; `--run-js`,
 `[js] main() -> 0`. Las demás opciones están en
-[docs/source/internals/web.md](docs/source/internals/web.md). Con un programa que el target no soporta,
+[docs/source/internals/web.md](internals/web.md). Con un programa que el target no soporta,
 termina con código `1`:
 
 ```text
@@ -435,7 +435,7 @@ la salida estándar con un protocolo estándar.
   *LSP*): errores mientras escribes, información al pasar el ratón, ir a la
   definición, los símbolos del archivo y completar.
 
-En VS Code se usan con la extensión de [`tooling/vscode`](tooling/vscode/README.md)
+En VS Code se usan con la extensión de `tooling/vscode`
 (cómo probarla e instalarla está en su README; con un `.srcx` abierto, `F5`
 depura). Otro editor configura `python compiler/main.py --lsp` como cualquier
 servidor LSP.
@@ -487,7 +487,7 @@ algo falló y `2` con una categoría que no existe.
 Las categorías de siempre son `unit`, `grammar`, `negative_tests`,
 `snapshot`, `e2e` y `fuzz`; `backend` y `bootstrap` comparan dos
 implementaciones y se piden por nombre. Hoy `backend` y `bootstrap` tienen
-fallos conocidos (ver [c_errorstfix.md](c_errorstfix.md)).
+fallos conocidos (ver [c_errorstfix.md](../../c_errorstfix.md)).
 
 Los ejemplos de la documentación se comprueban aparte (compilan, se
 ejecutan y hacen lo que dice el texto):
@@ -548,7 +548,7 @@ python compiler/main.py --help        # todas las banderas
 | `70` | error al ejecutar (`RTxxx`, una excepción sin atrapar) |
 
 **Banderas.** Las de uso diario están en la sección 2; todas, con el detalle,
-en [docs/source/flags.md](docs/source/flags.md#2-compilador-python-v0mainpy-source-flags).
+en [docs/source/flags.md](flags.md#2-compilador-python-v0mainpy-source-flags).
 
 | Bandera | Qué hace |
 |---|---|
@@ -559,7 +559,7 @@ en [docs/source/flags.md](docs/source/flags.md#2-compilador-python-v0mainpy-sour
 | `--debug`, `--time`, `--trace-exec`, `--trace-memory` | depuración y medida (§2.7) |
 | `--emit-diagnostics`, `--emit-index`, `--emit-lang-info`, `--stdin` | los canales del editor (§2.8) |
 | `--dap`, `--lsp` | el depurador y el servidor de lenguaje (§2.8) |
-| `--emit-extensions` | las extensiones del proyecto en JSON (ver [compiler/htims/readme.md](compiler/htims/readme.md)) |
+| `--emit-extensions` | las extensiones del proyecto en JSON (ver [compiler/htims/readme.md](../../compiler/htims/readme.md)) |
 | `--check`, `--init-config`, `--version` | el entorno y la configuración (§3.4) |
 
 ### 3.3 El intérprete por separado
@@ -667,19 +667,19 @@ flags:
 ```
 
 > En Windows, el `linker` detectado puede ser el `link.EXE` de Git (no es un
-> enlazador): ver [c_errorstfix.md](c_errorstfix.md), sección Windows.
+> enlazador): ver [c_errorstfix.md](../../c_errorstfix.md), sección Windows.
 
 Las variables de entorno (`SURIAX_STDLIB`, `SURIAX_HIR_BIN`,
-`SURIAX_CPP_FLAGS`...) están en [docs/source/flags.md](docs/source/flags.md#5-variables-de-entorno).
+`SURIAX_CPP_FLAGS`...) están en [docs/source/flags.md](flags.md#5-variables-de-entorno).
 
 ### 3.5 La V1: el compilador escrito en suriaX
 
 `src/` es el compilador reescrito en suriaX (la **V1**). La V0 (el
 compilador en Python) lo compila y la VM lo ejecuta. Los detalles están en
-[selfhost/readme.md](selfhost/readme.md).
+[selfhost/readme.md](../../selfhost/readme.md).
 
 > **Hoy la V1 está atrasada respecto de la V0** (ver
-> [c_errorstfix.md](c_errorstfix.md), sección 3): no conoce la sintaxis que
+> [c_errorstfix.md](../../c_errorstfix.md), sección 3): no conoce la sintaxis que
 > usa `stdlib/array/vector.libsrx`, así que **no puede compilarse a sí misma**
 > ni compilar un programa que importe `array.vector`. Un programa que use
 > solo lo que la V1 conoce (por ejemplo, el `hola.srcx` del paso 1) sí se
@@ -734,13 +734,13 @@ Tiene el mismo límite que la V1 (no compila lo que importa `array.vector`).
 La semilla se regenera con `python selfhost/seed/regenera.py`, que solo la
 reemplaza si lo que sale se compila a sí mismo igual; hoy no puede,
 porque la semilla no compila la V1 de hoy. Ver
-[selfhost/seed/readme.md](selfhost/seed/readme.md). Todo esto lo comprueba
+[selfhost/seed/readme.md](../../selfhost/seed/readme.md). Todo esto lo comprueba
 `python test/main.py bootstrap`.
 
 ### 3.6 La documentación
 
 El sitio (Sphinx) se construye como en la CI
-([docs.yml](.github/workflows/docs.yml)):
+([docs.yml](../../.github/workflows/docs.yml)):
 
 ```bash
 pip install -r docs/requirements.txt
@@ -756,6 +756,6 @@ promete.`). Un bloque que no es un programa completo se marca
 ### 3.7 Lo que todavía no existe
 
 - **Un ejecutable propio** (`.exe`, `.o`): la VM interpreta el MIR. El JIT
-  es el siguiente gran paso (ver [ROADMAP.md](ROADMAP.md)).
+  es el siguiente gran paso (ver [ROADMAP.md](../../ROADMAP.md)).
 - **Un comando para construir proyectos**: se compila un archivo por vez;
   las librerías se resuelven solas desde los `#import`.

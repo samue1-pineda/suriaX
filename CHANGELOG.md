@@ -236,7 +236,7 @@ junto al `for`, en una versión posterior.
   target web, las fases del compilador llegan intactas; si falla el
   compilador, el servidor contesta igual y dice quién falló. La arquitectura,
   las normas que sigue y las que le faltan están en
-  [tools/playground/ARQUITECTURA.md](tools/playground/ARQUITECTURA.md).
+  `tools/playground/ARQUITECTURA.md`.
 - **La API del playground está descrita y versionada**:
   [tools/playground/openapi.json](tools/playground/openapi.json) (OpenAPI 3.1), que el
   servidor publica en `GET /api/openapi.json`. Las respuestas llevan `api`,
@@ -402,12 +402,12 @@ junto al `for`, en una versión posterior.
   solo colorea. Un fallo del compilador no tumba al servidor: sale como
   `ICE000` en el documento. `tooling/vscode/empaquetar.py` arma el `.vsix`
   sin vsce. El reparto completo y lo que falta están en
-  [tooling/vscode/ARQUITECTURA.md](tooling/vscode/ARQUITECTURA.md). Sin
+  `tooling/vscode/ARQUITECTURA.md`. Sin
   probar todavía en una ventana real de VS Code.
 - **Los canales del editor reciben el texto como argumento**
   (`emit_diagnostics`/`emit_index(..., source=...)`): quien tiene el buffer en
   memoria ya no tiene que pasarlo por la entrada estándar.
-- **Una extensión de VS Code** ([tooling/vscode](tooling/vscode/README.md)):
+- **Una extensión de VS Code** (`tooling/vscode`):
   reconoce `.srcx` y `.libsrx`, colorea con las categorías del lenguaje
   (`move` y `free` no se pintan como un `if`), trae los fragmentos y lanza el
   depurador. No tiene JavaScript ni dependencias: sus archivos se **generan**

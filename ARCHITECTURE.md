@@ -147,7 +147,7 @@ habría sido un segundo compilador que mantener sincronizado con este.
 | **Parser** | `list[Token]` → AST | Descenso recursivo + Pratt para expresiones. Recuperación en modo pánico: ante un error anota y resincroniza, así un fallo no oculta los demás. |
 | **AST-tipado** | AST → AST con tipos | Anota el `restype` de **toda** expresión (sistema **estático, fuerte y nominal**). |
 | **Semántica** | AST-tipado → AST validado | Símbolos y scopes, visibilidad, reglas de punteros y `mutable`/`const`, move-semantics, enlace de hooks, resolución de librerías `.libsrx`. |
-| **HIR (protobuf)** | AST validado → `.phir` | Representación intermedia **serializada**, frontera única hacia todos los backends. Ver [docs/source/internals/hir.md](docs/source/internals/hir.md) y [PROTOBUF_BRIDGE.md](compiler/hir/PROTOBUF_BRIDGE.md). |
+| **HIR (protobuf)** | AST validado → `.phir` | Representación intermedia **serializada**, frontera única hacia todos los backends. Ver [docs/source/internals/hir.md](docs/source/internals/hir.md). |
 
 El **linker de librerías** (`compiler/linker/`) resuelve `#import`/`#from`
 contra archivos `.libsrx` y paquetes, con caché por ruta. Cada unidad compila

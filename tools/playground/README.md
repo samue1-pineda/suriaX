@@ -32,7 +32,7 @@ biblioteca estándar de Python y el target web no tiene paquetes. Comprobado
 con un Python recién creado, sin ningún paquete, sobre una copia del
 repositorio con solo los archivos versionados: las pruebas del playground
 pasan todas. (La versión comprobada es la 3.14; 3.10 es el mínimo que declara
-[`pyproject.toml`](../pyproject.toml).)
+[`pyproject.toml`](../../pyproject.toml).)
 
 El diagrama de la pestaña *Símbolos* carga Mermaid desde internet
 (`cdn.jsdelivr.net`, versión fija `11.17.2`) la primera vez que se abre. Es
@@ -66,7 +66,7 @@ nueva: la que ya estaba abierta no ve el `PATH` actualizado.
 
 El servidor lee **variables de entorno**, que es como las inyecta cualquier
 plataforma. Para no exportarlas a mano hay un cargador de `.env` (copia
-[`.env.example`](../.env.example) a `.env` en la raíz). **Lo que ya viene del
+[`.env.example`](../../.env.example) a `.env` en la raíz). **Lo que ya viene del
 entorno gana** sobre el `.env`: un `.env` olvidado no puede cambiar dónde
 escucha una plataforma que define `PORT`. Un valor que no sea un número no
 arranca con el de por defecto: el servidor se niega a arrancar y dice cuál es.
@@ -99,7 +99,7 @@ funciona, pero la pestaña de WebAssembly dirá que falta. Para tenerla hay que
 pedirle node 22 a la plataforma (cada una tiene su forma) o usar la imagen.
 
 **Con la imagen** (cualquier sitio que corra contenedores). El
-[`Dockerfile`](../Dockerfile) de la raíz trae Python y node, corre sin
+`Dockerfile` de la raíz trae Python y node, corre sin
 privilegios y no instala paquetes:
 
 ```bash
@@ -128,7 +128,7 @@ docker run --rm -p 8000:8000 suriax-playground
 
 El playground compila para el **target web**, así que hereda lo que ese
 target no ejecuta, y añade una lista de librerías. Las dos cosas están en un
-solo sitio, como datos: [`web/src/target/policy.ts`](../web/src/target/policy.ts)
+solo sitio, como datos: [`web/src/target/policy.ts`](../../web/src/target/policy.ts)
 (perfil `playground`).
 
 | | En el playground | Por qué |

@@ -107,7 +107,7 @@ cmake --build build --target suriax-hir -j 1
 `SURIAX_BUILD_NATIVE=OFF` deja fuera la memoria nativa del intérprete, que
 pide pybind11 y aquí no se usa. Si la VM está en otro lugar, pásala con
 `--vm <ruta>` o con la variable `SURIAX_HIR_BIN`. Las trampas de Windows están
-en [cmake/README.md](../../CMake/README.md).
+en [cmake/README.md](../../cmake/README.md).
 
 ## 3. Tener node a mano
 
@@ -159,7 +159,7 @@ En PowerShell los comandos son los mismos, salvo:
   `Set-Content -Encoding utf8 .suriaX_config.yaml "version: 1`ntarget: native"`;
 - la VM se llama `..\..\..\..\build\bin\suriax-hir.exe`.
 
-La bandera también se documenta en [docs/source/flags.md](../../FLAGS.md):
+La bandera también se documenta en [docs/source/flags.md](../../docs/source/flags.md):
 
 - `--hir-schema 2` es el valor por defecto;
 - cualquier valor distinto de 1 o 2 lo rechaza la CLI con el código 2.

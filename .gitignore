@@ -67,6 +67,7 @@ docs/build/
 docs/web/
 # copias que conf.py hace del repo hacia el sitio (se rehacen en cada build)
 docs/source/repo/
+docs/source/_internals.rst
 
 # --- memoria LOCAL del mantenedor ---
 # 'audit/' guarda las reglas de trabajo y el estado de la auditoria del

@@ -1,10 +1,10 @@
 # FLAGS de suriaX
 
 Referencia **completa** de banderas, directivas, variables de entorno y códigos
-de salida de la versión vigente (la de [`version.py`](version.py)). Generado a partir de los
+de salida de la versión vigente (la de [`version.py`](../../version.py)). Generado a partir de los
 `argparse` reales de los entrypoints — si algo aquí no concuerda con `--help`,
 manda `--help`. Para la guía de uso paso a paso ver
-[docs/source/getting_started.md](docs/source/getting_started.md); para la arquitectura, [ARCHITECTURE.md](ARCHITECTURE.md).
+[docs/source/getting_started.md](getting_started.md); para la arquitectura, [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 ---
 
@@ -40,8 +40,8 @@ sub-comandos y `--emit-lang-info` no lo necesitan).
 | `--init-config` | genera un `.suriaX_config.yaml` por defecto y termina (requiere `pyyaml`) |
 | `--emit-lang-info` | imprime en stdout la **especificación del lenguaje** en JSON (keywords por categoría, tokens, directivas, hooks, códigos de error, fases; desde la v4 también `syntax` —comentarios, escapes, literales numéricos, formato de los f-strings, para colorear— y `snippets`) junto a `compiler_version`, para que el LSP sepa contra qué compilador habla. Fuente única para el LSP/extensión. No necesita `source` |
 | `--dap` | arranca el **depurador** hablando DAP (Debug Adapter Protocol) por stdin/stdout: es lo que lanza un editor, no algo que se use a mano. El programa llega en la petición `launch` y corre en el intérprete. Puntos de parada, paso a paso, pila, variables y el estado de **propiedad** de cada una (dueña, prestada, movida, liberada); se detiene donde el programa falla. La petición `launch` admite `flags`: las banderas de esta tabla que compilan y ejecutan en el intérprete (`--test`, `--trace-exec`, `--trace-memory` y las de volcado). No necesita `source` |
-| `--lsp` | arranca el **servidor de lenguaje** hablando LSP (Language Server Protocol) por stdin/stdout: es lo que lanza un editor, no algo que se use a mano. Analiza el texto del editor **aunque no esté guardado** y da los diagnósticos (los de `--emit-diagnostics`), hover con la firma y el comentario, ir a la definición (también dentro de una librería), los símbolos del documento y completar (tras un `.`, los miembros; con el archivo a medio escribir usa el último análisis limpio). Los datos son los de `--emit-index`, pedidos al driver en el mismo proceso. Un fallo del compilador no lo tumba: sale como `ICE000` en el documento y la traza va al registro del editor. Es tooling, no compilador: vive en [`tooling/lsp`](tooling/lsp/servidor/). No necesita `source` |
-| `--emit-extensions` | descubre las **extensiones del proyecto** (HTIMS: `extends.srcx` + la lista `extensions:` del YAML) y emite en stdout un JSON con el proyecto, los hooks declarados con su firma y posición, y las líneas de config equivalentes. **No importa ni ejecuta** el `.py` del usuario (lo lee con `ast.parse`). Sin `source` usa el directorio actual como raíz; con él, la raíz del proyecto de ese fuente. **exit 4** si el manifiesto o una declaración tienen errores. Ver [compiler/htims/readme.md](compiler/htims/readme.md) |
+| `--lsp` | arranca el **servidor de lenguaje** hablando LSP (Language Server Protocol) por stdin/stdout: es lo que lanza un editor, no algo que se use a mano. Analiza el texto del editor **aunque no esté guardado** y da los diagnósticos (los de `--emit-diagnostics`), hover con la firma y el comentario, ir a la definición (también dentro de una librería), los símbolos del documento y completar (tras un `.`, los miembros; con el archivo a medio escribir usa el último análisis limpio). Los datos son los de `--emit-index`, pedidos al driver en el mismo proceso. Un fallo del compilador no lo tumba: sale como `ICE000` en el documento y la traza va al registro del editor. Es tooling, no compilador: vive en `tooling/lsp`, fuera de este repositorio. No necesita `source` |
+| `--emit-extensions` | descubre las **extensiones del proyecto** (HTIMS: `extends.srcx` + la lista `extensions:` del YAML) y emite en stdout un JSON con el proyecto, los hooks declarados con su firma y posición, y las líneas de config equivalentes. **No importa ni ejecuta** el `.py` del usuario (lo lee con `ast.parse`). Sin `source` usa el directorio actual como raíz; con él, la raíz del proyecto de ese fuente. **exit 4** si el manifiesto o una declaración tienen errores. Ver [compiler/htims/readme.md](../../compiler/htims/readme.md) |
 
 ### 2.2 Ejecución
 
@@ -55,9 +55,9 @@ sub-comandos y `--emit-lang-info` no lo necesitan).
 |---|---|
 | `--emit-tokens [ARCHIVO]` | `<fuente>.tokens.txt` — el arreglo de tokens |
 | `--emit-ast-json [ARCHIVO]` | `<fuente>.ast.json` — el AST-tipado anotado por la Semántica |
-| `--emit-hir [ARCHIVO]` | `<fuente>.phir` — el HIR serializado en el formato de protobuf (+ un `.phir` por librería importada). No necesita nada instalado: el codec es propio (ver [PROTOBUF_BRIDGE.md](compiler/hir/PROTOBUF_BRIDGE.md)) |
+| `--emit-hir [ARCHIVO]` | `<fuente>.phir` — el HIR serializado en el formato de protobuf (+ un `.phir` por librería importada). No necesita nada instalado: el codec es propio (ver [internals/hir.md](internals/hir.md)) |
 | `--hir-text` | añade `<fuente>.phir.txt` — el **árbol crudo** del protobuf, para depurar el *formato* (qué tag lleva qué). Para leer el programa, `--hir-pretty` |
-| `--hir-schema {1,2}` | el **esquema** del `.phir` que se emite (el programa y cada librería). `2`, el de por defecto, lleva el **pool de tipos** (`Module.types`); `1` es el **rollback** al esquema inicial: cada tipo **inline**, sin pool. El intérprete, la VM y el target web leen los dos (el 1 se normaliza al cargarlo); cualquier otro valor lo rechaza la CLI con 2. Ver [hir.rst](docs/source/hir.rst) |
+| `--hir-schema {1,2}` | el **esquema** del `.phir` que se emite (el programa y cada librería). `2`, el de por defecto, lleva el **pool de tipos** (`Module.types`); `1` es el **rollback** al esquema inicial: cada tipo **inline**, sin pool. El intérprete, la VM y el target web leen los dos (el 1 se normaliza al cargarlo); cualquier otro valor lo rechaza la CLI con 2. Ver [hir.rst](hir.rst) |
 | `--hir-pretty` | escribe `<fuente>.phir.pretty` — la vista **legible** del HIR: una línea por sentencia, expresiones con su tipo resuelto, hooks enlazados, la **destrucción que inserta el compilador** (`drop`, `⟨transfiere⟩`, `⟨temporal …⟩`) y la posición del fuente al margen. Es como se lee *lo que le llegó al intérprete*. Se escribe en streaming (para un programa de 175 k tokens: 306 ms y 1,3 MB, frente a 1,9 s y 20,6 MB del texto protobuf) |
 | `--emit-stage FASE` | vuelca **una** fase del pipeline (`lexer`, `parser`, `ast`, `sem`, `hir`, `desugar`) a stdout, sin que el archivo traiga `#test`. Mismo contenido que la directiva; lo consume el visualizador de la extensión. Una fase desconocida lista las válidas y sale con 2 |
 | `--dump-symbols-table [ARCHIVO]` | `<fuente>.symbols.mmd` — la tabla de símbolos como diagrama de clases UML (Mermaid `classDiagram`): structs→clases con campos y métodos, enums→`<<enumeration>>`, campos nominales→asociaciones. Lo consume la web de `/documentation`. Solo librería estándar (sin protobuf) |
@@ -128,7 +128,7 @@ desconocido lista los disponibles.
 | `SURIAX_UPDATE_GOLDEN` | `1` regenera los golden de la categoría `snapshot` en vez de compararlos |
 | `SURIAX_HIR_BIN` | ruta del binario `suriax-hir` que usan las pruebas del backend C++ (una ruta relativa se toma desde la raíz del repositorio). Sin ella, las pruebas lo buscan en `build/bin` y luego en los `build-*/bin` (los de sanitizadores al final), con o sin `.exe` |
 | `SURIAX_LIMITE_ETAPA` | segundos que tiene cada etapa del punto fijo del bootstrap (`test/bootstrap/test_punto_fijo.py`); 600 por defecto. Con una VM de sanitizador (`build-asan`, `build-ubsan`) esa prueba se omite: se corre a mano, con este límite alto (con ASan en Debug, unas 2 h por etapa) |
-| `PORT`, `SURIAX_MAX_SOURCE_BYTES`, `SURIAX_WEB_TIMEOUT` | playground: puerto, tamaño máximo del fuente y tiempo máximo del backend web (ver [.env.example](.env.example)) |
+| `PORT`, `SURIAX_MAX_SOURCE_BYTES`, `SURIAX_WEB_TIMEOUT` | playground: puerto, tamaño máximo del fuente y tiempo máximo del backend web (ver [.env.example](../../.env.example)) |
 
 ---
 
@@ -178,7 +178,7 @@ codificación de la máquina.
 ## 8. El comando `suri`
 
 Envoltorio de `compiler/main.py` para la terminal (tooling de suriniX). Se instala
-desde el clon con `pip install -e .` ([pyproject.toml](pyproject.toml)); sin
+desde el clon con `pip install -e .` ([pyproject.toml](../../pyproject.toml)); sin
 instalar, `python -m suri`. No declara banderas propias: acepta **las mismas**
 que `compiler/main.py` (sección 2), y compilar un fuente sin decir qué hacer con él
 lo ejecuta, igual que `python main.py`.
@@ -199,10 +199,10 @@ encuentra, dice qué rutas probó y termina con `2`.
 ## `suriax-hir` — el backend nativo en C++
 
 Lector del HIR, resolución, lowering a MIR y la VM que lo ejecuta
-([`backend/`](backend/README.md)). Se construye con
+([`backend/`](../../backend/README.md)). Se construye con
 `cmake --build build --target suriax-hir` y solo necesita CMake y un
 compilador de C++20 (no usa protobuf). Cómo construirlo en cada sistema, en
-[docs/source/getting_started.md](docs/source/getting_started.md) §1.d y [cmake/README.md](cmake/README.md).
+[docs/source/getting_started.md](getting_started.md) §1.d y [cmake/README.md](../../cmake/README.md).
 
 | Bandera | Qué hace |
 |---|---|

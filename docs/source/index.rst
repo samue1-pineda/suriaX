@@ -68,13 +68,13 @@ El pipeline, de principio a fin:
    :caption: Diseño del proyecto
 
    repo/ARCHITECTURE
-   repo/DESIGN_PRINCIPLES
+   repo/design_principles
    memory_decision
    vm_decision
    repo/ROADMAP
    repo/CONTRIBUTING
 
-.. include:: _appendices.rst
+.. include:: _internals.rst
 
 Índices
 -------

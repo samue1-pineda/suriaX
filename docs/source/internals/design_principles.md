@@ -1,8 +1,8 @@
 # Principios de diseño de suriaX
 
 Los principios que guían el diseño del lenguaje y del compilador. Para el
-pipeline interno ver [ARCHITECTURE.md](ARCHITECTURE.md); para lo que viene,
-[ROADMAP.md](ROADMAP.md).
+pipeline interno ver [ARCHITECTURE.md](../../../ARCHITECTURE.md); para lo que viene,
+[ROADMAP.md](../../../ROADMAP.md).
 
 > **Base para completar.** Cada sección recoge lo que ya está decidido. Las
 > marcas **«Por escribir»** señalan dónde falta la explicación del
@@ -58,7 +58,7 @@ por ejemplo, un parámetro de tipo función es **prestado** (solo se llama o se
 pasa a otro); para guardar una función se escribe `(fn(...) -> R)?`. A
 futuro habrá un **modo no seguro**, como el `unsafe` de Rust, para lo que
 convenga hacer fuera de las reglas, con una regla explícita de qué conviene
-hacer así (ver [el ROADMAP](ROADMAP.md#después-de-la-041-ideas-y-lo-decidido)).
+hacer así (ver [el ROADMAP](../../../ROADMAP.md#después-de-la-041-ideas-y-lo-decidido)).
 
 > **Por escribir:** dónde está el límite entre "seguro" y "demasiado
 > restrictivo" para un lenguaje educativo.
@@ -93,7 +93,7 @@ palabras reservadas**; la mayor parte de la funcionalidad llega vía
 - añadir capacidades al lenguaje rara vez implica añadir tokens;
 - lo que el lenguaje no puede hacer por sí mismo lo pone el **host** (el
   motor que ejecuta), a través de prototipos sin cuerpo: archivos, procesos,
-  la entrada estándar, el tiempo (ver [stdlib/LLAMADAS_AL_HOST.md](stdlib/LLAMADAS_AL_HOST.md)).
+  la entrada estándar, el tiempo (ver [stdlib/LLAMADAS_AL_HOST.md](../../../stdlib/LLAMADAS_AL_HOST.md)).
 
 ## 6. Sintaxis amigable
 
@@ -104,7 +104,7 @@ viene de otro lenguaje (`&&`, `||`, `!`, el ternario) dan una pista de cómo se
 escribe en suriaX.
 
 > **Por escribir:** la revisión de la notación prefija/postfija pensando en
-> quien viene de C++ (anotada en [el ROADMAP](ROADMAP.md#después-de-la-041-ideas-y-lo-decidido)).
+> quien viene de C++ (anotada en [el ROADMAP](../../../ROADMAP.md#después-de-la-041-ideas-y-lo-decidido)).
 
 ## 7. Modelo de memoria: ownership + drop
 
@@ -113,7 +113,7 @@ escribe en suriaX.
 > a su vez exigía polimorfismo de región en las firmas —un sistema de tipos que
 > nunca se llegó a definir—, y mientras tanto el modelo no era *incompleto*
 > sino *inseguro*. El razonamiento entero está en
-> [el registro de la decisión](docs/source/memory_decision.rst).
+> [el registro de la decisión](../memory_decision.rst).
 
 Ideas centrales:
 
@@ -143,7 +143,7 @@ La **verificación** ocurre en dos niveles: la etapa **semántica** valida la
 propiedad sobre el flujo del cuerpo (uso tras `move`, doble `move`) y el
 **MIR** (en C++) la repite sobre el grafo de control de flujo, por **todos**
 los caminos que llegan a cada punto. Los tiempos de vida de los préstamos se
-siguen, por ahora, dentro de un bloque (ver [docs/source/internals/vm.md](docs/source/internals/vm.md)).
+siguen, por ahora, dentro de un bloque (ver [docs/source/internals/vm.md](vm.md)).
 
 Por qué este modelo y no otro: ownership **degrada bien**. Sin su verificador
 de préstamos sigue siendo seguro —restrictivo, pero nunca acepta un programa
@@ -159,7 +159,7 @@ reglas léxicas de suriaX. Una función se liga con un prototipo tipado
 llama con `ctypes` y la VM, con su propia frontera, sin bindings.
 
 > **Por escribir:** qué papel tiene la interoperabilidad en el nicho (el
-> enlazado dentro de otro programa está aparcado en [el ROADMAP](ROADMAP.md#después-de-la-041-ideas-y-lo-decidido)).
+> enlazado dentro de otro programa está aparcado en [el ROADMAP](../../../ROADMAP.md#después-de-la-041-ideas-y-lo-decidido)).
 
 ## 9. El sistema de tipos no es una fase
 
@@ -196,7 +196,7 @@ el intérprete, la VM y el target web consumen el mismo `.phir`. Por eso:
   `WEBxxx`), nunca hace otra cosa en silencio.
 
 > **Por escribir:** qué demuestra el diferencial de esquemas
-> ([utils/diff/](utils/diff/)) sobre el valor de versionar.
+> ([utils/diff/](../../../utils/diff/)) sobre el valor de versionar.
 
 ## 11. Lo nuevo se construye primero en la V0
 
@@ -204,7 +204,7 @@ El lenguaje crece primero en la **V0** (el compilador en Python) y en el
 **intérprete**, que es el oráculo de las pruebas. La VM, el target web y la
 V1 (el compilador escrito en suriaX) se ponen al día después. Mientras
 tanto, lo que no conocen lo rechazan con su código, y el atraso de cada uno
-está listado en [c_errorstfix.md](c_errorstfix.md).
+está listado en [c_errorstfix.md](../../../c_errorstfix.md).
 
 > **Por escribir:** el objetivo de desacoplar suriaX de Python (la V1
 > compilando y la VM ejecutando) y en qué orden se piensa recorrer.
@@ -239,13 +239,13 @@ Cada fase define su jerarquía de errores con códigos estables y serializables
 (`LEXxxx`, `PARxxx`, `ASTxxx`, `SEMxxx`, `HIRxxx`, `RTxxx`, `EXCxxx`,
 `VMxxx`, `WEBxxx`...), derivados de `CompilerError`. Permiten reportes
 uniformes, pruebas y trazabilidad a lo largo del pipeline (ver
-[errors.rst](docs/source/errors.rst)).
+[errors.rst](../errors.rst)).
 
 Un fallo **del compilador** no se mezcla con los del programa: es `ICE000`,
 con su propio código de salida (`6`) y el traceback de la excepción original.
 Decirle a un estudiante "tu programa tiene un error" cuando el que falló es el
 compilador le hace buscar un fallo que no existe. Cada `ICE000` conocido es
-un comportamiento indefinido anotado en [c_errorstfix.md](c_errorstfix.md),
+un comportamiento indefinido anotado en [c_errorstfix.md](../../../c_errorstfix.md),
 con la meta de que esa tabla se vacíe.
 
 Y ningún error es **silencioso**: un resultado incorrecto sin aviso es el
@@ -257,4 +257,4 @@ Los identificadores del código nuevo (librerías, funciones, excepciones, la
 V1) se escriben en **inglés**, para quien llegue desde otros lenguajes. La
 documentación y los comentarios siguen en **español**. Los nombres que ya
 existen en español se renombran en un solo lote más adelante (ver
-[el ROADMAP](ROADMAP.md#después-de-la-041-ideas-y-lo-decidido)).
+[el ROADMAP](../../../ROADMAP.md#después-de-la-041-ideas-y-lo-decidido)).

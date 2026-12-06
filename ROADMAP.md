@@ -185,7 +185,7 @@ sección no lleva fechas.
 > conversiones (`SymbolTable.casts`, varios por tipo).
 
 - Esquema `.proto` del HIR (`compiler/hir/proto/hir.proto`, v1 con tags
-  reservados + diseño en `compiler/hir/PROTOBUF_BRIDGE.md`)[x] 
+  reservados + diseño en `docs/source/internals/hir.md`)[x] 
 - Generador AST validado → HIR (Python)  (`compiler/hir/emmit_IR/`,
   emisor explícito por clase; `restype` de TODA expresión anotado en sitio
   por la Semántica y serializado)[x]
@@ -214,7 +214,7 @@ sección no lleva fechas.
 > rescate de la 0.3.0 — ver `c_errorstfix.md`).
 > Queda como oráculo de *differential testing*. Diseño completo y orden de
 > implementación en
-> [`runtime/interpreter/ARQUITECTURA.md`](runtime/interpreter/ARQUITECTURA.md).
+> [`docs/source/internals/interpreter.md`](docs/source/internals/interpreter.md).
 > **Depende de Fase 5** (no puede empezar sin el generador AST→HIR).
 
 - Loader del HIR (`runtime/interpreter/loader/`): deserializa el `.phir`,
