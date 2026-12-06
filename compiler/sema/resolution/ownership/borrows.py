@@ -16,12 +16,8 @@ class BorrowsMixin:
     __slots__ = ()
 
     def _no_local_address_return(self, valor) -> None:
-        """``return &x`` (o ``return &x.campo``) con ``x`` local: SEM037.
-
-        La base es lo que decide: un local o un parametro POR VALOR muere al
-        salir. Si la base es un puntero (``&p.campo`` con ``p: T ptr``), lo
-        apuntado es de otro y sigue vivo; si es una global, tambien.
-        """
+        """SEM037: ``return &x`` (o ``&x.campo``) con ``x`` un local o
+        parámetro por valor, que muere al salir."""
         if not isinstance(valor, ast.AddrOf):
             return
         base = valor.operand
@@ -42,11 +38,7 @@ class BorrowsMixin:
         ))
 
     def _expr_move(self, node: ast.MoveExpr) -> Optional[Type]:
-        """``move x`` como EXPRESION: el tipo es el del origen.
-
-        El valor se lleva entero, así que quien lo recibe se queda con él y el
-        ámbito de origen ya no lo destruye — por eso además deja de ser un
-        temporal: su dueño es el destino, no la sentencia."""
+        """``move x`` como expresión: tiene el tipo del origen y no es un temporal."""
         tipo = self.visit_expr(node.operand)
         self._has_owner(node.operand)
         if not self._captured_read_only(node.operand, "mover", node):
@@ -56,13 +48,7 @@ class BorrowsMixin:
     def _no_borrow_surrender(self, expr, tipo: Optional[Type],
                              como: str) -> None:
         """SEM036: ceder (``move``, ``return``, ``throw``) algo con destructor
-        a lo que se llega a través de un PUNTERO.
-
-        Un puntero es un préstamo: lo que hay detrás es de otro, y ese otro lo
-        destruirá cuando le toque. Cederlo dejaría DOS dueños —el nuevo y el
-        de siempre— y el valor se destruiría dos veces (antes pasaba en
-        silencio: ``fn f(Caja ptr mutable c) { var R x = move c.dentro; }``).
-        """
+        prestado: a través de un puntero, un elemento, un patrón o una captura."""
         prestamo = self._borrow_of(expr)
         if prestamo is None or not type_service.owns_resources(
                 tipo, self.ctx.scope, self.ctx.table):
@@ -81,7 +67,7 @@ class BorrowsMixin:
             return
         simbolo = self.ctx.scope.resolve_value(prestamo)
         if simbolo is not None and id(simbolo) in self._del_patron:
-            # A04: no es un puntero; lo liga un patron y es parte del sujeto
+            # lo liga un patrón: es parte del sujeto
             sujeto = self._pattern_subjects.get(id(simbolo)) or "el sujeto"
             self.ctx.error(SemanticError.MoveOutOfBorrowError(
                 f"'{como} {ruta}': '{prestamo}' lo liga el patron de un "
@@ -101,12 +87,9 @@ class BorrowsMixin:
         ))
 
     def _borrow_of(self, expr) -> Optional[str]:
-        """El tramo PUNTERO de la ruta ``expr`` (``c`` en ``c.dentro`` con
-        ``c: Caja ptr``), o ``None`` si la ruta es propia de punta a punta.
-
-        Un ELEMENTO (``b[i]``) siempre es de otro: de su bloque, que lo
-        destruye al soltarse. Sacarlo es ``mem.take``. Y lo que liga un
-        ``case Nodo.A(x)`` es el payload MISMO: lo destruye el enum."""
+        """El tramo prestado de la ruta ``expr`` (``c`` en ``c.dentro`` con
+        ``c: Caja ptr``; el bloque de un elemento; un binding de patrón o una
+        captura), o ``None`` si la ruta es propia de punta a punta."""
         if isinstance(expr, ast.Index):
             return _text_of(expr.obj)
         if isinstance(expr, ast.Identifier):
@@ -132,12 +115,8 @@ class BorrowsMixin:
         return None
 
     def _is_place(self, expr) -> bool:
-        """¿``expr`` NOMBRA un valor que ya tiene dueño (una variable, un
-        campo, un elemento)? Pasarlo, ligarlo o asignarlo lo COPIA.
-
-        Una variante sin payload (``E.Fin``, ``Fin``) se escribe igual que un
-        campo o una variable, pero es una CONSTANTE: cada vez es un valor
-        nuevo, y no hay un segundo dueño del que hablar."""
+        """¿``expr`` nombra un valor que ya tiene dueño (variable, campo,
+        elemento)? Una variante sin payload es una constante y no cuenta."""
         if not isinstance(expr, (ast.Identifier, ast.MemberAccess, ast.Index)):
             return False
         if isinstance(expr, ast.Identifier):
@@ -150,6 +129,6 @@ class BorrowsMixin:
         return True
 
     def _is_pattern_binding(self, nombre: str) -> bool:
-        """¿``nombre`` es lo que ligo un ``case Nodo.A(x)``?"""
+        """¿``nombre`` es lo que ligó un ``case Nodo.A(x)``?"""
         simbolo = self.ctx.scope.resolve_value(nombre)
         return simbolo is not None and id(simbolo) in self._del_patron

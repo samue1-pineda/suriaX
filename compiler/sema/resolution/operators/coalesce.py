@@ -14,25 +14,10 @@ class CoalesceMixin:
     __slots__ = ()
 
     def _expr_null_coalesce(self, node: ast.BinaryOp) -> Optional[Type]:
-        """``x ?? d``: el contenido de ``x`` (un ``T?``) si no es null, y si
-        lo es, ``d``. El resultado es un ``T``: es la forma corta de
-        desenvolver un opcional cuando hay un valor por defecto (la larga es
-        ``match`` con ``case null`` y ``case v``).
+        """``x ?? d``: el contenido de ``x: T?`` si no es null, si no ``d``.
 
-        Reglas, cada una con su diagnostico:
-
-        * ``x`` tiene que ser un ``T?`` (AST006). Sobre un ``int`` el ``??``
-          no desenvuelve nada y el defecto no se usaria nunca: casi siempre
-          es otra variable la que se queria.
-        * ``d`` es EXACTAMENTE ``T`` (AST006): sin conversiones (ni la de un
-          literal a un tipo de rango, ni soltar mutabilidad) y sin ``null``,
-          porque entonces el resultado no seria un ``T``.
-        * ``d`` solo se evalua si ``x`` es null (cortocircuito, como ``or``).
-        * PROPIEDAD: el resultado es una COPIA del contenido de ``x``. Si
-          ``T`` tiene destructor, dos dueños del mismo recurso: SEM032, la
-          misma regla que ``var R b = a;``. Para eso esta ``match``, cuyo
-          ``case v`` PRESTA el contenido. Dentro de un generico lo decide la
-          instancia (SEM038), como cualquier copia de un ``T``.
+        ``x`` tiene que ser ``T?`` y ``d`` exactamente ``T`` (AST006); el
+        resultado es una copia, con las reglas de propiedad de una copia.
         """
         left = self.visit_expr(node.left)
         right = self.visit_expr(node.right)

@@ -14,16 +14,8 @@ class PatternBindingsMixin:
     __slots__ = ()
 
     def _no_shadowed_pattern_names(self, body) -> None:
-        """SEM002: la rama declara, en su nivel, un nombre que liga su patron
-        (``case v { var str v = ...; }``, ``case F.C(r) { var str r ...}``).
-
-        Lo que liga un patron vive en el ambito del ``case`` y el cuerpo es
-        un bloque anidado, asi que se podia TAPAR sin diagnostico (H05),
-        mientras que un parametro, lo que atrapa un ``catch`` y el parametro
-        de una lambda dan SEM002: los cuatro ligan un nombre para el cuerpo
-        que los sigue. No se fusionan los ambitos: lo que liga el patron es
-        PRESTADO y no debe entrar en las destrucciones del bloque. Como en
-        el ``catch``, un bloque anidado DENTRO de la rama si puede tapar."""
+        """SEM002: el primer nivel de la rama redeclara un nombre que liga su
+        patrón (``case v { var str v = ...; }``)."""
         if not isinstance(body, ast.Block):
             return
         bound = self.ctx.scope.values
@@ -36,8 +28,7 @@ class PatternBindingsMixin:
                 ))
 
     def _bind_pattern_payload(self, patron: ast.Call, variante: Symbol) -> None:
-        """Declara los nombres de ``case Nodo.Literal(n)`` con el tipo de su
-        payload. Cada uno vive SOLO en el cuerpo de esa rama."""
+        """Declara los nombres de ``case Nodo.Literal(n)`` con el tipo de su payload."""
         esperados = variante.param_types or ()
         if len(patron.args) != len(esperados):
             self.ctx.error(SemanticError.CallArityError(
@@ -56,9 +47,7 @@ class PatternBindingsMixin:
                 ))
                 continue
             if not self._bind_pattern_name(arg, tipo):
-                # 'case Par(x, x)': el segundo 'x' tapaba al primero en
-                # silencio (se veia el ultimo valor). Es un error de C, de
-                # Rust y de Python ('multiple assignments to name')
+                # 'case Par(x, x)'
                 self.ctx.error(SemanticError.DuplicateSymbolError(
                     f"el patron liga '{arg.name}' dos veces: cada nombre de un "
                     "patron recibe un valor distinto de la variante. Usa otro "
@@ -68,12 +57,8 @@ class PatternBindingsMixin:
                 ))
 
     def _same_instance(self, pattern_type: Optional[Type], pattern) -> None:
-        """AST006: el patron nombra una variante de OTRA instancia del enum
-        generico del sujeto (``case Res<str, int>.Ok(x)`` sobre un
-        ``Res<int, str>``). Sin esto ``x`` se ligaria con un tipo que no es
-        el del payload. Solo se mira un enum generico: el resto de patrones
-        sigue la regla de siempre."""
-        # el 'match' desreferencia solo
+        """AST006: el patrón es una variante de otra instancia del enum
+        genérico del sujeto (``case Res<str, int>.Ok(x)`` sobre ``Res<int, str>``)."""
         subject = unwrap(self._match_subject, TypeKind.POINTER)
         if pattern_type is None or subject is None \
                 or pattern_type.kind is not TypeKind.NOMINAL \
@@ -91,12 +76,9 @@ class PatternBindingsMixin:
 
     def _bind_pattern_name(self, name: ast.Identifier,
                            typ: Optional[Type]) -> bool:
-        """Declara en el scope de la rama un nombre que liga un patron: el
-        payload de ``case E.A(x)`` o el contenido de ``case v`` sobre un
-        ``T?``. Las dos ligaduras son la MISMA: lo ligado sigue siendo del
-        sujeto (prestado: cederlo es SEM036), no se reasigna, y su contenido
-        se modifica solo si el sujeto se puede modificar. ``False`` si el
-        nombre ya estaba en ese scope."""
+        """Declara en la rama un nombre que liga un patrón (payload o
+        contenido de un ``T?``): prestado, no reasignable, modificable si el
+        sujeto lo es. ``False`` si ya estaba en el scope."""
         simbolo = Symbol(name=name.name, kind=SymbolKind.VAR, ln=name.ln,
                          col=name.col, type=typ, mutable=False)
         self._del_patron.add(id(simbolo))
@@ -113,14 +95,9 @@ class PatternBindingsMixin:
         return True
 
     def _binds_content(self, pattern) -> bool:
-        """¿``case <pattern>`` sobre un ``T?`` LIGA el contenido?
-
-        Liga un nombre suelto que no existe. Uno que existe es ambiguo —en
-        un ``match`` sobre un ``int`` ``case limite`` COMPARA con la variable
-        ``limite``, y aqui LIGARIA uno nuevo que la tapa—, asi que se rechaza
-        (SEM002) en vez de elegir en silencio una de las dos lecturas, y se
-        liga igual para no encadenar errores en el cuerpo. Una variante de un
-        enum escrita sin su tipo (``ROJO``) no entra: es su patron."""
+        """¿``case <pattern>`` sobre un ``T?`` liga el contenido? Sí con un
+        nombre suelto; si el nombre ya existe es SEM002 (ambiguo) y se liga
+        igual. Una variante sin prefijo no liga."""
         if not isinstance(pattern, ast.Identifier):
             return False
         existing = self.ctx.scope.resolve_value(pattern.name)

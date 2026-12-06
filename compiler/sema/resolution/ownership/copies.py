@@ -15,17 +15,9 @@ class CopiesMixin:
 
     def _no_write_to_copy(self, base, accion: str, destino,
                                  llamadas: bool = True) -> None:
-        """SEM041: escribir en algo que cuelga de una COPIA temporal.
-
-        ``base`` es lo que se modifica (la base de un ``a.b = x`` / ``a[i] =
-        x``, o el receptor de un método que muta). Si bajo ella hay una copia
-        —un ``v[i]`` que despacha a ``__index__``, o el resultado de una
-        llamada si ``llamadas``— la escritura cambiaría la copia, que muere al
-        terminar la sentencia: compilaría y no haría nada.
-
-        Antes de que devolver por valor copiara, esto "funcionaba": el valor
-        devuelto seguía enlazado al guardado. Ahora hace falta pedir el
-        elemento PRESTADO y mutable (``at_mut``), y el error dice cómo."""
+        """SEM041: modificar ``base`` cuando cuelga de una copia temporal (un
+        ``v[i]`` con ``__index__`` o, si ``llamadas``, el resultado de una
+        llamada): el cambio se perdería."""
         copia = self._temporary_copy(base, llamadas)
         if copia is None:
             return
@@ -56,14 +48,8 @@ class CopiesMixin:
         ))
 
     def _temporary_copy(self, expr, llamadas: bool):
-        """La sub-expresión de la ruta ``expr`` que produce una COPIA
-        temporal, o ``None`` si la ruta llega a un lugar real.
-
-        Se baja por los ``.campo``; la ruta deja de ser de una copia en cuanto
-        cruza un PUNTERO (escribir a través de él llega al original). Un
-        indexado CRUDO (``b[i]`` con ``b`` un bloque de ``mem``) es una celda
-        real; uno que despacha a ``__index__`` es una copia. Con un tipo
-        desconocido no se afirma nada (cero falsos positivos)."""
+        """La sub-expresión de ``expr`` que produce una copia temporal, o
+        ``None`` si la ruta llega a un lugar real (o cruza un puntero)."""
         e = expr
         while True:
             tipo = getattr(e, "restype", None)
@@ -73,8 +59,7 @@ class CopiesMixin:
                 e = e.obj
                 continue
             if isinstance(e, ast.Index):
-                # la misma pregunta con que '_expr_index' decide el despacho
-                # (también a través de un puntero al contenedor)
+                # misma decisión de despacho que '_expr_index'
                 obj_type = getattr(e.obj, "restype", None)
                 owner = core_nominal_name(self._canonical(obj_type)) \
                     if obj_type is not None else None

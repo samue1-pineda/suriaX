@@ -18,26 +18,13 @@ class TransfersMixin:
 
     def _transferred_argument(self, funcion: str, index: int, arg,
                                param_type: Optional[Type]) -> None:
-        """Pasar por VALOR algo con destructor exige ``move`` (SEM032).
-
-        Es la misma regla que ``var R b = a;`` (ver :meth:`_no_owner_copy`)
-        aplicada a un argumento: el parametro por valor es dueño de lo que
-        recibe y lo destruye al salir, asi que el llamador tiene que ceder la
-        propiedad de forma VISIBLE. Pasarlo por nombre dejaria dos dueños del
-        mismo recurso. Para solo leerlo, el parametro se declara ``ptr``.
-
-        Antes esta escritura se aceptaba y significaba "el llamador sigue
-        siendo dueño", mientras ``move`` significaba "nadie lo es": el recurso
-        se perdia en silencio. Un literal o el retorno de una funcion no dejan
-        a nadie mas con el valor y no necesitan ``move``.
-        """
+        """SEM032: pasar por nombre a un parámetro por valor algo con
+        destructor; hace falta ``move``. Un temporal no lo necesita."""
         if _is_pointer(param_type):
             return
         genericos = self._generic_params()
         if genericos and type_service.mentions_param(param_type, genericos):
-            # dentro de un generico: el parametro es el dueño (un temporal ya
-            # tiene quien lo destruya) y si pasar por nombre COPIA un dueño lo
-            # decide la instancia (SEM038)
+            # en un genérico la copia la decide la instancia (SEM038)
             self._has_owner(arg)
             if self._is_place(arg):
                 self._record_copy(param_type, arg)
@@ -45,9 +32,7 @@ class TransfersMixin:
         if not type_service.owns_resources(param_type, self.ctx.scope,
                                            self.ctx.table):
             return
-        # El parámetro es DUEÑO de lo que recibe: un temporal
-        # ('toma(R{...})', 'toma(fabrica())') ya tiene quien lo destruya, y
-        # el llamador no debe soltarlo también al terminar la sentencia.
+        # el parámetro es dueño: un temporal pasado aquí ya no es temporal
         self._has_owner(arg)
         if not self._is_place(arg):
             return
@@ -62,24 +47,8 @@ class TransfersMixin:
         ))
 
     def _no_owner_copy(self, node: ast.VarDecl) -> None:
-        """Rechaza ``var R b = a;`` cuando ``R`` tiene dueño (SEM032).
-
-        Un ``struct`` es un valor y ligarlo lo copia, pero copiar algo con
-        obligación de destrucción no duplica el recurso: duplica al DUEÑO, y
-        su destructor corre dos veces. La transferencia se escribe con
-        ``move``, que es lo que la documentación del modelo usa.
-
-        Solo se mira lo que NOMBRA a otro dueño (una variable, un campo, un
-        elemento): un literal o el retorno de una función no dejan a nadie
-        más con el valor, así que ahí ligar es lo correcto.
-
-        NO se aplica al ARGUMENTO de una llamada, y no por olvido: pasar por
-        nombre está decidido como "el dueño sigue siendo el llamador, que lo
-        destruye una vez" (ver ``test_drop.py::test_un_valor_pasado_por_nombre
-        _no_se_destruye_dos_veces``). Que la misma escritura se rechace en un
-        ``var`` y se acepte en un argumento es una asimetría real del modelo;
-        está anotada como pregunta de diseño, no resuelta aquí.
-        """
+        """SEM032: ``var R b = a;`` con ``R`` con destructor y ``a`` un lugar
+        (variable, campo, elemento); la transferencia se escribe con ``move``."""
         valor = node.value
         if not self._is_place(valor):
             return
@@ -102,19 +71,8 @@ class TransfersMixin:
 
     def _no_owned_global_copy(self, valor, tipo: Optional[Type],
                                        como: str) -> None:
-        """``return g;`` (o ``return g.campo;``, o ``throw g;``) con ``g``
-        GLOBAL y un tipo con destructor: SEM032.
-
-        Devolver (o lanzar) por valor entrega una COPIA. De un local no hace
-        falta —el local muere al salir, así que devolverlo lo MUEVE—, pero una
-        global sigue viva y sigue siendo dueña: la copia y la global serían dos
-        dueños del mismo recurso, y su destructor corría dos veces (con
-        ``throw``, una al cerrar el ``catch`` y otra al terminar el programa).
-        Es la misma regla que ``var R x = g;`` y el mismo código.
-
-        Una ruta que cruza un puntero ya la rechaza ``_no_borrow_surrender``
-        (SEM036), y un elemento (``g[i]``) también: aquí solo queda la ruta
-        propia de punta a punta cuya raíz es una global."""
+        """SEM032: ``return g;`` / ``throw g;`` (o un campo suyo) con ``g``
+        global y un tipo con destructor: entregaría una copia de un dueño vivo."""
         if not isinstance(valor, (ast.Identifier, ast.MemberAccess)) \
                 or not self._is_place(valor) \
                 or self._borrow_of(valor) is not None:
@@ -146,7 +104,7 @@ class TransfersMixin:
         while isinstance(raiz, ast.MemberAccess):
             base = self._import_chain_symbol(raiz.obj)
             if base is not None:
-                # 'lib.g': la variable es MIEMBRO de una librería importada
+                # 'lib.g': global de una librería importada
                 miembro = (base.members or {}).get(raiz.member)
                 if miembro is not None and miembro.kind is SymbolKind.VAR:
                     return _text_of(raiz)
@@ -163,8 +121,7 @@ class TransfersMixin:
 
     def _null_coalesce_ownership(self, node: ast.BinaryOp,
                                  contenido: Type) -> None:
-        """``x ?? d`` COPIA el contenido de ``x``: con destructor es SEM032
-        (y en un generico, una copia de ``T`` que decide la instancia)."""
+        """``x ?? d`` copia el contenido de ``x``: SEM032 si tiene destructor."""
         if _is_pointer(contenido):
             return
         genericos = self._generic_params()
@@ -186,17 +143,8 @@ class TransfersMixin:
 
     def _owner_assignment(self, node: ast.Assignment,
                              destino: Optional[Type]) -> None:
-        """``destino = valor`` sobre algo que POSEE: el valor viejo muere.
-
-        Sin esto ``a = R{...}`` perdia el destructor del ``R`` que habia (los
-        dos motores solo soltaban su memoria). Se destruye por su tipo
-        concreto (``drops_old``), despues de evaluar el nuevo: ``a = f(a)``
-        todavia puede leerlo. Un puntero no posee lo que apunta y no destruye
-        nada al reasignarse.
-
-        Y asignar un dueño por NOMBRE lo copia: SEM032, como ligarlo (dentro
-        de un generico lo decide la instancia: SEM038).
-        """
+        """Asignar sobre algo que posee marca ``drops_old`` (el valor viejo
+        muere tras evaluar el nuevo); asignar un dueño por nombre es SEM032."""
         if destino is None or _is_pointer(destino):
             return
         genericos = self._generic_params()
@@ -222,8 +170,7 @@ class TransfersMixin:
 
     def _owner_field(self, fname: str, valor,
                         tipo: Optional[Type]) -> None:
-        """``T{ campo: x }`` con ``x`` un dueño POR NOMBRE lo copia: SEM032,
-        la misma regla que ligarlo (en un generico, SEM038 en la instancia)."""
+        """SEM032: ``T{ campo: x }`` con ``x`` un dueño por nombre."""
         if tipo is None or _is_pointer(tipo) or not self._is_place(valor):
             return
         genericos = self._generic_params()
@@ -241,11 +188,7 @@ class TransfersMixin:
         ))
 
     def _owner_of_name(self, expr) -> Optional[str]:
-        """Nombre CANONICO del tipo que nombra ``expr``, sea un tipo o un valor.
-
-        Se prueba primero el namespace de TIPOS: un nombre que es tipo no deja
-        de serlo porque exista una variable homónima (misma regla que
-        ``bind_sizeof``)."""
+        """Nombre canónico del tipo que nombra ``expr`` (un tipo, o si no, un valor)."""
         escrito = _name_text(expr)
         if escrito is None:
             return None

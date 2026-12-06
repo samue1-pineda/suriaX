@@ -18,11 +18,8 @@ class BinaryMixin:
 
     def _note_per_instance(self, field: str, typ: Type, what: str, node,
                            fn=None) -> None:
-        """Anota que el cuerpo generico en curso hace ``what`` con un valor de
-        ``typ`` (un parametro de tipo); cada instancia decide si puede
-        (``check_copies``). ``field`` es la lista del contexto. ``fn``
-        es la funcion que lo anota si no es la del cuerpo en curso (una
-        firma)."""
+        """Anota en ``ctx.<field>`` que el genérico en curso (o ``fn``) hace
+        ``what`` con un valor de ``typ``; cada instancia decide."""
         fn = fn if fn is not None else self.ctx.current_fn
         if fn is None:
             return
@@ -31,26 +28,21 @@ class BinaryMixin:
         getattr(self.ctx, field).setdefault(id(fn), []).append((typ, donde))
 
     def _expr_binary(self, node: ast.BinaryOp) -> Optional[Type]:
+        """Operadores binarios: lógicos, comparaciones, ``??`` y aritmética
+        entre operandos del mismo tipo."""
         if node.operator == "??":
             return self._expr_null_coalesce(node)
         left = self.visit_expr(node.left)
         right = self.visit_expr(node.right)
         left, right = self._literal_as_byte(node, left, right)
         if node.operator in ("and", "or"):
-            # los operandos de un LOGICO son 'bool', por lo mismo que la
-            # condicion de un 'if': no hay veracidad que convierta un 'int' en
-            # verdadero. Las COMPARACIONES no entran aqui: sus operandos son
-            # del tipo que se compara y el resultado es el bool.
             self._logical_operand(node.left, left, node.operator)
             self._logical_operand(node.right, right, node.operator)
             return _BOOL
         if node.operator in _BOOL_OPS:
             self._comparison(node, left, right)
             return _BOOL
-        # aritmetica: tipado fuerte, sin coerciones implicitas
-        # (docs/source/internals/design_principles.md secc. 4) — solo si AMBOS lados se conocen. El
-        # valor de un 'catch (e)' NO se conoce (tipo 'error' sin envolver),
-        # asi que operar con el no se rechaza: ver 'type_service.es_desconocido'.
+        # aritmética sin coerciones implícitas, si se conocen los dos lados
         if not type_service.es_desconocido(left) \
                 and not type_service.es_desconocido(right) and left != right:
             self.ctx.error(ASTError.TypeMismatchError(
@@ -61,10 +53,7 @@ class BinaryMixin:
             return None
         if left is not None and not type_service.es_desconocido(left) and \
                 not _arithmetic(left, node.operator):
-            # 'P + P' pasaba la Semantica (los dos lados son del mismo tipo) y
-            # reventaba al ejecutar (ICE000). Un operador aritmetico es de los
-            # numeros —y '+' tambien de las cadenas—; un tipo propio no lo
-            # tiene, porque no hay hooks de operadores.
+            # no hay hooks de operadores: un tipo propio no suma
             self.ctx.error(ASTError.TypeMismatchError(
                 f"el operador '{node.operator}' no se aplica a '{left!r}': "
                 + ("un 'byte' se compara y se enmascara ('&', '|', '^', '~'); "
@@ -77,11 +66,8 @@ class BinaryMixin:
             ))
             return None
         if node.operator in ("/", "%") and _integer_literal(node.right) == 0:
-            # 'x / 0' escrito: se sabe sin ejecutar que no tiene resultado. Un
-            # divisor que VALE cero al ejecutar es otra cosa -una excepcion
-            # que el programa puede atrapar (EXC001)-; este no hay 'try' que
-            # lo arregle, es un error del texto. (Entre float, IEEE-754 da
-            # inf/nan: '0.0' no es un literal entero y no entra aqui.)
+            # un divisor que vale cero al ejecutar es EXC001; uno escrito es
+            # un error del texto ('0.0' no entra: IEEE-754 da inf/nan)
             self.ctx.error(SemanticError.LiteralDivisionByZeroError(
                 f"'{node.operator} 0': división entre un cero literal, que no "
                 "tiene resultado. Si el divisor puede valer cero al ejecutar, "
@@ -91,10 +77,8 @@ class BinaryMixin:
         return left if left is not None else right
 
     def _literal_as_byte(self, node: ast.BinaryOp, left, right):
-        """``b == 0xFF``, ``b & 0x0F``: un LITERAL entero junto a un ``byte``
-        es un ``byte`` si cabe (y si no cabe, lo dice). Es la misma regla que
-        ligarlo (``_literal_coercion``); sin ella no habria forma de escribir
-        un octeto sin un ``cast``."""
+        """``b & 0x0F``: un literal entero junto a un ``byte`` se convierte en
+        ``byte`` con las reglas de ``_literal_coercion``."""
         if left is not None and right is not None:
             if left.kind is TypeKind.BYTE and right.kind is TypeKind.INT:
                 nuevo = self._literal_coercion(left, node.right, right)

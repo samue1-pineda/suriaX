@@ -25,20 +25,7 @@ class ControlMixin:
         self._stmt_block(node.body)
 
     def _condition(self, expr, donde: str) -> None:
-        """La condicion de un ``if``/``while`` tiene que ser ``bool``.
-
-        suriaX no tiene VERACIDAD: un ``int`` no es "verdadero si no es cero"
-        y una cadena no es "verdadera si no esta vacia". Aceptar ``if (1)``
-        era una coercion implicita, justo lo que el lenguaje prohibe en todos
-        los demas sitios ('cast<T>(x)' es la unica via de conversion), y las
-        consecuencias eran visibles: el frontend lo aceptaba, el interprete lo
-        ejecutaba con la veracidad de Python y el target web lo rechazaba
-        porque WASM exige un i32 en la condicion. Tres respuestas para el mismo
-        programa.
-
-        Tipo desconocido: permisivo, como el resto del frontend (cero falsos
-        positivos).
-        """
+        """AST006 si la condición no es ``bool``: suriaX no tiene veracidad."""
         tipo = self.visit_expr(expr)
         if tipo is None or type_service.es_desconocido(tipo):
             return
@@ -52,8 +39,7 @@ class ControlMixin:
         ))
 
     def _stmt_expect(self, node: ast.ExpectStmt) -> None:
-        """``expect (condicion) [bloque]``: la condicion es ``bool``, por lo
-        mismo que la de un ``if`` (sin veracidad)."""
+        """``expect (condición) [bloque]``: la condición es ``bool``."""
         self._condition(node.condition, "'expect'")
         if node.body is not None:
             self._stmt_block(node.body)

@@ -15,18 +15,9 @@ class VarDeclMixin:
     __slots__ = ()
 
     def _capacity_overflow(self, statements) -> None:
-        """``int vec.Vector v[2];`` con tres ``push`` seguidos: SEM033.
-
-        Se cuenta lo que NO depende de la ejecucion: los ``push`` que estan
-        uno detras de otro en este mismo bloque, sin condicion ni bucle de por
-        medio. Cualquier otro (dentro de un ``if``, de un ``while``, tras una
-        llamada que pudo hacer lo suyo) no se mira — afirmar ahi que no cabe
-        rechazaria programas correctos, y el vector ya lanza en ejecucion.
-
-        Es una comprobacion LOCAL a proposito: no hay analisis de flujo en el
-        frontend, y montarlo para esto seria pagar una infraestructura entera
-        por el caso que se escribe al aprender.
-        """
+        """SEM033: más ``push`` seguidos en este bloque que la capacidad
+        literal de su declaración (``int vec.Vector v[2];``). Solo cuenta los
+        que no dependen de la ejecución."""
         capacidad: dict = {}
         for stmt in statements:
             if isinstance(stmt, ast.VarDecl):
@@ -51,11 +42,11 @@ class VarDeclMixin:
                     f"('{objetivo}[{entrada[1]}]') o quita los que sobran",
                     line=stmt.ln, column=stmt.col,
                 ))
-                # una sola vez por variable: el resto de la cuenta diria lo
-                # mismo con otro numero.
+                # una vez por variable
                 capacidad.pop(objetivo, None)
 
     def _stmt_var_decl(self, node: ast.VarDecl) -> None:
+        """Una variable local: valida su inicializador y la declara."""
         self._check_var_init(node)
         symbol = Symbol(name=node.name, kind=SymbolKind.VAR, ln=node.ln,
                         col=node.col, type=node.restype,
@@ -69,15 +60,13 @@ class VarDeclMixin:
             self.locals[node.name] = symbol
 
     def _check_var_init(self, node: ast.VarDecl) -> None:
+        """Enlaza el tipo escrito y comprueba el valor inicial (o su falta)."""
         if node.inferido:
-            # el guardian sin nombre de un 'with': su tipo es el de su valor
+            # el guardián sin nombre de un 'with': su tipo es el de su valor
             node.restype = self.visit_expr(node.value)
             self._has_owner(node.value)
             return
-        # el tipo escrito se valida y canonicaliza PRIMERO: la comparacion de
-        # abajo usa 'node.restype', y 'point.Point' y 'Point' son nominales
-        # distintos que nunca unificarian. Una global ya lo hizo
-        # ('bind_global_type'): enlazarla dos veces repetiria sus errores.
+        # una global ya se enlazó: dos veces repetiría sus errores
         if id(node) not in self._globals_bound:
             self.types.bind(node)
         if node.value is None:
@@ -102,20 +91,14 @@ class VarDeclMixin:
                 line=node.ln, column=node.col,
             ))
 
-    #: el valor con que se sugiere empezar, por tipo primitivo: el NEUTRO de
-    #: cada uno. Es solo el texto del consejo; el compilador no lo pone.
+    #: el valor neutro que sugiere el mensaje; el compilador no lo pone
     _EXAMPLE_VALUE = {
         TypeKind.INT: "0", TypeKind.FLOAT: "0.0", TypeKind.BOOL: "false",
         TypeKind.STR: '""', TypeKind.CHAR: "' '", TypeKind.BYTE: "0",
     }
 
     def _variable_without_value(self, node: ast.VarDecl) -> None:
-        """``var T x;`` sin ``= valor``: SEM040, en cualquier ámbito.
-
-        Lo comparten el ``var`` local y el global (los dos pasan por
-        ``_check_var_init``). No se inventa un valor por defecto: ese valor
-        nadie lo escribió, y un olvido que corre en silencio es peor que uno
-        que no compila (ver el docstring de ``UninitializedVariableError``)."""
+        """SEM040: ``var T x;`` sin ``= valor``; no hay valor por defecto."""
         tipo = node.restype
         escrito = format_type(tipo) if tipo is not None else "su tipo"
         if tipo is not None and tipo.kind is TypeKind.NULLABLE:

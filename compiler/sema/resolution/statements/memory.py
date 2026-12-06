@@ -22,15 +22,10 @@ class MemoryStmtMixin:
         target_type = self.visit_expr(node.target)
         if self._captured_read_only(node.target, "liberar", node):
             return
-        # 'free' opera sobre MEMORIA REFERENCIADA: exige un puntero. Con
-        # tipo desconocido se deja pasar (permisivo, el MIR verifica).
+        # 'free' exige un puntero (SEM014); tipo desconocido: pasa
         unwrapped = unwrap(target_type, TypeKind.NULLABLE)
         if unwrapped is not None and unwrapped.kind is not TypeKind.POINTER:
-            # La salida es '&': 'free' libera lo que hay DETRAS de un
-            # puntero, y a un lvalue se le puede tomar la direccion. Sin
-            # decirlo, el caso mas comun —el '__free__' de un contenedor
-            # soltando su propio campo— parecia imposible y el campo se
-            # quedaba sin liberar, en silencio.
+            # la salida es '&': el mensaje la dice
             escrito = _name_text(node.target)
             como = f"'free &{escrito};'" if escrito else "'free &<lvalue>;'"
             self.ctx.error(SemanticError.InvalidFreeTargetError(
@@ -39,9 +34,7 @@ class MemoryStmtMixin:
                 line=node.ln, column=node.col,
             ))
             return
-        # despacho de '__free__': se hace AQUI (donde el tipo del target ya
-        # esta resuelto) y no en memory_check, que trabaja solo con identidad
-        # de simbolos — mismo argumento de costo cero que la mutabilidad.
+        # aquí y no en memory_check, que solo conoce identidad de símbolos
         owner = core_nominal_name(target_type)
         if owner is not None:
             node.hook = self.ctx.table.lookup_hook(owner, HookKind.FREE)

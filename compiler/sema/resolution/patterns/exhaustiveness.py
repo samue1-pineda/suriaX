@@ -15,10 +15,8 @@ class ExhaustivenessMixin:
     __slots__ = ()
 
     def _unreachable_after_binding(self, node: ast.MatchStmt) -> None:
-        """SEM046: una rama DETRAS de ``case v`` sobre un ``T?``. ``case v``
-        encaja con todo valor que no sea null y gana la primera rama que
-        encaja, asi que lo que venga despues no se ejecuta nunca, salvo un
-        ``case null``."""
+        """SEM046: una rama (que no sea ``case null``) detrás de ``case v``
+        sobre un ``T?``, que ya encaja con todo lo no null."""
         binding = None
         for arm in node.cases:
             if binding is not None and not _is_null_literal(arm.pattern):
@@ -34,21 +32,8 @@ class ExhaustivenessMixin:
 
     def _optional_match_exhaustive(self, node: ast.MatchStmt,
                                    subject_type: Type, content: Type) -> None:
-        """SEM030 (aviso) para un ``match`` sobre un ``T?``, con la regla del
-        ``match`` sobre un enum: si se SABE que un valor posible no entra en
-        ninguna rama, se dice.
-
-        Los valores posibles de un ``T?`` son ``null`` y los de ``T``. ``null``
-        lo cubre ``case null``; los de ``T``, ``case v``, o —si ``T`` es un
-        enum— una rama por variante. Si ``T`` no es un enum (``int?``), sus
-        valores no se exigen, igual que en un ``match`` sobre un ``int``: el
-        lenguaje no obliga a cubrir todos los enteros. ``null`` si, porque es
-        UN valor y nombrarlo cuesta una rama (``case null { }`` si no hay nada
-        que hacer).
-
-        Solo avisa donde sabe: una rama cuyo patron podria valer null (otro
-        ``T?``) o cuyo tipo no se conoce la vuelve opaca, como una rama que no
-        nombra una variante en el ``match`` sobre un enum."""
+        """Aviso SEM030 si un ``match`` sobre un ``T?`` deja sin cubrir
+        ``null`` o, si ``T`` es un enum, alguna variante. Una rama opaca lo calla."""
         enum = self._enum_of(content)
         null_covered = values_covered = opaque = some_values = False
         variants: set = set()
@@ -90,19 +75,13 @@ class ExhaustivenessMixin:
 
     def _no_repeated_case(self, node: ast.MatchStmt,
                           subject_type: Optional[Type]) -> None:
-        """SEM046: dos ramas con el MISMO patron. Gana la primera que encaja
-        (el ``match`` no sigue), asi que la segunda no se ejecuta nunca: o
-        sobra, o el patron que se queria era otro.
-
-        Se compara lo que se puede afirmar igual sin ejecutar: un literal
-        (``case 1`` / ``case 1``), la misma variante de un enum escrita de
-        cualquier forma (``ROJO`` / ``Color.ROJO``, ``Nodo.A(x)`` /
-        ``Nodo.A(y)``) o el mismo nombre escrito dos veces."""
+        """SEM046: dos ramas con el mismo patrón (literal, variante escrita de
+        cualquier forma o nombre); la segunda nunca se ejecuta."""
         enum = self._enum_of(subject_type)
         seen: dict = {}
         for arm in node.cases:
             if arm.binds:
-                continue    # no es un valor: lo que tapa lo dice SEM046 aparte
+                continue    # lo cubre '_unreachable_after_binding'
             key = self._case_key(arm.pattern, enum)
             if key is None:
                 continue
@@ -118,8 +97,7 @@ class ExhaustivenessMixin:
             ))
 
     def _case_key(self, pattern, enum: Optional[Symbol]):
-        """Lo que identifica a un patron para compararlo con otro, o
-        ``None`` si no se puede afirmar nada."""
+        """Lo que identifica a un patrón para compararlo con otro, o ``None``."""
         if enum is not None:
             variant = self._pattern_variant(pattern, enum)
             if variant is not None:
@@ -145,19 +123,8 @@ class ExhaustivenessMixin:
 
     def _enum_match_exhaustive(self, node: ast.MatchStmt,
                           subject_type: Optional[Type]) -> None:
-        """Avisa (SEM030) si un ``match`` sobre un ``enum`` deja variantes sin
-        cubrir.
-
-        Un ``match`` que no encaja con nada no hace nada, en silencio; y
-        anadir una variante a un ``enum`` deja incompletos todos los ``match``
-        del proyecto sin que nada lo diga.
-
-        Solo avisa donde SABE. Si el sujeto no es un enum conocido, o si
-        alguna rama es una expresion que este analisis no puede leer como una
-        variante concreta, calla: el contrato de cero falsos positivos manda
-        sobre las ganas de avisar. Por eso ``cubiertas`` se abandona en cuanto
-        aparece una rama opaca, en vez de suponer que no cubre nada.
-        """
+        """Aviso SEM030 si un ``match`` sobre un ``enum`` deja variantes sin
+        cubrir; calla si alguna rama no es una variante concreta."""
         enum = self._enum_of(subject_type)
         if enum is None:
             return

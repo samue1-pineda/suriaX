@@ -13,6 +13,7 @@ class MatchMixin:
     __slots__ = ()
 
     def _stmt_match(self, node: ast.MatchStmt) -> None:
+        """Resuelve un ``match``: cada rama, repetidas y exhaustividad."""
         subject_type = self.visit_expr(node.subject)
         content = _optional_content(subject_type)
         saved = self._subject_read_only
@@ -32,9 +33,7 @@ class MatchMixin:
             self._match_subject = saved_subject
             self._match_subject_text = saved_text
         if content is None:
-            # un sujeto 'E ptr' se desreferencia solo (un arbol con 'Expr
-            # ptr'): sus ramas se comprueban como las de 'E' (A05: SEM030
-            # callaba sobre el puntero)
+            # un sujeto 'E ptr' se desreferencia solo
             pointee = subject_type
             if pointee is not None and pointee.kind is TypeKind.POINTER:
                 pointee = pointee.inner
@@ -47,20 +46,11 @@ class MatchMixin:
         self._optional_match_exhaustive(node, subject_type, content)
 
     def _stmt_case_arm(self, node: ast.CaseArm) -> None:
-        """``case <patron> ...``.
-
-        Un patron es una EXPRESION corriente —``case 0``, ``case Color.ROJO``—
-        salvo uno: ``case Nodo.Literal(n)`` DESESTRUCTURA una variante y liga
-        ``n`` al payload. Sintacticamente es la misma llamada que construye la
-        variante, asi que la gramatica no cambia; lo que cambia es que aqui
-        sus argumentos son nombres que se DECLARAN, no valores que se leen.
-        """
+        """``case <patrón> ...``: una expresión que se compara, salvo
+        ``case Nodo.Literal(n)`` (liga el payload) y ``case v`` sobre un
+        ``T?`` (liga el contenido)."""
         if self._optional_content is not None \
                 and self._binds_content(node.pattern):
-            # 'case v' sobre un 'T?': 'v' es el contenido, de tipo 'T', y
-            # vive solo en la rama. Es la misma ligadura que el payload de
-            # 'case E.A(x)': PRESTADO (cederlo es SEM036) y modificable solo
-            # si el sujeto lo es.
             node.binds = True
             self.ctx.push_scope(ScopeKind.BLOCK, f"case @{node.ln}")
             self._bind_pattern_name(node.pattern, self._optional_content)

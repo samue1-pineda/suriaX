@@ -15,6 +15,7 @@ class UnaryMixin:
     __slots__ = ()
 
     def _expr_unary(self, node: ast.UnaryOp) -> Optional[Type]:
+        """``not`` (bool), ``~`` (int, byte) y ``-`` (números)."""
         operand_type = self.visit_expr(node.operand)
         if node.operator == "not":
             self._logical_operand(node.operand, operand_type, "not")
@@ -30,8 +31,6 @@ class UnaryMixin:
             return None
         if node.operator == "-" and operand_type is not None \
                 and operand_type.kind in _NOT_NEGATABLE:
-            # negar algo que no es un numero no tenia diagnostico y el
-            # interprete fallaba por dentro ('-g' con 'g' una funcion)
             self.ctx.error(ASTError.TypeMismatchError(
                 f"'-' no se aplica a '{format_type(operand_type)}': se niegan "
                 "numeros ('int', 'float')",
@@ -49,11 +48,7 @@ class UnaryMixin:
         return operand_type  # '-', '~'
 
     def _logical_operand(self, expr, tipo: Optional[Type], op: str) -> None:
-        """El operando de ``and``/``or``/``not`` tiene que ser ``bool``.
-
-        Misma regla que la condicion de un ``if`` y por el mismo motivo: sin
-        veracidad, ``1 and 2`` no significa nada. Tipo desconocido: permisivo.
-        """
+        """AST006 si el operando de ``and``/``or``/``not`` no es ``bool``."""
         if tipo is None or type_service.es_desconocido(tipo) \
                 or tipo.kind is TypeKind.BOOL:
             return

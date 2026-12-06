@@ -12,39 +12,25 @@ class VariantsMixin:
     __slots__ = ()
 
     def _pattern_variant(self, patron, enum: Symbol) -> Optional[str]:
-        """Nombre de la variante que cubre ``patron``, o ``None`` si el
-        patron no es una variante de ``enum`` que se pueda identificar.
-
-        Cubre las tres formas en que se nombra una: cualificada
-        (``Color.ROJO``), pelada (``ROJO``) y con desestructuracion
-        (``Nodo.Literal(n)``).
-        """
+        """Nombre de la variante de ``enum`` que cubre ``patron`` (``Color.ROJO``,
+        ``ROJO``, ``Nodo.Literal(n)``, ``fig.Figura.Nada``), o ``None``."""
         if isinstance(patron, ast.Call):
             patron = patron.callee
-        # 'Figura.Nada' o, si el enum viene de una libreria, 'fig.Figura.Nada'
-        # (antes esta segunda forma era una rama "opaca" y el match sobre
-        # CUALQUIER enum de libreria quedaba sin comprobar: SEM030 callaba).
         if isinstance(patron, ast.MemberAccess):
             if self._enum_by_path(patron.obj) is enum \
                     and patron.member in enum.members:
                 return patron.member
             return None
         if isinstance(patron, ast.Identifier) and patron.name in enum.members:
-            # un nombre pelado puede ser la variante... o una variable que la
-            # tapa. Si el scope lo resuelve a otra cosa, no se sabe que cubre.
+            # puede ser una variable que tapa la variante
             simbolo = self.ctx.scope.resolve_value(patron.name)
             if simbolo is not None and simbolo.kind is SymbolKind.ENUM_ITEM:
                 return patron.name
         return None
 
     def _named_variant(self, callee) -> Optional[Symbol]:
-        """El ``Symbol`` de la variante que nombra ``callee``, si lo es.
-
-        Cubre las dos formas de nombrarla: cualificada (``Nodo.Literal``) y
-        pelada (``Literal``), que es como viven tambien en el namespace de
-        valores. Solo devuelve algo para variantes CON payload: una variante
-        unidad es un entero y no se invoca.
-        """
+        """El ``Symbol`` (de la instancia) de la variante con payload que
+        nombra ``callee`` (``Nodo.Literal`` o ``Literal``), o ``None``."""
         simbolo = None
         base = None
         if isinstance(callee, ast.MemberAccess):
@@ -60,11 +46,9 @@ class VariantsMixin:
 
     def _construct_variant(self, node: ast.Call,
                             variante: Symbol) -> Optional[Type]:
-        """``Nodo.Literal(5)``: verifica la llamada al CONSTRUCTOR y devuelve
-        el tipo del enum. La verificacion es la de cualquier llamada — una
-        variante con payload tiene exactamente la forma de una funcion."""
+        """``Nodo.Literal(5)``: se comprueba como una llamada y devuelve el tipo del enum."""
         arg_types = [self.visit_expr(arg) for arg in node.args]
         self._check_call(variante, node, arg_types)
         for arg in node.args:
-            self._has_owner(arg)  # el payload pasa a ser del valor construido
+            self._has_owner(arg)  # el payload es del valor construido
         return variante.type

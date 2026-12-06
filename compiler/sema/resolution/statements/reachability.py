@@ -14,14 +14,8 @@ class ReachabilityMixin:
               ast.BreakStmt: "break", ast.ContinueStmt: "continue"}
 
     def _unreachable_after_exit(self, statements) -> None:
-        """AVISO (SEM048): sentencias detras de un ``return``, ``throw``,
-        ``break`` o ``continue`` del mismo bloque, que nunca se ejecutan.
-
-        Es un aviso y no un error (decision del mantenedor): el programa es
-        valido y hace lo que dice; lo que probablemente no es, es lo que su
-        autor quiso. Solo el MISMO bloque, que es lo que se ve sin analizar
-        el flujo: un ``if`` cuyas dos ramas devuelven no cuenta. Se avisa una
-        vez, en la primera sentencia muerta."""
+        """Aviso SEM048 en la primera sentencia del bloque detrás de un
+        ``return``/``throw``/``break``/``continue``. Solo el mismo bloque."""
         for index, stmt in enumerate(statements[:-1]):
             exit_word = self._EXITS.get(stmt.__class__)
             if exit_word is None:

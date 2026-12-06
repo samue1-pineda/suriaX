@@ -17,16 +17,9 @@ class ComparisonMixin:
     __slots__ = ()
 
     def _comparison(self, node: ast.BinaryOp, left, right) -> None:
-        """Una COMPARACION compara dos valores del MISMO tipo: sin
-        conversiones implicitas, igual que la aritmetica. Antes 'int == float'
-        pasaba sin decir nada (el interprete comparaba 1 == 1.0 y la VM leia
-        los bits del entero como un double). Se admite comparar un 'T?' o un
-        'error T' con su 'T', y 'ptr mutable T' con 'ptr T'; 'null' no tiene
-        tipo propio y no se rechaza. Ordenar ('<', '>'...) es de los numeros,
-        los caracteres, las cadenas y los bytes; de un enum sin datos (un
-        entero), y de un tipo nominal que declare ``__cmp__``. Sobre un
-        PARAMETRO de tipo se acepta y se anota: lo decide cada instancia
-        (SEM039), igual que las copias (SEM038)."""
+        """Una comparación entre dos valores del mismo tipo (módulo ``?``,
+        ``error`` y ``mutable``). Ordenar exige un tipo ordenable; sobre un
+        parámetro de tipo sin ``Ord`` se anota y decide cada instancia."""
         if left is None or right is None or type_service.es_desconocido(left) \
                 or type_service.es_desconocido(right):
             return
@@ -42,12 +35,7 @@ class ComparisonMixin:
         if node.operator not in ("<", "<=", ">", ">="):
             return
         if _is_bare_param(a, self._generic_params()):
-            # 'a < b' con 'a: T': el cuerpo no sabe con que se instanciara.
-            # Antes era un error sin mas —T no estaba en la lista de los que
-            # se ordenan—, y por eso no se podia escribir un 'sort' generico.
-            # Ahora se anota y cada instancia comprueba su tipo concreto. Con
-            # la cota 'T: Ord' ya esta comprobado aqui, en la definicion: cada
-            # instancia la cumplio en su llamada.
+            # con 'T: Ord' cada instancia ya lo cumplió en su llamada
             if not self._has_bound(a.name, _ORD):
                 self._record_ordering(a, node)
         elif not self._orderable(a):
@@ -63,8 +51,7 @@ class ComparisonMixin:
                 line=node.ln, column=node.col,
             ))
             return
-        # un 'T?' puede ser null, y null no es menor ni mayor que nada: antes
-        # pasaba y el interprete caia (ICE000) al comparar null con un numero
+        # null no es menor ni mayor que nada
         for lado in (left, right):
             while lado.kind is TypeKind.ERROR and lado.inner is not None:
                 lado = lado.inner
@@ -77,14 +64,8 @@ class ComparisonMixin:
                 return
 
     def _orderable(self, t: Optional[Type]) -> bool:
-        """¿Los valores de ``t`` (ya concreto) se ordenan con ``<``?
-
-        Los primitivos que tienen un orden natural; un enum SIN datos, que
-        en ejecucion es un entero y se ordena por el valor de su variante; y
-        un tipo nominal que declara ``__cmp__``. Un ``T?`` no: null no es
-        menor ni mayor que nada. Un tipo que no se pudo resolver tampoco se
-        rechaza aqui: ese diagnostico ya lo dio quien no lo encontro.
-        """
+        """¿Los valores de ``t`` se ordenan con ``<``? Primitivos con orden,
+        enums sin datos y nominales con ``__cmp__``; un tipo no resuelto, sí."""
         if t is None or type_service.es_desconocido(t):
             return True
         if t.kind in (TypeKind.INT, TypeKind.FLOAT, TypeKind.CHAR,
