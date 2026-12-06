@@ -17,15 +17,8 @@ class CallDispatchMixin:
     __slots__ = ()
 
     def _call_with_hint(self, node: ast.Call) -> Optional[Type]:
-        """``_expr_call`` y, si el parser dejo una explicacion de lectura
-        ambigua (``dos(a < b, c > (d))``, ver ``ast.Call.ambiguity_hint``),
-        se pega al PRIMER error que salga de esta llamada.
-
-        Tambien es el unico sitio por el que pasan TODAS las llamadas, y por
-        eso decide aqui donde vale una FUNCION PRESTADA (una lambda o un
-        parametro de tipo funcion) como argumento: solo si la llamada la
-        confirma contra un parametro escrito ``fn(...) -> R``
-        (:meth:`_mark_function_args`)."""
+        """Resuelve una llamada; pega ``ambiguity_hint`` al primer error que
+        produzca y comprueba las funciones prestadas que recibe."""
         pending = [arg for arg in node.args if self._pending_function_arg(arg)]
         for arg in pending:
             self._fn_args_pending[id(arg)] = arg
@@ -46,62 +39,45 @@ class CallDispatchMixin:
         return typ
 
     def _expr_call(self, node: ast.Call) -> Optional[Type]:
+        """Una llamada por nombre, por miembro o a través de un valor."""
         callee = node.callee
-        # llamada por nombre plano: 'foo(...)', 'print(x)'
         if isinstance(callee, ast.Identifier):
             symbol = self.ctx.scope.resolve_value(callee.name)
             if symbol is not None:
                 self.ctx.usar(symbol, callee.ln, callee.col)
                 arg_types = [self.visit_expr(arg) for arg in node.args]
                 if symbol.kind in (SymbolKind.VAR, SymbolKind.PARAM):
-                    # 'g(5)' con 'g' una variable: se llama a su VALOR, y lo
-                    # que se comprueba es su tipo. El callee lleva ese tipo
-                    # al HIR: es lo que le dice a un lector que la llamada es
-                    # a traves de un valor 'fn(...) -> R'. Llamar a algo que
-                    # captura una lambda es LEERLO.
+                    # se llama a su valor; el restype del callee lo dice en el HIR
                     self._capture_of(symbol, callee.name)
                     callee.restype = symbol.type
                     return self._call_through_value(node, symbol.type, callee.name,
                                              arg_types)
                 if symbol.kind is not SymbolKind.FUNCTION \
                         and symbol.param_types is None:
-                    # un modulo, un item de enum sin datos, un tipo: nada que
-                    # llamar. Antes la llamada "devolvia" el tipo del simbolo
-                    # y fallaba al ejecutar.
+                    # un módulo, un item sin datos, un tipo: nada que llamar
                     self._not_callable(node, callee.name,
                                        f"es {_kind_text(symbol)}")
                     return None
                 if symbol.kind is SymbolKind.ENUM_ITEM:
-                    # 'Ok(5)' pelada: si su enum es GENERICO falta la
-                    # instancia (SEM027)
+                    # 'Ok(5)' sin enum: si es genérico falta la instancia
                     symbol = self._variant_instance(symbol, None, callee)
                 return self._check_call(symbol, node, arg_types)
             return self._call_hook_or_undefined(node, callee.name,
                                                 node.args[0] if node.args else None,
                                                 extra_args=node.args[1:])
-        # llamada por member-access: 'IO.printf(...)', 'x.print()'
         if isinstance(callee, ast.MemberAccess):
             return self._call_member(node, callee)
-        # cualquier otro callee: el resultado de otra llamada, un elemento
-        # ('ops[0](3)'), un parentesis. Se llama a su VALOR.
+        # otro callee ('ops[0](3)'): se llama a su valor
         typ = self.visit_expr(callee)
         arg_types = [self.visit_expr(arg) for arg in node.args]
         return self._call_through_value(node, typ, _text_of(callee), arg_types)
 
     def _call_through_value(self, node: ast.Call, typ: Optional[Type], name: str,
                      arg_types: list) -> Optional[Type]:
-        """Una llamada a traves de un VALOR de tipo ``typ``.
+        """Una llamada a través de un valor de tipo ``typ``.
 
-        Si es un ``fn(...) -> R`` se comprueba EXACTAMENTE como una llamada
-        directa (:meth:`_check_args`: aridad, tipos y propiedad —pasar algo
-        con destructor a un parametro por valor exige ``move``—) y produce
-        ``R``. Si es otra cosa, no se puede llamar (``SEM042``). Un tipo
-        desconocido pasa en silencio, como en todas partes.
-
-        ``(fn(...) -> R)?`` tambien se puede llamar: si vale ``null`` es un
-        error de ejecucion, igual que leer un campo por un puntero nulo. (Se
-        decidio antes de que el lenguaje desenvolviera un ``T?``; para no
-        llegar a ese error, ``match`` con ``case null`` o ``f ?? g``.)
+        Un ``fn(...) -> R`` (también ``(fn(...) -> R)?``) se comprueba como
+        una llamada directa y produce ``R``; otra cosa es ``SEM042``.
         """
         if typ is None or type_service.es_desconocido(typ):
             return None

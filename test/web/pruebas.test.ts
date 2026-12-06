@@ -1,15 +1,5 @@
-/**
- * `test` con `expect`, `errfinally` y `finally` en el target web.
- *
- * El target NO corre pruebas: el DCE las quita y lo que se ejecuta es el
- * programa. Pero las tiene que LEER — un programa válido con una prueba salía
- * como "el .phir está corrupto" (`WEB901`) porque el lector no conocía
- * `expect` ni las dos cláusulas — y lo que hay dentro de una prueba es código
- * del programa: la contención lo revisa igual que el resto.
- *
- * Los fixtures son bytes reales, emitidos por el compilador Python
- * (`python compiler/main.py pruebas.srcx --emit-hir pruebas.phir`).
- */
+// `test` con `expect`, `errfinally` y `finally` en el target web: se lee y se revisa, no se ejecuta.
+// Fixtures: `python compiler/main.py pruebas.srcx --emit-hir pruebas.phir`.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -54,8 +44,7 @@ test("una prueba se lee entera: sus 'expect' y sus dos cláusulas", () => {
 });
 
 test("ninguna sentencia de una prueba llega sin variante", () => {
-  // Es lo que fallaba: el lector saltaba el tag de 'expect' y la sentencia
-  // quedaba en 'none', que la contención reporta como .phir corrupto.
+  // sin el tag de 'expect' la sentencia quedaría en 'none' (WEB901)
   const module = loadModule(fixture("pruebas.phir"), "pruebas.phir");
   const report = checkModule(module, WEB_V1_POLICY);
   assert.ok(!report.diagnostics.some((d) => d.code === WebCode.MALFORMED_NODE),

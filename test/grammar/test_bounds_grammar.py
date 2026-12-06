@@ -1,9 +1,8 @@
-"""grammar/bounds — la forma de las cotas ``<T: A + B>`` y de los parámetros
-con nombre de un prototipo de trait (paso 4).
+"""Forma de las cotas ``<T: A + B>`` y de los parámetros con nombre de un
+prototipo de trait.
 
-Va por ``parse`` (el parser solo), nunca por ``error_codes``: lo que pasa
-por ``error_codes`` entra en el corpus del diferencial compiler/V1 y la V1 todavía
-no conoce esta sintaxis.
+Va por ``parse`` y nunca por ``error_codes``: lo que pasa por ``error_codes``
+entra en el corpus del diferencial con la V1, que no conoce esta sintaxis.
 """
 
 from __future__ import annotations

@@ -1,11 +1,4 @@
-"""La línea ``hook fn`` que hay que escribir en el ``.srcx``.
-
-El otro lado de :mod:`htims.utils.cxx`. De una misma declaración salen dos
-contratos: el prototipo C++ que ``logic_dir`` implementará (si es
-``cxx=True``) y la línea de suriaX que el programa tiene que escribir para
-implementar el hook. Los dos se generan desde la firma declarada, así que no
-hay que copiarla a mano a ningún sitio — copiarla es exactamente donde
-aparecen los desajustes que luego reporta la Semántica.
+"""Genera la línea ``hook fn`` que el ``.srcx`` tiene que escribir para cada firma declarada.
 
     python -m htims.utils.srcx extensions/calls/
 """
@@ -19,11 +12,8 @@ from ..declarations import HookDecl
 
 
 def stub(decl: HookDecl) -> str:
-    """La declaración en suriaX de un hook, con nombres de parámetro.
-
-    El primer parámetro se llama ``self`` cuando su tipo es el del dueño: es
-    el receptor, y así se escribe en el resto del lenguaje (``@impl``).
-    """
+    """La declaración en suriaX de un hook; el primer parámetro se llama
+    ``self`` si su tipo es el del dueño."""
     nombres: List[str] = []
     for indice, tipo in enumerate(decl.params):
         base = tipo.split(" ")[0]

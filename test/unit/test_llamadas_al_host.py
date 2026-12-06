@@ -1,12 +1,8 @@
-"""unit/llamadas_al_host — el contrato de lo que un programa le pide al host.
+"""El contrato de lo que un programa le pide al host.
 
 ``stdlib/LLAMADAS_AL_HOST.md`` dice, de cada llamada, su firma y qué motor la
-cumple. Esa lista estaba repartida en tres sitios (la librería, el
-intérprete y la VM) y nada comprobaba que dijeran lo mismo: una llamada
-nueva podía existir en uno y faltar en otro sin que nadie se enterase hasta
-ejecutarla. Aquí se comparan los cuatro.
-
-No se ejecuta ningún motor: la VM y el target web se miran por su código.
+cumple: se compara con la librería, el intérprete, la VM y el target web (los
+dos últimos, por su código, sin ejecutarlos).
 """
 
 from __future__ import annotations

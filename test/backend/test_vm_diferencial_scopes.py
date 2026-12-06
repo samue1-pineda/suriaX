@@ -1,8 +1,4 @@
-"""backend/vm_diferencial: with, temporales y direcciones de campos.
-
-Parte de ``test_vm_diferencial.py`` (partido por tema); lo compartido esta en
-``vm_diferencial_support.py``.
-"""
+"""Diferencial VM contra intérprete: with, temporales y direcciones de campos."""
 
 import os
 import sys
@@ -71,8 +67,7 @@ fn main() -> int {
 
 def test_un_temporal_se_libera_aunque_otra_parte_de_la_expresion_lance():
     """'usa(C{...}, falla())' y 'Par{ a: C{...}, b: falla() }': lo ya hecho
-    se libera por el camino de la excepcion (antes la VM lo perdia), tambien
-    dentro de un bucle. El diferencial exige cero objetos vivos."""
+    se libera por el camino de la excepción, también dentro de un bucle."""
     _comparar(_en_linea("""\
 #from io #import stdp
 #import excepciones as exc
@@ -158,9 +153,8 @@ fn main() -> int {
 
 
 def test_los_temporales_de_una_condicion_mueren_al_evaluarla():
-    """Un temporal con destructor en la condicion de un 'while' o un 'if'
-    muere al terminar de evaluarla (como en C++), en cada vuelta: antes el
-    interprete los acumulaba hasta salir del bucle y la VM perdia todos menos el ultimo."""
+    """Un temporal con destructor en la condición de un 'while' o un 'if'
+    muere al terminar de evaluarla (como en C++), en cada vuelta."""
     _comparar(_en_linea("""\
 #from io #import stdp
 struct { int v; } R;

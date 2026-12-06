@@ -1,8 +1,4 @@
-/**
- * Pruebas de la contención: lo que el target web NO puede correr tiene que
- * rechazarse SIEMPRE, con código y posición, y lo permitido tiene que pasar
- * sin ruido.
- */
+// Pruebas de la contención: lo que el target web no puede correr se rechaza con código y posición.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -90,8 +86,7 @@ function importaMath() {
 }
 
 test("una librería fuera de la allowlist se rechaza con su posición", () => {
-  // La allowlist sigue existiendo y una política PUEDE usarla; lo que cambió
-  // es que el perfil v1 ya no la usa (ver el test siguiente).
+  // Una política PUEDE usar la allowlist, aunque el perfil v1 no la use.
   const soloIO: Policy = { ...WEB_V1_POLICY, allowAllUnits: false };
   const report = checkModule(loadModule(importaMath()), soloIO);
   assert.ok(!report.ok);
@@ -99,8 +94,8 @@ test("una librería fuera de la allowlist se rechaza con su posición", () => {
   assert.ok(report.deniedUnits.includes("MATH"));
   const first = report.diagnostics[0]!;
   assert.match(first.message, /solo puede ejecutarse/);
-  // UNA vez, y en su '#import': la referencia de 'Module.libraries' nombra la
-  // misma unidad y antes salía otra vez, sin línea.
+  // UNA vez, en su '#import': la referencia de 'Module.libraries' nombra la
+  // misma unidad y no se repite.
   assert.equal(report.diagnostics.length, 1);
   assert.ok(first.line === 1 && first.column === 1);
 });
@@ -181,9 +176,7 @@ test("una librería que el playground no conoce nace denegada", () => {
 });
 
 test("una unidad denegada no se revisa por dentro", () => {
-  // Antes un '#import' de una librería con punteros daba decenas de WEB002
-  // en un archivo que el usuario no escribió; con la unidad ya denegada en
-  // su '#import', revisarla por dentro no le dice nada nuevo.
+  // Una unidad ya denegada en su '#import' no se revisa por dentro.
   const image = linkImage(fixture("prog.phir"), fixturePath("prog.phir"), fixtureResolver);
   const sinIO: Policy = {
     ...WEB_V1_POLICY,
@@ -206,10 +199,8 @@ test("los perfiles se piden por nombre", () => {
 });
 
 test("el perfil v1 no rechaza una librería por su nombre", () => {
-  // Antes solo 'IO' podía importarse, y no porque el target no supiera
-  // traducir las demás: el lowering tiraba las unidades antes de llegar al
-  // WIR. Ahora decide la CAPACIDAD — una librería que usa punteros se rechaza
-  // por WEB002 señalando la línea, no por llamarse como se llama.
+  // Decide la capacidad, no el nombre: una librería que usa punteros se
+  // rechaza por WEB002 señalando la línea.
   const report = checkModule(loadModule(importaMath()), WEB_V1_POLICY);
   assert.deepEqual(report.deniedUnits, []);
   assert.ok(!codes(report).includes(WebCode.LIBRARY_DENIED));

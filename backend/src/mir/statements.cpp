@@ -29,9 +29,8 @@ bool Lowering::lower_single_statement(const pb::Stmt& s) {
             return lower_move(s.move_stmt().target());
         case pb::Stmt::kFreeStmt:
             return lower_free(s);
-        // Ninguna de las dos produce codigo: 'const type T;' nombra un
-        // tipo (y los tipos no llegan a la ejecucion) y un binding de
-        // import ya lo resolvio el enlazado de la imagen.
+        // No producen codigo: los tipos no llegan a la ejecucion y un binding
+        // de import ya lo resolvio el enlazado de la imagen.
         case pb::Stmt::kTypeDecl:
         case pb::Stmt::kImportBinding:
             return true;
@@ -97,12 +96,11 @@ bool Lowering::lower_var_decl(const pb::Stmt& s) {
         if (con_tipo) box_scalar(declarado, v.value(), valor);
         consume(valor);
     } else if (con_tipo && declarado.kind() == pb::NULLABLE) {
-        // un 'T?' sin inicializador vale null (el interprete le da None)
+        // Un 'T?' sin inicializador vale null.
         valor = const_int(-1, s.ln(), s.col());
     } else {
-        // Sin inicializador se emite el CERO explicito: un marco no
-        // garantiza nada y un 'var' dentro de un bucle se declara en
-        // cada vuelta.
+        // Sin inicializador se emite el cero explicito: un 'var' dentro de un
+        // bucle se declara en cada vuelta.
         valor = new_reg();
         Inst cero;
         cero.op = fn_.slots[slot->second] == Type::F64 ? Op::ConstF
@@ -120,7 +118,7 @@ bool Lowering::lower_var_decl(const pb::Stmt& s) {
     store.line = s.ln();
     store.col = s.col();
     emit(std::move(store));
-    // desde aqui el local POSEE algo: su destructor tiene que correr
+    // Desde aqui el local posee algo: su destructor tiene que correr.
     const auto bandera = banderas_.find(slot->second);
     if (bandera != banderas_.end()) set_flag(bandera->second);
     if (is_owned_slot(slot->second) && !propios_.empty()) {
@@ -140,7 +138,7 @@ bool Lowering::lower_move(const pb::Expr& objetivo, bool libera) {
     marca.op = Op::MarkMoved;
     marca.slot = slot->second;
     marca.libera = libera;
-    // mover un escalar no se lleva su celda: la celda muere con su ambito
+    // Mover un escalar no se lleva su celda: la celda muere con su ambito.
     marca.imm = bandera == banderas_.end() || is_cell(slot->second)
         ? -1 : static_cast<std::int64_t>(bandera->second);
     marca.line = objetivo.ln();
@@ -154,23 +152,19 @@ bool Lowering::lower_free(const pb::Stmt& s) {
     Reg valor = kNoReg;
     if (!lower_expression(nodo.target(), valor, false)) return false;
     int destino = -1;
-    // 'free &x' libera lo que es de 'x' y deja a 'x' LIBERADO: el '&' es
-    // la forma de nombrarlo, no otra cosa que liberar. Sin desenvolverlo,
-    // 'x' seguia vivo: su destructor podia volver a correr al cerrar el
-    // ambito y usarlo despues no era RT003.
+    // 'free &x' libera lo que es de 'x' y deja a 'x' liberado: el '&' es la
+    // forma de nombrarlo, no otra cosa que liberar.
     const pb::Expr& liberado = nodo.target().node_case() == pb::Expr::kAddrOf
         ? nodo.target().addr_of().operand()
         : nodo.target();
-    // 'free p' con 'p' un PUNTERO destruye lo apuntado: su memoria tambien
-    // (antes solo se marcaba 'p', y usar despues el dueño no era RT003)
+    // 'free p' con 'p' un puntero destruye lo apuntado, memoria incluida.
     pb::Type tipo_liberado;
     const bool por_puntero = concrete_type_of(liberado, tipo_liberado) &&
                              tipo_liberado.kind() == pb::POINTER;
     const bool is_owned = is_owned_value(liberado) || por_puntero;
     if (nodo.hook().owner_type().empty() ||
         !hook_function(nodo.hook(), destino)) {
-        // sin '__free__' ligado 'free' solo invalida (y suelta la
-        // memoria): no hay destructor que llamar.
+        // Sin '__free__' ligado, 'free' solo invalida y suelta la memoria.
         if (is_owned) emit_free(valor);
         return lower_move(liberado, true);
     }
@@ -192,8 +186,8 @@ bool Lowering::lower_return(const pb::Stmt& s) {
     if (trae && !lower_expression(s.return_stmt().value(), valor, false)) {
         return false;
     }
-    // devolver un CAMPO o una CELDA entrega una copia (el objeto sigue
-    // siendo de quien lo tenia); devolver un local lo cede ('transfers')
+    // Devolver un campo o una celda entrega una copia; devolver un local lo
+    // cede ('transfers').
     if (trae) {
         const pb::Expr& v = s.return_stmt().value();
         const bool local = v.node_case() == pb::Expr::kIdentifier &&
@@ -202,21 +196,17 @@ bool Lowering::lower_return(const pb::Stmt& s) {
         box_scalar(retorno_, v, valor);
         consume(valor);
     }
-    // 'return t' de un local que POSEE recursos: su propiedad pasa al
-    // llamador (el frontend lo marca en 'transfers'), asi que el ambito
-    // ya no lo destruye. Sin esto 't' moria aqui y el llamador recibia
-    // un valor ya destruido, que volvia a destruir.
-    // El frontend marca 'transfers' en lo que tiene DESTRUCTOR; para la
-    // memoria, cualquier objeto propio devuelto desde un local cambia de
-    // dueño igual (si no, se liberaba aqui y el llamador recibia un
-    // objeto muerto).
+    // 'return t' de un local propio: su propiedad pasa al llamador y el
+    // ambito ya no lo destruye. El frontend marca 'transfers' en lo que tiene
+    // destructor; para la memoria, cualquier objeto propio devuelto desde un
+    // local cambia de dueño igual.
     if (trae && (s.return_stmt().transfers() ||
                  is_owned_local(s.return_stmt().value())) &&
         !yield_on_return(s.return_stmt().value())) {
         return false;
     }
-    // los ambitos abiertos mueren ANTES de devolver: el valor ya esta
-    // calculado, asi que destruir no se lo lleva por delante.
+    // Los ambitos abiertos mueren antes de devolver: el valor ya esta
+    // calculado.
     if (!drop_temporaries_on_exit(0)) return false;
     drop_fresh_on_exit(0);
     if (!destroy_until(0)) return false;
@@ -231,7 +221,7 @@ bool Lowering::lower_return(const pb::Stmt& s) {
 
 bool Lowering::yield_on_return(const pb::Expr& valor) {
     if (valor.node_case() == pb::Expr::kMember) return move_field(valor);
-    // un temporal o un 'move x' ya no tienen dueño en este marco
+    // Un temporal o un 'move x' ya no tienen dueño en este marco.
     if (valor.node_case() != pb::Expr::kIdentifier) return true;
     const auto slot = nombres_.find(valor.identifier().name());
     if (slot == nombres_.end()) return true;
@@ -284,9 +274,8 @@ bool Lowering::lower_loop(const pb::Stmt& s) {
     const std::size_t marca_temporales = temporales_.size();
     if (!lower_expression(s.while_stmt().condition(), cond, false)) return false;
     drop_fresh_values(marca);   // una vez por vuelta, no al salir del bucle
-    // lo mismo con los temporales con destructor: mueren al terminar la
-    // condicion, como en C++ al final de la expresion completa (antes el
-    // slot se pisaba en cada vuelta y solo moria el de la ultima)
+    // Los temporales con destructor mueren al terminar la condicion, en cada
+    // vuelta.
     if (!drop_temporaries(marca_temporales)) return false;
     branch(cond, cuerpo, salida);
 
@@ -303,18 +292,17 @@ bool Lowering::lower_loop(const pb::Stmt& s) {
 
 bool Lowering::lower_loop_jump(const pb::Stmt& s) {
     if (bucles_.empty()) {
-        // el frontend ya lo rechaza; aqui es defensa en profundidad,
-        // porque sin bucle no hay bloque al que saltar.
+        // El frontend ya lo rechaza; sin bucle no hay bloque al que saltar.
         fail("'break'/'continue' fuera de un bucle", s.ln(), s.col());
         return false;
     }
     const Loop& b = bucles_.back();
-    // salir del bucle destruye lo que nacio DENTRO de el
+    // Salir del bucle destruye lo que nacio dentro de el.
     if (!drop_temporaries_on_exit(b.temporales)) return false;
     if (!destroy_until(b.ambitos)) return false;
     jump(s.node_case() == pb::Stmt::kBreakStmt ? b.salida : b.cabecera);
-    // lo que siga en este bloque es inalcanzable: se abre uno nuevo para
-    // que el codigo posterior tenga donde vivir sin colgar del grafo.
+    // Lo que siga en este bloque es inalcanzable: se abre uno nuevo para que
+    // el codigo posterior tenga donde vivir.
     actual_ = new_block();
     return true;
 }

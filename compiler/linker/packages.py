@@ -1,24 +1,8 @@
-"""Paquetes: una CARPETA de librerías expuesta bajo un solo alias.
+"""Paquetes: una carpeta de librerías expuesta bajo el alias de su archivo padre.
 
-Anti-polución de namespaces: el usuario no crea un alias por archivo. La
-carpeta tiene un archivo PADRE (``main.libsrx``, o ``<carpeta>.libsrx`` por
-compatibilidad) que termina en ``#export package as <alias>``; cada otro
-``.libsrx`` de la carpeta es un submódulo::
-
-    stdlib/io/
-    ├── main.libsrx      # '#export package as IO'  (sus decls = raíz)
-    ├── print.libsrx     # '#export as print'
-    └── console.libsrx   # '#export as console'
-
-**Los nombres los dan los alias, no los archivos** — la carpeta ``io/`` con
-``main.libsrx`` dentro se importa como ``IO`` porque eso es lo que declara
-su ``#export package as``; ``print.libsrx`` se expone como ``print`` porque
-eso declara su propio ``#export``. El nombre de archivo solo localiza en
-disco.
-
-``#import IO`` expone ``IO.print.__print__``; ``#import IO.print`` liga solo
-``print``; ``#from IO.print #import __print__`` liga solo ese símbolo.
-Un solo nivel: sin subpaquetes anidados.
+El padre (``main.libsrx`` o ``<carpeta>.libsrx``) termina en ``#export
+package as <alias>``; cada otro ``.libsrx`` de la carpeta es un submódulo
+con el nombre de su propio ``#export``. Un solo nivel.
 """
 
 from __future__ import annotations
@@ -36,12 +20,9 @@ from .resolver import LIBSRX_EXT
 def load_package(pkg_name: str, dir_path: str, parent_path: str, config,
                  errors: List, notes, ln: int,
                  col: int) -> Optional[LoadedLibrary]:
-    """Carga la carpeta-paquete ``dir_path``: padre + un submódulo por cada
-    otro ``.libsrx`` de la carpeta (un solo nivel, sin recursión).
-
-    ``parent_path`` ya viene localizado por ``resolver.find_library`` — no se
-    repiten stats aquí. El alias resultante (el del ``#export package as``)
-    lo valida ``__init__`` contra el nombre importado.
+    """Carga la carpeta-paquete ``dir_path``: el padre (``parent_path``, ya
+    localizado por ``resolver.find_library``) y un submódulo por cada otro
+    ``.libsrx``. ``None`` si el padre no carga; el alias lo valida quien llama.
     """
     parent = parse_and_collect(pkg_name, parent_path, config, errors, notes,
                                ln, col, expect_package=True)
@@ -65,11 +46,9 @@ def load_package(pkg_name: str, dir_path: str, parent_path: str, config,
                 # roto y ya reportado: no se reparsea ni se duplica
                 package.fallidos[entry[: -len(LIBSRX_EXT)]] = []
                 continue
-            # el alias REAL lo declara su '#export'; el stem solo localiza en
-            # disco, asi que no se valida contra el nombre de archivo.
+            # el alias lo da su '#export', no el nombre del archivo
             stem = entry[: -len(LIBSRX_EXT)]
-            # marcado como 'cargando': si un hermano lo importa mientras
-            # tanto y el ciclo vuelve a el, se detecta (ver '_hermano').
+            # 'cargando': un ciclo entre hermanos se detecta (ver '_hermano')
             cache.mark_loading(sub_path)
             propios: List = []
             try:
@@ -78,30 +57,23 @@ def load_package(pkg_name: str, dir_path: str, parent_path: str, config,
             finally:
                 cache.unmark_loading(sub_path)
             if sub is None:
-                # sus errores quedan PENDIENTES: se reportan si alguien lo
-                # importa, en la línea de ese import
+                # errores pendientes hasta que alguien lo importe
                 cache.mark_failed(sub_path)
                 package.fallidos[stem] = propios
                 continue
             errors.extend(propios)
             cache.put(sub_path, sub)
-        # el submodulo es una UNIDAD del programa: se identifica calificado
-        # por su paquete ('IO.stdp'), no por su alias suelto ('stdp'), para
-        # que dos paquetes con un submodulo homonimo no compartan .phir ni
-        # entrada en Image.units. Se fija aqui (unico sitio que conoce al
-        # padre) y sobrevive a la cache, que guarda el objeto ya calificado.
+        # unidad calificada ('IO.stdp'): dos paquetes con un submódulo homónimo
+        # no comparten .phir. La caché guarda el objeto ya calificado.
         sub.unit = f"{package.alias}.{sub.alias}"
         package.subs[sub.alias] = sub
-        # el submodulo se expone como miembro del paquete: IO.print.foo
+        # el submódulo es miembro del paquete: IO.print.foo
         package.values[sub.alias] = Symbol(
             name=sub.alias, kind=SymbolKind.IMPORT, ln=ln, col=col,
             members=sub.all_members(),
         )
-        # el vocabulario despachado por el COMPILADOR sube al padre: quien
-        # importa el paquete lo hereda sin nombrar el submodulo. Las tres
-        # tablas viajan juntas — un '__cast__' que se quedara abajo haria que
-        # 'cast<dt.int8>(x)' fuera SEM016 en el consumidor aunque la libreria
-        # lo declare.
+        # hooks, dunders y casts suben juntos al padre: quien importa el
+        # paquete los hereda sin nombrar el submódulo
         package.hooks.update(sub.hooks)
         package.dunders.update(sub.dunders)
         package.casts.update(sub.casts)

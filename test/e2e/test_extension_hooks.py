@@ -1,14 +1,9 @@
 """Un hook DECLARADO POR EL PROYECTO, de punta a punta.
 
-Es la prueba de que el HTIMS dejó de ser un descubridor y pasó a ampliar el
-lenguaje: el mismo ``hook fn __gravity__`` compila y ejecuta en un proyecto
-cuya extensión lo declara, y se rechaza en uno que no. Lo que se comprueba en
-cada test:
-
-  1. **el vocabulario es del proyecto**, no del compilador;
-  2. la firma del ``.srcx`` se valida contra la que **prometió** la extensión;
-  3. el hook **ejecuta** (el valor de retorno del programa lo demuestra);
-  4. viaja al ``.phir`` con su nombre y su procedencia.
+El mismo ``hook fn __gravity__`` compila y ejecuta en un proyecto cuya
+extensión lo declara, y se rechaza en uno que no: el vocabulario es del
+proyecto, la firma se valida contra la que prometió la extensión, el hook
+ejecuta, y viaja al ``.phir`` con su nombre y su procedencia.
 """
 
 from __future__ import annotations

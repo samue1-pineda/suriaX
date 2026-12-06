@@ -1,18 +1,11 @@
-"""bootstrap/v2 — la V2 (la V1 compilada por sí misma) y la reproducibilidad.
+"""La V2 (la V1 compilada por sí misma) sobre todo el corpus, y la
+reproducibilidad del ``.phir``.
 
-La V2 es lo que da la etapa 2 del bootstrap: la V1 de hoy (``src/``),
-compilada por la V1 que compiló la V0. El punto fijo ya dice que es IDÉNTICA
-a la etapa A; aquí se la usa como compilador de verdad sobre TODO el corpus:
-cada programa y cada proyecto del bootstrap (el mismo ``.phir`` que la V0) y
-el corpus de diagnósticos (la misma lista que la V0). Decisión del
-mantenedor (fase V2), aunque sea redundante con el punto fijo: lo que prueba
-de más es que la VM corre igual el compilador autocompilado.
-
-Y la REPRODUCIBILIDAD: el mismo compilador da los mismos bytes en otra
-carpeta (otro nombre, otra profundidad, con espacios) y con la stdlib en otro
-lugar. Las rutas que viajan en el HIR son relativas a su raíz
-(``compiler.linker.resolver.ruta_publica`` en la V0, ``enlazador.ruta_publica`` en la
-V1); antes eran absolutas y el punto fijo solo valía dentro de una carpeta.
+La V2 da el mismo ``.phir`` que la V0 en cada programa y proyecto, y la misma
+lista de diagnósticos. Reproducibilidad: los mismos bytes en otra carpeta y
+con la stdlib en otro lugar, porque las rutas que viajan en el HIR son
+relativas a su raíz (``compiler.linker.resolver.ruta_publica``,
+``enlazador.ruta_publica`` en la V1).
 """
 
 from __future__ import annotations

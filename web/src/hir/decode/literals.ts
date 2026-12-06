@@ -1,13 +1,8 @@
-/**
- * Literales y partes de una cadena interpolada.
- */
+// Lector de los literales y las partes de una cadena interpolada.
 import type { InterpPart, Literal } from "../schema.ts";
 import { Reader } from "../wire.ts";
 import { decodeExpr } from "./expressions.ts";
 
-// --------------------------------------------------------------------------- //
-// expresiones
-// --------------------------------------------------------------------------- //
 
 export function decodeLiteral(r: Reader): Literal {
   let kind = "";

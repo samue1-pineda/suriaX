@@ -1,18 +1,10 @@
-"""bootstrap/bootstrap_v1 — la V1 (el compilador escrito en suriaX) contra la
-V0: el MISMO ``.phir``, byte a byte.
+"""La V1 (``selfhost/main.srcx``, el compilador escrito en suriaX) contra la V0:
+el mismo ``.phir``, byte a byte.
 
-``selfhost/main.srcx`` es la V1: lee un fuente y escribe su HIR con el lexer y el
-parser de ``selfhost/frontend/``, la Semántica de ``selfhost/semantica/`` y el emisor de
-``selfhost/hir/``. Aquí la compila la V0, la ejecuta la VM, y el ``.phir`` que
-produce sobre cada programa de ``test/bootstrap/v1/`` se compara con el que
-produce la V0 sobre el mismo programa. Cada PROYECTO de
-``test/bootstrap/v1_proyectos/`` (un ``main.srcx`` con sus librerías en
-``lib/``) compara además cada UNIDAD: el ``<unidad>.phir`` de cada librería.
-La meta del bootstrap es el PUNTO FIJO (la V1 compilándose a sí misma); cada
-lote agranda el subconjunto que cubre y este corpus con él.
-
-Si difieren, el fallo dice en qué byte y muestra las dos vistas legibles del
-HIR (``suriax-hir --pretty``): el byte solo no dice qué nodo es.
+La V0 compila la V1, la VM la ejecuta, y el ``.phir`` de cada programa de
+``test/bootstrap/v1/`` se compara con el de la V0. Cada proyecto de
+``test/bootstrap/v1_proyectos/`` compara además cada unidad de librería. Si
+difieren, el fallo dice en qué byte y muestra las dos vistas legibles del HIR.
 """
 
 from __future__ import annotations
@@ -172,8 +164,8 @@ for _proyecto in sorted(os.listdir(_PROYECTOS)):
 _FUERA_DEL_SUBCONJUNTO = (
     ("const type T;\nfn main() -> int { return 0; }\n", "'type'", "1:1"),
     ("struct { int a; } P;\nfn main() -> int { return sizeof(P); }\n", "'sizeof'", "2:27"),
-    # (un 'test' salió de esta lista: en la V0 exige un 'expect', que la V1
-    # todavía no conoce; ver 'test_bootstrap_parser.V1_SIN_PRUEBAS')
+    # (un 'test' no está en esta lista: en la V0 exige un 'expect', que la V1
+    # no conoce; ver 'test_bootstrap_parser.V1_SIN_PRUEBAS')
     ("@trait struct { fn __next__(self ptr) -> int?; } iterable;\n"
      "dunder fn __next__(L ptr self) -> int? { return null; }\n"
      "@impl(iterable) struct { int pos; } L;\nfn main() -> int { return 0; }\n",
@@ -190,9 +182,8 @@ _FUERA_DEL_SUBCONJUNTO = (
 
 
 def test_lo_que_la_v1_no_compila_se_dice():
-    """Lo que la V1 todavía no emite NO sale como un `.phir` incompleto: la
-    compilación se detiene diciendo qué y dónde. (Antes un 'type' o un
-    '@trait' se emitían como una sentencia vacía, sin aviso.)"""
+    """Lo que la V1 no emite no sale como un `.phir` incompleto: la
+    compilación se detiene diciendo qué y dónde."""
     tmp, vm = _v1()
     for i, (fuente, que, donde) in enumerate(_FUERA_DEL_SUBCONJUNTO):
         archivo = f"fuera_{i}.srcx"
@@ -211,7 +202,7 @@ def test_lo_que_la_v1_no_compila_se_dice():
 
 def test_la_v1_crea_la_carpeta_de_salida():
     """Como la V0: escribir en 'nueva/sub/x.phir' crea las carpetas que
-    falten ('mkdir -p'). Antes era EXC003 y las recetas tenían que crearla."""
+    falten ('mkdir -p')."""
     tmp, vm = _v1()
     with open(os.path.join(tmp, "hola_carpeta.srcx"), "w", encoding="utf-8") as fh:
         fh.write('#from io #import stdp\nfn main() -> int { stdp.println("hola"); return 0; }\n')

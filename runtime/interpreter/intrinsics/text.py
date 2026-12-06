@@ -9,9 +9,7 @@ from ..errors import ConversionError, IndexOutOfRangeError
 from ..memory.block import Block
 
 
-# --------------------------------------------------------------------------- #
-# stdlib/text: cadenas (los indices cuentan CODE POINTS, como 's[i]')
-# --------------------------------------------------------------------------- #
+# los índices cuentan code points, como 's[i]'
 
 def _slice(s: str, desde: int, hasta: int) -> str:
     if not (0 <= desde <= hasta <= len(s)):
@@ -44,14 +42,12 @@ def _parse_int_text(s: str) -> int:
     return valor
 
 
-#: '[+-]digitos[.digitos][e[+-]digitos]': la gramatica de 'text.parse_float'
-#: (la misma que comprueba la VM, antes de convertir)
+#: la gramática de 'text.parse_float', la misma que comprueba la VM
 _FLOAT_PATTERN = re.compile(r"[+-]?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
 
 
 def _parse_float_text(s: str) -> float:
-    """Redondeo CORRECTO: ``float()`` de Python da el ``double`` mas cercano
-    al decimal escrito, igual que ``strtod`` en la VM."""
+    """El ``double`` más cercano al decimal escrito, como ``strtod`` en la VM."""
     if _FLOAT_PATTERN.fullmatch(s) is None:
         raise ConversionError(f"'{s}' no es un float")
     valor = float(s)
@@ -82,51 +78,34 @@ def _utf8_from_bytes(datos: Any, n: int) -> str:
         raise ConversionError("los bytes no son UTF-8 valido") from None
 
 
-# --- stdlib/text: mayúsculas y clases de caracteres (Unicode) ------------------ #
-# Los métodos de 'str' de Python, que siguen la base de datos de Unicode SIN
-# idioma (nada de configuración regional: el mismo resultado en cualquier
-# máquina). Las clases reciben un 'char', que aquí es un 'str' de largo 1.
-#
-# 'is_digit' es 'isdecimal' (categoría Nd) y no 'isdigit': este último
-# acepta '²' o '①', que no forman un número en base diez. 'is_alnum' es
-# 'is_alpha or is_digit' con ESAS definiciones, y no 'isalnum', que además
-# acepta '½' o '²' (isnumeric): así las tres clases cuadran entre sí.
+# 'is_alnum' es 'is_alpha or is_digit' (isdecimal), no 'isalnum', que acepta
+# '½' o '²': así las tres clases cuadran entre sí
 
 def _is_alnum(c: str) -> bool:
     return c.isalpha() or c.isdecimal()
 
 
-# --- stdlib/text: partir, recortar, contar ------------------------------------- #
-# Lo que escrito en suriaX daría una vuelta del intérprete por carácter o por
-# parte (ver la cabecera de stdlib/text/main.libsrx). Lo que devuelve VARIAS
-# partes se pide en dos tiempos, como 'to_bytes': '__cuenta_*__' dice
-# cuántas son y la otra las escribe en un bloque de ese tamaño, que la
-# librería entrega como 'Vector' (el host no fabrica structs de la
-# librería). Las dos calculan lo mismo, así que siempre coinciden.
-#
-# El separador vacío lo rechaza la librería ('ValorInvalido') antes de
-# llegar aquí; si llegara, se responde sin cortar en vez de dejar escapar el
-# 'ValueError' de Python, que sería un fallo del intérprete.
+# Lo que devuelve varias partes se pide en dos tiempos: '__cuenta_*__' dice
+# cuántas son y la otra las escribe en un bloque de ese tamaño.
 
 def _split_parts(s: str, separador: str) -> List[str]:
+    # la librería rechaza el separador vacío antes; aquí no se deja escapar
+    # el ValueError de Python
     return s.split(separador) if separador else [s]
 
 
 def _words_of(s: str) -> List[str]:
-    """``str.split()`` sin argumentos: los trozos entre espacios en blanco
-    (``str.isspace``, el mismo criterio que ``is_space`` y ``trim``)."""
+    """Los trozos entre espacios en blanco (``str.isspace``, como ``is_space`` y ``trim``)."""
     return s.split()
 
 
 def _lines_of(s: str) -> List[str]:
-    """Corta en ``"\\n"`` y quita UN ``"\\r"`` de delante (``"\\r\\n"``),
-    como ``_read_line``. Un ``"\\r"`` suelto no corta, y lo que sigue al
-    último ``"\\n"`` es una línea solo si no está vacío.
+    """Corta en ``"\\n"`` y quita un ``"\\r"`` final de cada línea, como ``_read_line``.
 
-    No es ``str.splitlines``: ese también corta en ``\\f``, ``\\v``,
-    ``\\x1c``-``\\x1e``, ``\\x85``, U+2028 y U+2029, que un editor no cuenta
-    como otra línea, y el número de línea saldría distinto del que ve el
-    usuario."""
+    No es ``str.splitlines``, que corta también en separadores que un editor
+    no cuenta como otra línea. Lo que sigue al último ``"\\n"`` es línea solo
+    si no está vacío.
+    """
     partes = s.split("\n")
     ultima = partes.pop()
     lineas = [p[:-1] if p.endswith("\r") else p for p in partes]
@@ -143,8 +122,7 @@ def _write_parts(partes: List[str], destino: Any, n: Any) -> None:
 
 
 def _count_occurrences(s: str, parte: str) -> int:
-    # 'str.count' cuenta sin solaparse, de izquierda a derecha; con una parte
-    # vacía respondería len(s) + 1 (la librería no la deja llegar).
+    # sin solaparse; con una parte vacía 'str.count' respondería len(s) + 1
     return s.count(parte) if parte else 0
 
 
@@ -155,7 +133,6 @@ TEXTO: Dict[str, Callable[..., Any]] = {
     "__palabras__": lambda s, destino, n: _write_parts(_words_of(s), destino, n),
     "__cuenta_lineas__": lambda s: len(_lines_of(s)),
     "__lineas__": lambda s, destino, n: _write_parts(_lines_of(s), destino, n),
-    # 'strip' sin argumentos quita lo que 'isspace' da por espacio
     "__recorta__": lambda s: s.strip(),
     "__recorta_inicio__": lambda s: s.lstrip(),
     "__recorta_final__": lambda s: s.rstrip(),
@@ -163,10 +140,10 @@ TEXTO: Dict[str, Callable[..., Any]] = {
     "__buscar_ultimo__": lambda s, parte: s.rfind(parte),
     "__minusculas__": lambda s: s.lower(),
     "__mayusculas__": lambda s: s.upper(),
+    # isdecimal y no isdigit, que acepta '²' o '①'
     "__es_digito__": lambda c: c.isdecimal(),
     "__es_letra__": lambda c: c.isalpha(),
     "__es_alfanumerico__": _is_alnum,
-    # el mismo criterio que 'str.strip()' y 'str.split()' sin argumentos
     "__es_espacio__": lambda c: c.isspace(),
     "__es_mayuscula__": lambda c: c.isupper(),
     "__es_minuscula__": lambda c: c.islower(),

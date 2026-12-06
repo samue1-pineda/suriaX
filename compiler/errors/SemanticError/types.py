@@ -20,9 +20,7 @@ class InvalidValueTypeError(SemanticError):
 
     ``void`` significa "no hay valor": solo tiene sentido como tipo de
     retorno. Se comprueba en el único punto por el que pasan las tres
-    posiciones de valor (``TypeBinder.bind``), no en cada una — así no puede
-    quedar una sin cubrir, que es como ``struct { void v; }`` llegó a
-    compilar.
+    posiciones de valor (``TypeBinder.bind``).
 
     También un ARGUMENTO DE TIPO ``void`` (``Vector<void>``, ``make<void>``):
     el parámetro de tipo nombra el tipo de unos valores.
@@ -69,11 +67,8 @@ class TypeArityError(SemanticError):
 class IncompleteStructLiteralError(SemanticError):
     """Un literal de struct que deja campos sin valor.
 
-    ``P{ a: 1 }`` sobre un ``struct { int a; int b; } P;`` construia un valor
-    al que le FALTA ``b``: el programa compilaba y reventaba al leer ``p.b``,
-    en runtime y lejos de la causa. No hay valor por defecto en suriaX —un
-    campo sin escribir no tiene nada que leer—, asi que el literal es el unico
-    sitio donde la ausencia se puede ver, y aqui se ve.
+    ``P{ a: 1 }`` sobre ``struct { int a; int b; } P;``: no hay valor por
+    defecto en suriaX, así que el literal es donde la ausencia se ve.
     """
 
     severity = Severity.PANIC
@@ -86,19 +81,10 @@ class IncompleteStructLiteralError(SemanticError):
 class NotIndexableError(SemanticError):
     """``x[i]`` sobre un tipo que nunca puede indexarse.
 
-    Se escribia, compilaba, y reventaba en EJECUCION con ``RT014`` — un
-    programa que el sistema de tipos podia haber rechazado al leerlo. El caso
-    que lo destapo es el mas natural que hay: recorrer una cadena
-    (``texto[i]``) despues de medirla con ``len``.
-
-    Solo se rechaza lo que se SABE: los primitivos, que no tienen ni pueden
-    tener ``__index__``. Un tipo nominal sin el hook se deja pasar — puede
-    declararlo una libreria que esta pasada aun no vio, y el contrato de cero
-    falsos positivos manda.
-
-    Tambien ESCRIBIR por indice en un ``str`` (``s[0] = 'x'``): una cadena se
-    lee por indice (nativo, da un ``char``) pero es inmutable. Era ``RT014``
-    al ejecutar.
+    Solo se rechazan los primitivos, que no pueden tener ``__index__``; un
+    nominal sin el hook se deja pasar (puede declararlo una librería que esta
+    pasada aún no vio). También escribir por índice en un ``str`` (es
+    inmutable; leer sí vale y da un ``char``).
     """
 
     def __init__(self, message: Any = "el tipo no es indexable", **kwargs: Any):
@@ -113,12 +99,8 @@ class ContainerOverflowError(SemanticError):
     ``push`` estan uno detras de otro en el mismo bloque: no hay condicion ni
     bucle que pueda cambiar la cuenta.
 
-    Solo se reporta ese caso. Un ``push`` dentro de un ``if`` o de un ``while``
-    depende de la ejecucion, y afirmar ahi que "no cabe" rechazaria programas
-    correctos; esos siguen fallando en ejecucion, donde el vector lanza. La
-    regla es la de siempre en este compilador: avisar de lo que se puede
-    demostrar, callar donde habria falsos positivos, y no dejarlo pasar en
-    silencio en ninguno de los dos casos.
+    Solo ese caso: un ``push`` dentro de un ``if`` o un ``while`` depende de
+    la ejecución, donde el vector lanza.
 
     Que hacer: reserva mas espacio en la declaracion, o quita los ``push`` que
     sobran.
@@ -145,16 +127,9 @@ class LiteralDivisionByZeroError(SemanticError):
 class UninitializedVariableError(SemanticError):
     """``var T x;`` sin valor: toda variable nace con un valor de su tipo.
 
-    Antes se aceptaba y ``x`` valía ``null`` aunque su tipo no lo admitiera:
-    ``x + 1`` con ``var int x;`` era un fallo interno del intérprete y un
-    ``bool`` sin valor tomaba la rama falsa de un ``if`` en silencio. El tipo
-    prometía un ``int`` y entregaba otra cosa.
-
-    Se rechaza en vez de dar un valor por defecto (``0``, ``false``, ``""``)
-    porque un valor inventado esconde el olvido: el programa corre, con un
-    dato que nadie escribió. Escribirlo cuesta tres caracteres y deja claro
-    con qué empieza: ``var int x = 0;``. Si "todavía no hay valor" es un
-    estado legítimo, se dice en el tipo: ``var int? x = null;``.
+    No hay valor por defecto: un valor inventado escondería el olvido. Se
+    escribe ``var int x = 0;``, o ``var int? x = null;`` si "todavía no hay
+    valor" es un estado legítimo.
 
     No afecta a ``const type T;`` (eso declara un TIPO, no una variable) ni a
     los nombres que liga el lenguaje (``catch (e)``, ``case A(x)``, ``with``),
@@ -171,11 +146,9 @@ class NarrowerTypeInSignatureWarning(SemanticError):
 
     Quien puede llamar a ``f`` no puede NOMBRAR ``P``: como suriaX no tiene
     inferencia, ni siquiera puede guardar el resultado en una variable; solo
-    usarlo de paso (``lib.f().n``). Es un aviso y no un error, como el lint
-    ``private_interfaces`` de Rust (fue el error E0446 hasta que se vio que
-    rechazaba programas correctos): el programa es válido, pero la API casi
-    nunca es la que se quería. Solo en librerías; un hook no cuenta (se
-    despacha por su tipo, no se llama por nombre).
+    usarlo de paso (``lib.f().n``). Es un aviso, como el lint
+    ``private_interfaces`` de Rust: el programa es válido, pero la API casi
+    nunca es la que se quería. Solo en librerías; un hook no cuenta.
     """
 
     severity = Severity.WARNING

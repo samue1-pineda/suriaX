@@ -1,17 +1,4 @@
-/- frontend.tokens — el vocabulario de suriaX, escrito en suriaX.
-
- Primera pieza del bootstrap (ver `selfhost/readme.md`): la V1 del compilador se
- escribe en el propio lenguaje, y empieza donde empieza cualquier
- compilador, por los tokens.
-
- Los valores de `TType` son LOS MISMOS que los de `TokenType` en la V0
- (`compiler/syntax/t_types.py`), número por número. No es casualidad ni
- comodidad: con los mismos números, el lexer de la V0 y este se pueden
- comparar token a token sobre el mismo fuente
- (`test/e2e/test_bootstrap_lexer.py`), y cualquier diferencia es un error de
- uno de los dos. Los huecos (9, 39-42, 44-45, 47-48, 57-59, 90, 94, 99) son
- los mismos huecos de la V0: números retirados que no se reutilizan.
--/
+// frontend.tokens: las clases de token (con los mismos números que 'TokenType' de la V0), el token y las palabras reservadas.
 
 enum TType {
     // literales e identificadores
@@ -137,19 +124,9 @@ enum TType {
     BYTE = 112
 };
 
-/- Un token: su clase, el texto EXACTO que lo formó y dónde empieza.
-
-   `lexema` es el texto crudo del fuente, comillas y prefijos incluidos
-   (`"hola"`, `f"x{a}"`, `'\n'`, `#import`). Resolver escapes o partir una
-   f-string en segmentos es trabajo de quien lo consuma; aquí el token solo
-   delimita. La V0 guarda además el valor ya convertido: aquí no hace falta
-   para comparar, y sin tipos suma no habría dónde ponerlo sin perder `==`.
-
-   `inicios` solo lo usa una cadena que resultó de UNIR varias ("a" "b"):
-   la columna donde empezaba cada literal, separadas por ';'. El parser la
-   necesita para ubicar cada `{expr}` de una f-string en su columna real,
-   aunque el literal estuviera en otra línea. Vacío en cualquier otro token.
--/
+// Un token: su clase, el texto crudo que lo formó (comillas y prefijos
+// incluidos) y dónde empieza. `inicios` solo lo llena una cadena que unió
+// varias ("a" "b"): la columna de cada literal, separadas por ';'.
 struct {
     TType tipo;
     str lexema;
@@ -158,14 +135,12 @@ struct {
     str inicios;
 } Token;
 
+// Un token sin `inicios`.
 public fn token(TType tipo, str lexema, int linea, int col) -> Token {
     return Token{ tipo: tipo, lexema: lexema, linea: linea, col: col, inicios: "" };
 }
 
-/- La clase de un nombre: una palabra reservada, o `IDENTIFIER`.
-
-   Un `match` sobre `str` hace de tabla: el lenguaje todavía no tiene un
-   diccionario en su librería estándar. -/
+// La clase de un nombre: una palabra reservada, o `IDENTIFIER`.
 public fn palabra_clave(str nombre) -> TType {
     match (nombre) {
         case "char": { return TType.CHAR; }
@@ -217,17 +192,13 @@ public fn palabra_clave(str nombre) -> TType {
     return TType.IDENTIFIER;
 }
 
-/- ¿Es `nombre` una directiva que existe (`#import`, `#export`...)? -/
+// ¿Es `nombre` una directiva que existe (`#import`, `#export`...)?
 public fn es_directiva(str nombre) -> bool {
     return nombre == "import" or nombre == "export" or nombre == "extern"
         or nombre == "test" or nombre == "from";
 }
 
-/- El nombre de una clase, para leer un volcado.
-
-   Es un `match` de una rama por clase porque `.name` se resuelve al
-   COMPILAR: vale sobre un item escrito (`TType.PLUS.name`), no sobre una
-   variable. Es la falencia más visible de este archivo (ver el readme). -/
+// El nombre de una clase, para leer un volcado.
 public fn nombre_de(TType t) -> str {
     match (t) {
         case TType.IDENTIFIER: { return TType.IDENTIFIER.name; }

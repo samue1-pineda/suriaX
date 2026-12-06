@@ -1,19 +1,4 @@
-"""Handlers de la posicion PREFIJO de una expresion.
-
-Implementa la cadena estructural completa
-``unary -> postfix -> primary`` de ``docs/source/reference/grammar.ebnf``. Estos niveles NO se resuelven por binding power (a diferencia de
-los operadores binarios de ``precedence.py``): el EBNF los define como
-niveles fijos anidados a la derecha, asi que se implementan como funciones
-que se llaman entre si.
-
-``PRIMARY_HANDLERS`` es la tabla de despacho ``TokenType -> constructor``
-para la regla ``primary``: agregar una forma primaria nueva es agregar una
-entrada aqui, sin tocar ``parse_unary``/``parse_postfix``.
-"""
-
-# Este paquete reemplaza al modulo nud.py de un solo archivo:
-# cada responsabilidad vive en su propio archivo y aqui se reexporta todo,
-# asi que un 'import' de este paquete sigue funcionando igual.
+"""La posición prefija de una expresión: la cadena ``unary -> postfix -> primary``, por funciones anidadas."""
 
 from __future__ import annotations
 

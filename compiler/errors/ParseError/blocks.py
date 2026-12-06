@@ -9,12 +9,9 @@ from .base import ParseError
 class ExitFromFinallyError(ParseError):
     """``return``, ``break`` o ``continue`` que SALE de un bloque ``finally``.
 
-    Un ``finally`` corre porque el ``try`` ya esta saliendo —con un valor, por
-    un salto o con una excepcion en vuelo—. Salir del ``finally`` con otro
-    salto reemplazaria esa salida en silencio: un ``return`` dentro de un
-    ``finally`` se tragaria la excepcion que viajaba. Es la regla de PEP 765
-    en Python y de C# (CS0157). Un ``break`` de un bucle que esta DENTRO del
-    ``finally`` si vale: no sale de el.
+    Reemplazaría en silencio la salida en curso (un ``return`` se tragaría
+    la excepción que viajaba): PEP 765, C# CS0157. Un ``break`` de un bucle
+    que está dentro del ``finally`` sí vale.
     """
 
     def __init__(self, message: Any = "salto que sale de un 'finally'", **kwargs: Any):
@@ -36,10 +33,8 @@ class WithReceiverError(ParseError):
 class TestWithoutExpectError(ParseError):
     """Un ``test`` cuyo cuerpo no tiene ningun ``expect``.
 
-    Una prueba sin comprobaciones pasa siempre: solo dice que su cuerpo no
-    lanzo. Casi nunca es lo que se queria escribir, y una suite llena de
-    pruebas asi da una confianza que no tiene con que respaldar. Se cuenta
-    un ``expect`` en cualquier bloque del cuerpo (un ``if``, un ``while``).
+    Una prueba sin comprobaciones pasa siempre. Cuenta un ``expect`` en
+    cualquier bloque del cuerpo (un ``if``, un ``while``).
     """
 
     def __init__(self, message: Any = "prueba sin 'expect'", **kwargs: Any):

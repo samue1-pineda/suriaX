@@ -1,22 +1,8 @@
-"""Validación del ``.suriaX_config.yaml`` contra el esquema del proyecto.
+"""Validación del ``.suriaX_config.yaml`` contra el esquema derivado de ``default_config()``.
 
-El esquema NO se escribe aquí: se **deriva** de :func:`yaml_config.default_config`,
-que ya es la definición del formato. Dos listas de claves acabarían
-divergiendo, y la que se quedara vieja rechazaría configuraciones válidas —
-justo el fallo que esta validación existe para evitar. Lo único que se
-declara a mano es lo que un valor por defecto no puede expresar: el conjunto
-de valores admitidos de una clave enumerada (:data:`ENUMERADOS`).
-
-Reglas, en el orden en que se comprueban:
-
-1. la raíz tiene que ser un mapa (``CFG003``);
-2. cada clave tiene que existir en el esquema (``CFG004``) — es lo que
-   atrapa el typo silencioso, ``libsrx_path`` por ``libsrx_paths``;
-3. cada valor tiene que ser del tipo del defecto (``CFG005``);
-4. una clave enumerada solo admite sus valores (``CFG006``).
-
-Nada de esto lanza: se devuelve la lista de diagnósticos y quien llama
-decide. Es el mismo contrato que el resto del compilador.
+En orden: raíz mapa (``CFG003``), clave conocida (``CFG004``), tipo del
+defecto (``CFG005``), valor admitido de una clave enumerada (``CFG006``).
+No lanza: devuelve los diagnósticos.
 """
 
 from __future__ import annotations
@@ -35,9 +21,8 @@ ENUMERADOS: Dict[str, Tuple[str, ...]] = {
     "visualization.format": ("text", "json", "dot"),
 }
 
-#: Claves internas: las pone el compilador en memoria (valor ya resuelto), no
-#: el usuario. Empiezan por '_' igual que ``_root``; si aparecen en un yaml se
-#: ignoran sin protestar, porque un volcado de la config las puede incluir.
+#: Claves internas que el compilador pone en memoria (empiezan por ``_``);
+#: en un yaml se ignoran, porque un volcado de la config puede incluirlas.
 _INTERNAS = ("_",)
 
 
@@ -50,11 +35,8 @@ def _tipo_legible(valor: Any) -> str:
 def _compatible(valor: Any, defecto: Any) -> bool:
     """¿``valor`` sirve donde el esquema espera algo como ``defecto``?
 
-    Se compara por FAMILIA, no por tipo exacto: un ``int`` vale donde el
-    defecto es ``float`` (nadie escribe ``1.0`` para un tamaño de pila), y
-    una cadena vacía vale donde el defecto es una cadena.  ``bool`` se trata
-    aparte porque en Python es subclase de ``int`` y ``enabled: 1`` no
-    debería colarse como booleano.
+    Por familia: un ``int`` vale por un ``float``; ``bool`` aparte, porque en
+    Python es subclase de ``int``.
     """
     if isinstance(defecto, bool):
         return isinstance(valor, bool)
@@ -70,8 +52,7 @@ def _compatible(valor: Any, defecto: Any) -> bool:
 
 
 def _sugerencia(clave: str, conocidas: Any) -> str:
-    """La clave conocida más parecida, si la hay: el typo se arregla solo
-    cuando el mensaje dice qué se quiso escribir."""
+    """La clave conocida más parecida, si la hay, para sugerirla."""
     import difflib
     cercanas = difflib.get_close_matches(clave, list(conocidas), n=1, cutoff=0.7)
     return f" — ¿querías decir '{cercanas[0]}'?" if cercanas else ""

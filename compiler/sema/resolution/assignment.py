@@ -1,10 +1,4 @@
-"""Asignación: destinos que se pueden escribir, por qué uno es de solo lectura
- y los hooks de escritura.
-
-Parte de la resolución de scopes: un mixin de
-``resolver.ScopeResolver``, que comparte su estado (``self.ctx``,
-``self.locals``...). Movido sin cambios desde ``scope_resolver.py``.
-"""
+"""Asignación: destinos escribibles, por qué uno es de solo lectura y los hooks de escritura."""
 
 from __future__ import annotations
 
@@ -66,18 +60,12 @@ class AssignmentMixin:
                 ))
             self._owner_assignment(node, symbol.type)
             return symbol.type
-        # target compuesto (a.b = x, a[i] = x): se valida la base y, si la
-        # base es un puntero de SOLO LECTURA ('ptr T' sin 'mutable'), la
-        # escritura a traves de el es un error (const-correctness).
+        # destino compuesto (a.b = x, a[i] = x)
         if isinstance(target, (ast.MemberAccess, ast.Index)):
             base_type = self.visit_expr(target.obj)
             self._no_write_to_copy(target.obj, "asignar a", target)
-            # a traves de un puntero de SOLO LECTURA ('T ptr' sin 'mutable'),
-            # de un 'const' o de lo que liga un patron o un 'catch', a
-            # cualquier profundidad ('c.n', 'd.c.n', 'p.dentro.n')
             self._check_writable(target.obj, f"asignar a '{_text_of(target)}'",
                                  node)
-            # resolver el miembro/indice en si (reusa la logica normal)
             if isinstance(target, ast.MemberAccess):
                 field_type = self._resolve_field(base_type, target)
                 self._check_write(node, f"'{target.member}'", field_type,
@@ -86,8 +74,7 @@ class AssignmentMixin:
                 return field_type or value_type
             index_type = self.visit_expr(target.index)
             if base_type is not None and base_type.kind is TypeKind.STR:
-                # una cadena se LEE por indice ('s[i]' es un 'char') pero no
-                # se escribe: los 'str' son inmutables. Era RT014 al ejecutar.
+                # los 'str' son inmutables: 's[i]' se lee, no se escribe
                 self.ctx.error(SemanticError.NotIndexableError(
                     f"'{_text_of(target)} = ...': un 'str' se lee por indice "
                     "pero no se escribe (las cadenas son inmutables). Construye "
@@ -99,8 +86,7 @@ class AssignmentMixin:
             self._check_write(node, "el elemento", elemento, value_type)
             hook = self._write_hook(base_type)
             if hook is not None:
-                # 'v[i] = x' lo escribe el '__index_set__': es una llamada, y
-                # su indice se comprueba como un argumento (H01)
+                # el índice se comprueba como argumento del '__index_set__'
                 mapa = self._type_map_of(hook, base_type)
                 self._check_index_type(
                     target, index_type,
@@ -114,12 +100,8 @@ class AssignmentMixin:
         return self.visit_expr(target) or value_type
 
     def _check_writable(self, base, action: str, node) -> None:
-        """Reporta que se MODIFICA lo que designa ``base`` y no se puede.
-
-        ``SEM015`` si el motivo es un puntero de solo lectura, ``SEM003`` si
-        es un nombre que no es mutable (un ``const``, lo que liga un patron o
-        un ``catch``). La posicion es la de la sentencia que escribe o la de
-        la llamada."""
+        """``SEM015`` (puntero de solo lectura) o ``SEM003`` (nombre no
+        mutable) si lo que designa ``base`` no se puede modificar."""
         reason = self._read_only_reason(base)
         if reason is None:
             return
@@ -130,17 +112,12 @@ class AssignmentMixin:
         ))
 
     def _read_only_reason(self, base):
-        """¿Se puede MODIFICAR lo que designa ``base``? ``None`` si sí (o si
-        no se sabe), o ``(clase de error, motivo)`` si no.
+        """``None`` si lo que designa ``base`` se puede modificar (o no se
+        sabe); si no, ``(clase de error, motivo)``.
 
-        Se baja por los ``.campo`` y los ``[i]`` crudos hasta lo primero que
-        decide: un PUNTERO decide por su ``mutable`` (escribir a traves de el
-        llega a lo apuntado, de quien sea: es la regla de ``const``
-        superficial de C, la misma que ya aplicaba ``p.n = 7``), y un NOMBRE
-        que no es puntero decide por si es mutable. Un temporal (el resultado
-        de una llamada) se puede modificar; la copia que entrega un
-        ``__index__`` es otro error (``SEM041``). Tipo desconocido: no se
-        afirma nada (cero falsos positivos)."""
+        Baja por ``.campo`` y ``[i]`` crudos hasta el primer puntero (decide
+        su ``mutable``) o nombre (decide si es mutable).
+        """
         e = base
         while True:
             symbol = None
@@ -151,8 +128,7 @@ class AssignmentMixin:
                     return None
                 frame = self._capture_of(symbol, e.name, record=False)
                 if frame is not None:
-                    # lo capturado se LEE: ni el valor ni, si es un puntero,
-                    # lo apuntado (aunque sea un 'ptr mutable')
+                    # lo capturado solo se lee, ni a través de un 'ptr mutable'
                     error_class = (SemanticError.ReadOnlyPointerWriteError
                                    if _pointer_core(symbol.type) is not None
                                    else SemanticError.ImmutableAssignmentError)
@@ -194,16 +170,10 @@ class AssignmentMixin:
     def _check_write(self, node: ast.Assignment, que: str,
                          destino: Optional[Type],
                          value_type: Optional[Type]) -> None:
-        """El valor que se escribe en un CAMPO o en un ELEMENTO es de su tipo.
-
-        La rama del ``Identifier`` ya lo comprobaba; estas dos no, así que
-        ``p.x = "a"`` y ``v[0] = "a"`` cruzaban el frontend enteros. Es la
-        misma regla y el mismo diagnóstico: el destino tiene un tipo escrito
-        y el valor tiene que caber en él.
-        """
+        """AST006 si el valor escrito en un campo o elemento no es de su tipo."""
         if destino is None:
             return
-        # "a el elemento" -> "al elemento" (la contraccion del español)
+        # "a el elemento" -> "al elemento"
         a_que = f"al {que[3:]}" if que.startswith("el ") else f"a {que}"
         if _is_null_literal(node.value):
             if not type_service.unify_literal_null(destino):
@@ -220,13 +190,8 @@ class AssignmentMixin:
             ))
 
     def _element_type(self, obj_type: Optional[Type]) -> Optional[Type]:
-        """Tipo que ``v[i] = x`` admite: el 3er parámetro de ``__index_set__``.
-
-        No el retorno de ``__index__``: quien decide qué se puede ESCRIBIR es
-        el hook de escritura, y un tipo podría declarar solo uno de los dos.
-        El indexado crudo de un puntero (un bloque de ``mem``) escribe un
-        elemento de lo apuntado.
-        """
+        """Tipo que admite ``v[i] = x``: el 3.er parámetro de ``__index_set__``
+        (no el retorno de ``__index__``), o lo apuntado si ``v`` es un puntero."""
         hook = self._write_hook(obj_type)
         if hook is None:
             if obj_type is not None and obj_type.kind is TypeKind.POINTER:

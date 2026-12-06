@@ -1,4 +1,4 @@
-"""``type = base_type { type_suffix }`` (EBNF).
+"""``type = base_type { type_suffix }``: las anotaciones de tipo.
 
 ::
 
@@ -10,37 +10,9 @@
     qualified_name = NAME { "." NAME }        (* NAME = IDENTIFIER | DUNDER *)
     type_suffix = "?" | "ptr" [ "mutable" ]
 
-``ptr`` es un sufijo POSTFIJO (decision de usuario): ``char ptr`` es "puntero
-a char" (``char *text`` en C), no ``ptr char``. La forma prefija ya no se
-acepta -- ``_parse_base_type`` la reporta con una migracion dirigida.
-
-Los sufijos se aplican de IZQUIERDA A DERECHA, asi que el orden desambigua
-lo que en prefijo no se podia escribir:
-
-    char ptr        ->  puntero a char
-    char ptr mutable->  puntero a char, escribible a traves de el
-    char ptr?       ->  puntero NULLABLE a char        (ptr, luego ?)
-    char? ptr       ->  puntero a (char nullable)      (?, luego ptr)
-    char ptr ptr    ->  puntero a puntero a char
-
-``ptr T`` es de solo lectura A TRAVES del puntero; ``ptr mutable`` permite
-escribir a traves de el (const-correctness estilo C). La mutabilidad del
-BINDING es aparte (``var``/``const``, ver statements.py).
-
-``type`` como base_type es el METATIPO (el tipo de un tipo): habilita
-``fn _block_def(int len) -> type``. La DECLARACION de un tipo opaco
-(``const type int8;``) la parsea ``statements.parse_type_decl``.
-
-``qualified_name`` con puntos (``dt.int8``) referencia un tipo publicado por
-una libreria importada: las librerias declaran tipos no nativos
-(``int8``/``float16``...) y el consumidor los usa como cualquier otro tipo.
-Aqui solo se transporta el nombre completo; recorrer los miembros hasta el
-simbolo es de la Semantica (``semantic/type_service.lookup_type_path``).
+Los sufijos son postfijos y se aplican de izquierda a derecha: ``char? ptr``
+es un puntero a ``char?`` y ``char ptr?`` un puntero que puede faltar.
 """
-
-# Este paquete reemplaza al modulo types.py de un solo archivo:
-# cada responsabilidad vive en su propio archivo y aqui se reexporta todo,
-# asi que un 'import' de este paquete sigue funcionando igual.
 
 from __future__ import annotations
 

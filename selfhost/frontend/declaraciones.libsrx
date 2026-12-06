@@ -1,6 +1,4 @@
-/- frontend.declaraciones — lo que va en el nivel superior de un archivo
-   (`compiler/.../grammar/modifiers.py`, `functions.py`, `structs.py`, `enums.py`,
-   `decorators.py`, `traits.py`).
+/- frontend.declaraciones: lo que va en el nivel superior de un archivo.
 
      top_level = directiva | test | "@" decorador
                | [ visibilidad ] [ hook | dunder ] ( fn | struct | enum | binding )

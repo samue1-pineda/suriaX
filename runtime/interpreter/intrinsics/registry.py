@@ -30,15 +30,12 @@ SISTEMA: Dict[str, Callable[..., Any]] = {
 }
 
 
+#: Nombre del prototipo -> su implementación (lista en ``stdlib/LLAMADAS_AL_HOST.md``).
 REGISTRY: Dict[str, Callable[..., Any]] = {
-    # primitivas base de IO: 'suriax_write' (docs/examples/io.libsrx) y
-    # '__write__' (stdlib/io/print.libsrx). Ambas escriben una cadena a stdout;
-    # son el mismo servicio del host bajo los dos nombres del ecosistema.
+    # el mismo servicio bajo sus dos nombres
     "suriax_write": _suriax_write,
     "__write__": _suriax_write,
-    # primitivas de MEMORIA (stdlib/mem): reserva cruda + copia de bloques, la
-    # base sobre la que se construye un vector SIN meter cada hook en el
-    # compilador (mismo patrón prototipo+intrínseco que __write__).
+    # stdlib/mem
     "__reserve__": _suriax_reserve,
     "__copy__": _suriax_copy,
     "__release__": _suriax_release,
@@ -81,9 +78,10 @@ REGISTRY: Dict[str, Callable[..., Any]] = {
 
 
 def register(name: str, fn: Callable[..., Any]) -> None:
-    """Punto de extensión del host (p. ej. tests o un REPL embebido)."""
+    """Registra (o reemplaza) el intrínseco ``name``."""
     REGISTRY[name] = fn
 
 
 def lookup(name: str) -> Callable[..., Any] | None:
+    """El intrínseco ``name``, o ``None``."""
     return REGISTRY.get(name)

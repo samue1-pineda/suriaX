@@ -1,12 +1,9 @@
 """Tipos genéricos: ``struct { ... } Vector<T>;`` y ``Vector<int>``.
 
-Los parámetros van con el NOMBRE, al final, que es donde suriaX pone siempre
-lo que identifica una declaración. Escribirlos es lo que hace comprobable la
-aridad; sin ellos, ``Vector<int, str>`` no se podría rechazar.
-
-Lo que este archivo fija es la propiedad de la que depende todo lo demás: que
-la SUSTITUCIÓN ocurra. Un genérico cuyos campos y firmas siguieran hablando
-de ``T`` después de instanciarlo sería sintaxis sin significado.
+Los parámetros van con el NOMBRE, al final (escribirlos hace comprobable la
+aridad). La propiedad de la que depende todo lo demás es que la SUSTITUCIÓN
+ocurra: un genérico que siguiera hablando de ``T`` tras instanciarse sería
+sintaxis sin significado.
 """
 
 from __future__ import annotations
@@ -174,10 +171,8 @@ CAJA = "struct { T valor; int n; } Caja<T>;\n"
 
 
 def test_una_instancia_no_es_asignable_a_otra():
-    """``Vector<int>`` y ``Vector<str>`` ya eran ``Type`` distintos; lo que
-    esta prueba fija es que ``is_assignable`` LO VEA. Comparar solo el
-    nombre-hoja los unificaba, y el genérico quedaba en decoración: el
-    compilador aceptaba pasar uno donde se pedía el otro."""
+    """``Vector<int>`` y ``Vector<str>`` son ``Type`` distintos, e
+    ``is_assignable`` tiene que verlo (no basta comparar el nombre-hoja)."""
     assert_has_code(CAJA + "fn f(Caja<str> s) -> void { "
                     "var Caja<int> c = s; };", "AST006")
 
@@ -263,14 +258,12 @@ def test_el_menor_que_sigue_siendo_una_comparacion():
 # --------------------------------------------------------------------------- #
 # la SUSTITUCIÓN llega a todas las preguntas sobre el tipo
 # --------------------------------------------------------------------------- #
-# Un campo de un genérico se declara como 'T', y 'T' no resuelve a nada. Cada
-# pregunta que baje a los campos tiene que sustituir primero; las que no lo
-# hacían daban respuestas falsas sobre el tipo CONCRETO, en silencio.
+# Un campo de un genérico se declara como 'T', que no resuelve a nada: cada
+# pregunta que baje a los campos tiene que sustituir primero.
 
 def test_un_generico_posee_lo_que_posee_su_argumento():
-    """``Caja<R>`` con ``R`` que declara ``__free__`` POSEE recursos. Sin
-    sustituir, su campo era 'T' —que no resuelve— así que 'Caja<R>' no poseía
-    nada y su destructor no se ejecutaba nunca: una fuga silenciosa."""
+    """``Caja<R>`` con ``R`` que declara ``__free__`` POSEE recursos (sin
+    sustituir, su campo 'T' no poseería nada: una fuga silenciosa)."""
     from helpers import analyze
     from compiler.sema import type_service
     from compiler.syntax.types_ast import Type, TypeKind
@@ -304,9 +297,8 @@ def test_un_ciclo_que_pasa_por_un_generico_se_detecta():
 
 
 def test_un_ciclo_ajeno_al_objetivo_no_cuelga_el_analisis():
-    """Regresión: la guarda comparaba el nombre de un TIPO contra la lista de
-    nombres de CAMPO recorridos. Un ciclo que no incluye al tipo consultado
-    (A -> B -> C -> B) no la disparaba y el recorrido no terminaba."""
+    """Un ciclo que no incluye al tipo consultado (A -> B -> C -> B) también
+    termina."""
     from helpers import error_codes
     codes = error_codes("struct { B b; } A;\n"
                         "struct { C c; } B;\n"
@@ -318,10 +310,8 @@ def test_un_ciclo_ajeno_al_objetivo_no_cuelga_el_analisis():
 # --------------------------------------------------------------------------- #
 # genéricos de FUNCIÓN
 # --------------------------------------------------------------------------- #
-# Los de tipo ya existían; los de función eran el hueco que impedía que una
-# librería como 'array.vector' guardara algo que no fuera 'int'. Se resuelven
-# igual que el resto del lenguaje: ESCRIBIÉNDOLOS ('make<int>(6)'), con una
-# deducción literal cuando el parámetro aparece en un argumento.
+# Se escriben ('make<int>(6)'), con una deducción literal cuando el parámetro
+# aparece en un argumento.
 
 def test_una_funcion_generica_se_llama_con_su_argumento_de_tipo():
     assert_ok("fn primero<T>(T a) -> T { return a; };\n"

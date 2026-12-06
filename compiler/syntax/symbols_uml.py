@@ -1,34 +1,9 @@
-"""Tabla de símbolos -> diagrama de clases **Mermaid** (``--dump-symbols-table``).
+"""Tabla de símbolos -> diagrama de clases Mermaid (``--dump-symbols-table``).
 
-Proyecta la ``SymbolTable`` (post-Semántica) a un ``classDiagram`` de Mermaid,
-el formato que la web de ``/documentation`` renderiza. La correspondencia:
-
-  * ``struct``  -> una clase con sus CAMPOS (atributos) y sus MÉTODOS
-    (los ``dunder``/``@impl`` y los ``hook`` cuyo dueño es ese tipo);
-  * ``enum``    -> una clase ``<<enumeration>>`` con sus items;
-  * ``const type`` opaco -> una clase ``<<type>>`` sin miembros;
-  * un campo cuyo tipo es OTRO tipo nominal conocido -> una asociación
-    ``Dueño --> TipoCampo : campo``.
-
-La tabla, sin embargo, **no es solo tipos**. Dibujar únicamente esos dejaba
-un diagrama que para un programa de funciones libres se reducía a una caja
-``<<module>>``, y eso se lee mal: parece decir que la tabla de símbolos no
-guarda nada más. Así que el resto de lo que la tabla sí conoce también sale:
-
-  * las funciones libres -> ``<<module>>``;
-  * las variables y constantes del ámbito global -> ``<<scope global>>``;
-  * cada ``#import`` -> una caja ``<<import>>`` con **lo que esa unidad
-    expone** (funciones, tipos), que es lo que explica de dónde sale
-    ``println``;
-  * la tabla de conversiones -> ``<<__cast__>>``, un par ``origen -> destino``
-    por cada ``__cast__`` alcanzable; sin ella no se ve por qué
-    ``cast<int8>(x)`` encuentra a quién llamar.
-
-Cada caja se dibuja **solo si tiene contenido**: un programa sin importaciones
-no gana una caja vacía de importaciones.
-
-No participa de ningún camino caliente: se materializa solo cuando se pide el
-volcado. No compara ``Type`` a mano ni depende del HIR (solo de la tabla).
+``struct``, ``enum`` y ``const type`` son clases (con campos, métodos y
+asociaciones entre nominales); las funciones libres, las globales, cada
+``#import`` y la tabla de conversiones van en cajas propias, solo si tienen
+contenido.
 """
 
 from __future__ import annotations
@@ -45,9 +20,8 @@ except ImportError:  # pragma: no cover - ejecucion directa
     from frontend.semantic.symbol_table import (Symbol, SymbolKind,  # type: ignore
                                                 SymbolTable)
 
-# caracteres que rompen el cuerpo de una clase Mermaid; se neutralizan.
-# El '~' NO entra aquí: es como Mermaid escribe un genérico ('Caja~int~'), y
-# neutralizarlo era lo que impedía dibujarlos.
+# caracteres que rompen el cuerpo de una clase Mermaid; el '~' no entra porque
+# es como Mermaid escribe un genérico ('Caja~int~')
 _UNSAFE = str.maketrans({"\n": " ", "\r": " "})
 # prefijo de módulo de un nominal cualificado ('vec.Vector' -> 'Vector'): más
 # legible en el diagrama y evita que el '.' confunda al parser de Mermaid.
@@ -55,15 +29,10 @@ _QUALIFIER = re.compile(r"[A-Za-z_]\w*\.")
 
 
 def _fmt_type(t: Optional[Type]) -> str:
-    """``Type`` -> texto seguro para Mermaid, en la notación DEL LENGUAJE.
+    """``Type`` -> texto seguro para Mermaid, en notación postfija (``Punto ptr mutable``).
 
-    Postfija (``Punto ptr mutable``), como se escribe en suriaX y como la
-    imprime el resto del proyecto. Antes usaba ``repr(Type)``, que es prefija
-    (``ptr Punto``) "por historia del frontend": el diagrama era el único
-    sitio donde un tipo se leía al revés que en el código.
-
-    Los genéricos van con la sintaxis de Mermaid (``Caja~int~``); los
-    nominales, por su nombre-HOJA, sin el módulo que los califica.
+    Los genéricos van al estilo Mermaid (``Caja~int~``) y los nominales por su
+    nombre hoja, sin el módulo.
     """
     if t is None:
         return "?"
@@ -89,12 +58,10 @@ def _postfijo(t: Optional[Type]) -> str:
 
 
 def _type_params(table: SymbolTable) -> set:
-    """Los nombres que son PARÁMETROS de tipo de algún genérico.
+    """Los nombres que son parámetros de tipo de algún genérico.
 
-    ``T`` en ``Caja<T>`` se registra en el scope como un tipo opaco (es lo que
-    permite escribir ``T valor;`` en el cuerpo), pero **no es un tipo**: es un
-    hueco. Dibujarlo como una clase inventaba una caja por cada genérico del
-    programa y una flecha ``Caja --> T`` que no significa nada.
+    ``T`` en ``Caja<T>`` está en el scope como tipo opaco, pero es un hueco,
+    no un tipo: no se dibuja como clase.
     """
     nombres = set()
     for sym in table.global_scope.types.values():
@@ -115,10 +82,7 @@ def _leaf_nominal(t: Optional[Type]) -> Optional[str]:
 
 
 def _method_line(sym: Symbol) -> str:
-    """Firma de un método para el cuerpo de la clase: ``+name(t1, t2) ret``.
-
-    Salta el RECEPTOR (primer parámetro, el ``T ptr self``): en un diagrama de
-    clases el receptor es implícito."""
+    """Firma de un método para el cuerpo de la clase: ``+name(t1, t2) ret``, sin el receptor."""
     params = sym.param_types or ()
     shown = params[1:] if params else ()
     args = ", ".join(_fmt_type(p) for p in shown)
@@ -177,10 +141,7 @@ def symbol_table_to_mermaid(table: SymbolTable) -> str:
             lines.append(f"    {entry}")
         lines.append("  }")
 
-    # El namespace de VALORES no es solo funciones: también trae las globales
-    # y los módulos importados. Dibujar únicamente las funciones dejaba un
-    # diagrama que parecía decir "la tabla de símbolos son estas dos
-    # funciones", cuando la mitad de lo que hay estaba fuera del papel.
+    # el namespace de valores trae funciones, globales y módulos importados
     globales: List[str] = []
     importados: List[tuple] = []
     for vname in sorted(table.global_scope.values):
@@ -208,9 +169,7 @@ def symbol_table_to_mermaid(table: SymbolTable) -> str:
             lines.append(f"    {entry}")
         lines.append("  }")
 
-    # Un IMPORT viaja OPACO en el HIR (sus exports viven en el .phir de su
-    # propia unidad), pero la Semántica SÍ los conoce: enseñar qué trajo cada
-    # uno es lo que explica de dónde salió 'println'.
+    # un import viaja opaco en el HIR, pero la semántica conoce sus exports
     for nombre, sym in importados:
         lines.append(f"  class {nombre} {{")
         lines.append("    <<import>>")
@@ -220,8 +179,8 @@ def symbol_table_to_mermaid(table: SymbolTable) -> str:
                 args = ", ".join(_fmt_type(p) for p in (msym.param_types or ()))
                 lines.append(f"    +{miembro}({args}) {_fmt_type(msym.type)}")
             elif msym.kind is SymbolKind.TYPE:
-                # una unidad puede exportar TIPOS (dt_variables exporta int8);
-                # decir '+meta int8' no diria que 'int8' es el tipo mismo.
+                # una unidad puede exportar tipos: '+meta int8' no diría que
+                # 'int8' es el tipo mismo
                 lines.append(f"    +type {miembro}")
             else:
                 lines.append(f"    +{_fmt_type(msym.type)} {miembro}")
@@ -229,10 +188,8 @@ def symbol_table_to_mermaid(table: SymbolTable) -> str:
             lines.append("    (opaco: sus exports viven en su unidad)")
         lines.append("  }")
 
-    # La tabla de CONVERSIONES: un tipo puede declarar varias, y sin ellas el
-    # diagrama no explica por qué 'cast<int8>(1)' encuentra a quién llamar.
-    # Van en una caja y no como flechas entre primitivos para no inventar una
-    # clase por cada 'int' que aparezca en una firma.
+    # las conversiones van en una caja, no como flechas, para no inventar una
+    # clase por cada primitivo que aparezca en una firma
     conversiones = []
     for origen, destino in table.casts:
         conversiones.append(f"    +cast({_fmt_type(origen)}) {_fmt_type(destino)}")
@@ -243,10 +200,7 @@ def symbol_table_to_mermaid(table: SymbolTable) -> str:
         lines.append("  }")
 
     lines.extend(relations)
-    # Un 'classDiagram' SIN una sola clase no es un diagrama vacío para
-    # Mermaid: es un error de sintaxis, y el panel se quedaba en blanco sin
-    # decir por qué. Un programa que solo tiene 'fn main' es perfectamente
-    # normal y merece un diagrama que se pueda mirar.
+    # un 'classDiagram' sin clases es un error de sintaxis para Mermaid
     if len(lines) == 1:
         lines.append('  class vacio["la tabla de símbolos está vacía"]')
     return "\n".join(lines) + "\n"

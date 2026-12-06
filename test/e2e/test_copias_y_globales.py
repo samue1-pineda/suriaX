@@ -1,11 +1,6 @@
-"""e2e (intérprete): devolver por valor COPIA, el préstamo mutable
-(``at_mut``) y la destrucción de las globales al terminar el programa.
-
-Salen de la caza de fallos (``c_errorstfix.md``, 2e): un struct devuelto por
-valor quedaba enlazado al original (``dame().n = 5`` cambiaba la global,
-``v.get(0).push(8)`` el vector guardado), y las globales no se destruían
-nunca (un ``File`` global no llegaba a escribirse, el ``__free__`` de una
-global no corría). Cada prueba compara la salida EXACTA del programa.
+"""Devolver por valor COPIA, el préstamo mutable (``at_mut``) y la destrucción
+de las globales al terminar el programa, en el intérprete. Cada prueba compara
+la salida exacta del programa.
 """
 
 from __future__ import annotations
@@ -197,9 +192,7 @@ fn main() -> int {
 
 
 def test_at_mut_comprueba_el_rango_y_la_clave():
-    """Con elementos struct: prestar un elemento ESCALAR ('at_mut' sobre un
-    'Vector<int>') ya no compila (SEM013), porque ningún motor sabe prestarlo
-    y era RT011 al ejecutar."""
+    """Con elementos struct; prestar un elemento ESCALAR no compila (SEM013)."""
     code, out, err = _corre("""\
 #from io #import stdp
 #import array.vector as vec
@@ -312,7 +305,7 @@ def test_las_globales_de_una_libreria_mueren_despues_que_las_del_programa():
     lib = ("#from io #import stdp\n"
            "public struct { str nombre; } Recurso;\n"
            # el hook NO va en la línea 3, donde está el '__free__' del
-           # programa: hoy dos hooks del mismo nombre en la misma línea de
+           # programa: dos hooks del mismo nombre en la misma línea de
            # unidades distintas se confunden (anotado en c_errorstfix.md)
            "\n"
            "hook fn __free__(Recurso ptr r) -> void "
@@ -381,9 +374,8 @@ fn main() -> int { stdp.println("fin main"); return 0; }
     assert "RT021" in err, err
 
 
-# 'un error que nadie atrapa' y '--test': las reglas nuevas (globales que
-# mueren tras un throw/EXC sin atrapar; globales propias de cada prueba) estan
-# en 'test_interpreter_termination.py' y 'test_test_runner.py'.
+# las globales que mueren tras un error sin atrapar y las propias de cada
+# prueba están en 'test_interpreter_termination.py' y 'test_test_runner.py'.
 
 
 def test_salir_no_destruye_las_globales():
@@ -409,8 +401,8 @@ def test_la_traza_de_memoria_muestra_la_muerte_de_una_global():
 
 
 def test_un_archivo_global_se_escribe_al_terminar():
-    """El caso de la caza: un ``File`` global no llegaba a escribirse porque
-    su ``__free__`` (que vuelca y cierra) no corría nunca."""
+    """El ``__free__`` de un ``File`` global (que vuelca y cierra) corre al
+    terminar."""
     fuente = ("#import sistema.archivos as arch\n"
               "var arch.File log = arch.open(\"salida.txt\", \"w\");\n"
               "fn main() -> int { log.write(\"hola global\\n\"); return 0; }\n")

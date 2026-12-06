@@ -1,4 +1,4 @@
-"""``decorator_decl`` GENERALIZADO (EBNF).
+"""``decorator_decl``: el decorador va primero y es dueño de su prefijo; ``@trait`` y ``@impl Tipo {}`` tienen forma propia.
 
 ::
     decorator_decl = "@" IDENTIFIER [ "(" [ arg_list ] ")" ]
@@ -6,14 +6,6 @@
     arg_list       = ( IDENTIFIER | DUNDER ) { "," ( IDENTIFIER | DUNDER ) }
     decl           = function_decl | struct_decl | enum_decl
 
-El decorador va PRIMERO; la visibilidad y el especificador (si los hay) van
-DESPUÉS del decorador (``@impl(iterable) public struct ...``,
-``@inline hook fn ...``). Los argumentos entre paréntesis son nombres
-(``@impl(iterable)`` -> ``["iterable"]``).
-
-``@trait`` es especial: tiene cuerpo propio (prototipos, no una declaración
-normal) y produce un :class:`ast.TraitDecl` en vez de un ``DecoratorDecl``
-(ver ``grammar/traits.py``).
 """
 
 from __future__ import annotations
@@ -50,9 +42,8 @@ def parse_decorator_decl(cursor: Cursor, ctx: ParserContext) -> ast.Declaration:
                 "'@trait' no toma argumentos", line=tok.ln, column=tok.col)
         return parse_trait_decl(cursor, ctx, tok, visibility)
 
-    # '@impl Tipo { fn ... }' (SIN args): bloque de métodos. El de conformidad
-    # de trait lleva el trait en paréntesis ('@impl(iterable) struct ...') y cae
-    # por el camino de abajo; sin paréntesis, es un bloque de métodos.
+    # '@impl Tipo { fn ... }' sin paréntesis es un bloque de métodos; con
+    # ellos ('@impl(iterable) struct ...') es conformidad de trait
     if tok.value == "impl" and not args:
         if visibility is not None:
             raise ParseError.ExpectedTokenError(
@@ -82,16 +73,9 @@ def _receiver_nominal(type_expr) -> Optional[str]:
 
 def _parse_impl_block(cursor: Cursor, ctx: ParserContext,
                       deco_tok) -> ast.ImplDecl:
-    """``@impl Tipo { fn m(...) { ... } ... }`` -- métodos de ``Tipo``.
-
-    Cada método lleva RECEPTOR EXPLÍCITO (``Tipo ptr [mutable] self`` como
-    primer parámetro) y nombre LLANO; se marca como ``dunder`` de nombre llano
-    para registrarse y despacharse como ``x.m(...)`` (misma maquinaria que un
-    ``dunder fn``). El parser lo APLANA en ``program.py``."""
+    """``@impl Tipo { fn m(...) { ... } ... }``: métodos con receptor explícito, marcados como ``dunder`` de nombre llano."""
     type_tok = cursor.expect_name()
-    # '@impl Vector<T>': los parametros del tipo, para que los metodos puedan
-    # nombrar 'T' en su firma. Sin esto, un generico solo podia tener metodos
-    # si su elemento era un tipo concreto.
+    # '@impl Vector<T>': los métodos pueden nombrar 'T' en su firma
     type_params, type_bounds = parse_type_params(cursor, ctx)
     cursor.expect(TokenType.L_BRACE)
     methods: List[ast.FunctionDecl] = []
@@ -110,9 +94,8 @@ def _parse_impl_block(cursor: Cursor, ctx: ParserContext,
             raise ParseError.ExpectedTokenError(
                 "un método de '@impl' necesita cuerpo, no es un prototipo",
                 line=method.ln, column=method.col)
-        # el RECEPTOR (primer parámetro) debe ser el tipo del bloque: sin esto,
-        # '@impl Box { fn f(Other ptr self) }' registraría 'f' para Other,
-        # ignorando el header en silencio.
+        # el receptor debe ser el tipo del bloque, o 'f' se registraría en
+        # silencio para otro tipo
         owner = type_tok.lexeme.rsplit(".", 1)[-1]
         recv = _receiver_nominal(method.params[0].type) if method.params else None
         if recv != owner:
@@ -123,9 +106,8 @@ def _parse_impl_block(cursor: Cursor, ctx: ParserContext,
         # marcar como método: dunder de nombre llano (owner = 1er param).
         method.dunder = method.name
         method.specifier = "dunder"
-        # los parametros del '@impl Vector<T>' viajan con el metodo al HIR
-        # (FunctionDecl.type_params); van APARTE de los propios para no
-        # cambiar lo que la Semantica ve de la firma
+        # los parámetros del '@impl Vector<T>' van aparte de los propios del
+        # método, para no cambiar la firma que ve la semántica
         method.impl_type_params = list(type_params)
         method.impl_type_bounds = dict(type_bounds)
         methods.append(method)

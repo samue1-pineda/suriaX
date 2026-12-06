@@ -160,7 +160,7 @@ parser, Semántica (tipos, símbolos, propiedad, genéricos, métodos,
 excepciones), linker y emisor del HIR. La V0 lo compila a `.phir` y la VM lo
 ejecuta. Su contrato es producir el MISMO `.phir`, byte a byte, que la V0:
 qué emite la V0 y por qué está escrito regla por regla en
-[`selfhost/hir/contrato.md`](selfhost/hir/contrato.md).
+[`docs/source/internals/selfhost.md`](docs/source/internals/selfhost.md) ("El contrato del HIR").
 
 Se verifica en dos niveles: un corpus de programas y proyectos que la V0 y la
 V1 compilan por igual (`test/bootstrap/test_bootstrap_v1.py`) y el **punto
@@ -239,7 +239,7 @@ protobuf. El frontend en Python no depende de este lado.
 |------|------------------|-----------------|
 | **Lector HIR** ✅ | `.phir` → `Module` + índices | Valida `schema_version` fail-fast, reconstruye la tabla de símbolos, liga las N unidades y recorre el árbol con un `switch` exhaustivo por `oneof`. Sus dos vistas (`--pretty`, `--summary`) son **byte-idénticas** a las de Python: eso convierte `test/backend/test_backend_cpp_*.py` en un diferencial entre consumidores. |
 | **Resolución** ✅ | `Image` → funciones resueltas | Cada función con sus slots, a qué se resuelve cada llamada y qué destruye cada bloque (`--resolve`). Falla si queda una llamada sin resolver. |
-| **MIR lowering** ✅ | HIR → **MIR** | IR de **registros virtuales** con control de flujo explícito (bloques con terminador). Los locales viven en el marco (`LoadLocal`/`StoreLocal`), los structs son handles con campos por índice y un `throw` es una arista del grafo. Lo que no sabe bajar lo nombra con su posición (hoy: lo que añadió la 0.4.1, con `VM001`–`VM005`: ver [c_errorstfix.md](c_errorstfix.md), sección 1). Ver [docs/source/internals/mir.md](docs/source/internals/mir.md). |
+| **MIR lowering** ✅ | HIR → **MIR** | IR de **registros virtuales** con control de flujo explícito (bloques con terminador). Los locales viven en el marco (`LoadLocal`/`StoreLocal`), los structs son handles con campos por índice y un `throw` es una arista del grafo. Lo que no sabe bajar lo nombra con su posición (hoy: lo que añadió la 0.4.1, con `VM001`–`VM005`: ver [c_errorstfix.md](c_errorstfix.md), sección 1). Ver [docs/source/internals/vm.md](docs/source/internals/vm.md). |
 | **Verificación de propiedad** ✅ | MIR → hallazgos | Análisis de flujo hacia adelante sobre el CFG: uso tras `move` por **todos** los caminos que llegan a un punto (`--mir`). Los préstamos se siguen dentro de un bloque; entre bloques, todavía no. |
 | **VM** ✅ | MIR → ejecución | Intérprete de **registros** del MIR (`--run`), con la MISMA semántica que el intérprete de Python (enteros de 64 bits que envuelven, división que trunca). Lo comprueba un diferencial. Límites para máquinas modestas: `--pasos N` y `--memoria-max` (la memoria del programa; `RT023`). |
 | **JIT** | MIR → código de máquina | Pendiente. La VM es su requisito, no su sustituto. |
@@ -249,7 +249,7 @@ protobuf. El frontend en Python no depende de este lado.
 
 Consume el **mismo `.phir`** y baja a WebAssembly **sin pasar por LLVM**. Vive
 en [`web/`](web/), en TypeScript y sin dependencias. Ver
-[web/README.md](web/README.md).
+[docs/source/internals/web.md](docs/source/internals/web.md).
 
 | Fase | Entrada → Salida | Responsabilidad |
 |------|------------------|-----------------|

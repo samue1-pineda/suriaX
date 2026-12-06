@@ -2,18 +2,10 @@
 
 from __future__ import annotations
 
-# La notación de un tipo tiene UNA definición, la de la vista legible del HIR.
-# Aquí vivía una copia byte a byte de esa función, y las dos se separaron: la
-# de allá aprendió a escribir 'error int' y 'Vector<int>' y esta se quedó
-# diciendo 'error' y 'Vector'. Un resumen y una vista legible del MISMO
-# artefacto no pueden discrepar sobre cómo se llama un tipo.
+# la notación de un tipo es la de la vista legible del HIR, sin copia aquí
 from compiler.hir.pretty import format_type
 from compiler.hir.stubs import load_hir_pb2
 
-
-# ---------------------------------------------------------------------- #
-# resumen legible (CLI): que trae el modulo, sin ejecutarlo
-# ---------------------------------------------------------------------- #
 
 def summarize(module) -> str:
     """Resumen del ``Module`` para la CLI: símbolos, hooks e items."""

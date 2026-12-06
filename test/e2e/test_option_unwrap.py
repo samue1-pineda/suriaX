@@ -1,6 +1,6 @@
-"""e2e/option — desenvolver un ``T?`` y los enums genéricos (paso 3, "Option").
+"""Desenvolver un ``T?`` y los enums genéricos.
 
-Tres construcciones, decididas por el mantenedor:
+Tres construcciones:
 
 - ``match`` sobre un ``T?`` con ``case null`` y ``case v``: ``v`` es el
   CONTENIDO (un ``T``) dentro de la rama, y lo liga igual que ``case E.A(x)``
@@ -103,8 +103,8 @@ def test_match_on_a_nullable_pointer():
 
 
 def test_case_null_on_a_pointer_to_a_nullable_looks_at_the_pointer():
-    """``int? ptr?`` que apunta a un ``int?`` null: el puntero NO es null.
-    Antes de la regla, ``case null`` desreferenciaba y encajaba."""
+    """``int? ptr?`` que apunta a un ``int?`` null: el puntero NO es null, y
+    ``case null`` mira el puntero."""
     _output(IO + "fn main() -> int {\n"
             "    var int? vacio = null;\n"
             "    var int? ptr? q = &vacio;\n"

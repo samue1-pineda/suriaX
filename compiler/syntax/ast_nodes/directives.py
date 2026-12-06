@@ -7,18 +7,13 @@ from typing import List, Optional
 from .base import Declaration
 
 
-# ============================================================================
-# directivas / interoperabilidad
-# ============================================================================
-
 @dataclass(slots=True)
 class ImportDirective(Declaration):
     lib: str  # puede ser punteado: 'io' | 'io.string' (submodulo de un paquete)
     alias: Optional[str] = None
-    # ANOTACIONES de la Semantica (el parser las deja vacias): 'unit' es la
-    # unidad calificada que resolvio 'linker_p' ('IO.stdp') y 'binding' el
-    # nombre local que quedo en el scope. Viajan al HIR para que ningun
-    # consumidor tenga que re-resolver el import (ver hir.proto).
+    # anotaciones de la semántica: 'unit' es la unidad calificada que resolvió
+    # el linker ('IO.stdp') y 'binding' el nombre local; viajan al HIR para que
+    # nadie vuelva a resolver el import
     unit: str = ""
     binding: str = ""
 
@@ -44,8 +39,6 @@ class FromDirective(Declaration):
 class ExternBlock(Declaration):
     target: str  # hoy solo 'cpp'
     raw: str
-    #: banderas que ESTA unidad necesita para compilar/enlazar su C++
-    #: (``requires("-lX11")``). Las declara quien trae el C++ porque es quien
-    #: sabe de qué depende; el linker las suma a las del proyecto, así que un
-    #: consumidor no tiene que averiguar las dependencias de sus librerías.
+    #: banderas que esta unidad necesita para enlazar su C++ (``requires("-lX11")``);
+    #: el linker las suma a las del proyecto
     requires: List[str] = field(default_factory=list)

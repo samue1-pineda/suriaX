@@ -6,11 +6,8 @@ from compiler.syntax.t_types import KEYWORDS, TokenType
 from typing import Dict
 
 
-# Categoría de cada keyword, por su TokenType. Es la ÚNICA pieza que se
-# mantiene a mano al añadir un keyword (junto a 'KEYWORDS' del lexer): un
-# conjunto por categoría, para que la extensión coloree/clasifique sin
-# reimplementar la gramática. Cada TokenType de un keyword debe estar en
-# exactamente un conjunto (se valida en 'build_language_info').
+# Categoría de cada keyword: se mantiene a mano junto a 'KEYWORDS'. Cada
+# TokenType de un keyword va en exactamente un conjunto.
 _CATEGORY_TOKENS: Dict[str, frozenset] = {
     "visibility": frozenset({TokenType.PUBLIC, TokenType.PRIVATE, TokenType.INTERNAL}),
     "specifier": frozenset({TokenType.HOOK, TokenType.DUNDER_KW}),
@@ -36,25 +33,18 @@ _CATEGORY_TOKENS: Dict[str, frozenset] = {
 }
 
 
-# Operadores y delimitadores SIMBÓLICOS (lexema -> TokenType).
-#
-# Se DERIVA del scanner en vez de copiarse: era una lista escrita a mano que
-# decía ser "espejo estable del scanner", y dejó de serlo en cuanto el lexer
-# aprendió '%', '+=' y '++' — la extensión seguía sin conocerlos. Un espejo que
-# hay que recordar actualizar no es un espejo.
 def _build_symbols() -> Dict[str, TokenType]:
+    """Operadores y delimitadores simbólicos (lexema -> TokenType), derivados de las tablas del scanner."""
     try:
         from compiler.lexer.scanners.operators import _DOUBLE, _SINGLE
     except ImportError:  # pragma: no cover - ejecucion directa
         return {}
     tabla: Dict[str, TokenType] = dict(_SINGLE)
     tabla.update({a + b: token for (a, b), token in _DOUBLE.items()})
-    # el que no esta en las tablas: '<<=' (tres caracteres)
+    # '<<=' (tres caracteres) no está en las tablas
     tabla["<<="] = TokenType.SHIFT_LEFT_ASSIGN
-    # '>>' y '>>=' NO: el lexer da dos '>' y los junta el parser (ver
-    # SHIFT_RIGHT); publicarlos como un simbolo mentiria sobre lo que tokeniza
-    # '@' y '#' no pasan por el scanner de operadores (cada uno tiene el suyo),
-    # pero son simbolos del lenguaje igual y la extension los necesita.
+    # '>>' y '>>=' no: el lexer da dos '>' y los junta el parser.
+    # '@' y '#' tienen su propio scanner, pero son símbolos del lenguaje.
     tabla["@"] = TokenType.DECORATOR
     tabla["#"] = TokenType.DIRECTIVE
     return tabla
@@ -71,24 +61,10 @@ def _keyword_category(token: TokenType) -> str:
 
 
 def _token_categories() -> Dict[str, str]:
-    """Categoría de **cada** ``TokenType``, no solo de los keywords.
+    """Categoría de cada ``TokenType``, no solo de los keywords.
 
-    ``_CATEGORY_TOKENS`` clasifica las palabras reservadas, que es lo que un
-    resaltador necesita saber a mano. Pero un editor colorea TODO lo que sale
-    del lexer, y sin esta tabla tenía que adivinar el resto con heurísticas
-    sobre el nombre del token — el playground llegó a decidir por regex si
-    ``INT`` era un tipo o un literal, y se equivocaba.
-
-    Las categorías que se derivan (y por qué no se escriben a mano):
-
-     - ``literal``      los ``*_LIT``, salvo el de cadena, que va aparte
-                        porque todo editor la colorea distinto;
-     - ``string``       ``STRING_LIT``;
-     - ``name``         ``IDENTIFIER`` y ``DUNDER``;
-     - ``comment``      lo que el lexer no emite pero el editor sí pinta;
-     - ``punctuation``  delimitadores (paréntesis, coma, ``;``);
-     - ``operator``     el resto de símbolos;
-     - ``meta``         ``EOF`` y los tokens de servicio.
+    Además de las de keyword: ``literal`` (los ``*_LIT`` salvo la cadena),
+    ``string``, ``name``, ``comment``, ``punctuation``, ``operator`` y ``meta``.
     """
     from ..t_types import TokenType as _TT  # el mismo módulo, ya importado
 

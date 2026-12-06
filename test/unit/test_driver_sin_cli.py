@@ -1,10 +1,7 @@
-"""El compilador se puede usar SIN la línea de comandos.
+"""El compilador se puede usar SIN la línea de comandos (``compiler/driver/``).
 
-Es la razón por la que existe ``compiler/driver/``: cuando suriniX traiga
-``suri run --args``, tiene que poder reutilizar el pipeline entero en vez de
-invocar al proceso o reimplementarlo. Estos tests fijan esa frontera, que de
-otro modo se erosiona sola —basta un ``print`` de más dentro del pipeline
-para volver a atar el compilador a una terminal—.
+Otro front tiene que poder reutilizar el pipeline entero; estas pruebas fijan
+esa frontera, que se erosiona sola con un ``print`` de más.
 """
 
 from __future__ import annotations
@@ -53,10 +50,7 @@ def _raices_importadas(ruta: str) -> set:
 
 
 def test_compilar_no_imprime_nada():
-    """El pipeline no habla por su cuenta: sin reporter, silencio absoluto.
-
-    Es lo que permite que otro front decida qué contar. Un ``print`` suelto
-    dentro del compilador se lo llevaría por delante."""
+    """Sin reporter, silencio absoluto: otro front decide qué contar."""
     salida, error = io.StringIO(), io.StringIO()
     with redirect_stdout(salida), redirect_stderr(error):
         _compilar(_PROGRAMA)
@@ -67,7 +61,7 @@ def test_compilar_no_imprime_nada():
 
 
 def test_el_resultado_trae_lo_que_la_compilacion_averiguo():
-    """Las métricas dejaron de perderse por stdout: son dato consultable."""
+    """Las métricas son dato consultable, no texto en stdout."""
     resultado = _compilar(_PROGRAMA)
     assert resultado.ok, resultado.diagnostics
     assert resultado.metrics["items"] == 1
@@ -97,7 +91,6 @@ def test_el_driver_no_ejecuta_por_su_cuenta():
 
 
 def test_el_driver_no_depende_de_la_cli():
-    """La dependencia va en un solo sentido: 'cli' usa 'driver', nunca al revés."""
     import compiler.driver as driver
 
     raiz = os.path.dirname(os.path.abspath(driver.__file__))

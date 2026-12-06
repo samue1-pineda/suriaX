@@ -1,8 +1,4 @@
-"""backend/vm_diferencial: construcciones sueltas que el corpus no toca.
-
-Parte de ``test_vm_diferencial.py`` (partido por tema); lo compartido esta en
-``vm_diferencial_support.py``.
-"""
+"""Diferencial VM contra intérprete: construcciones sueltas que el corpus no toca."""
 
 import os
 import sys
@@ -16,8 +12,8 @@ from vm_diferencial_support import (  # noqa: E402
 )
 
 def test_un_cast_de_ancho_fijo_trunca_y_redondea_como_el_interprete():
-    """Los '__cast__' PROTOTIPO de 'dt_variables' los pone la máquina: antes
-    el MIR dejaba pasar el valor y 'cast<dt.int8>(300)' daba 300."""
+    """Los '__cast__' prototipo de 'dt_variables' los pone la máquina:
+    'cast<dt.int8>(300)' trunca."""
     _comparar(_en_linea("""\
 #from io #import stdp
 #import d_types.dt_variables as dt
@@ -32,7 +28,7 @@ fn main() -> int {
 
 
 def test_un_char_no_ascii_vale_su_punto_de_codigo():
-    """El HIR trae el 'char' en UTF-8: tomar su primer byte daba 0xC3."""
+    """El HIR trae el 'char' en UTF-8, no su primer byte."""
     _comparar(_en_linea("""\
 #from io #import stdp
 fn main() -> int {
@@ -46,8 +42,7 @@ fn main() -> int {
 
 
 def test_indexar_fuera_de_una_cadena_es_la_excepcion_del_programa():
-    """'s[9]' lanza 'excepciones.IndiceFueraDeRango' (EXC002), que se atrapa;
-    antes la VM abortaba."""
+    """'s[9]' lanza 'excepciones.IndiceFueraDeRango' (EXC002), que se atrapa."""
     _comparar(_en_linea("""\
 #from io #import stdp
 #import excepciones as exc
@@ -66,8 +61,7 @@ fn main() -> int {
 
 
 def test_la_igualdad_de_structs_usa_su_eq():
-    """'a == b' entre structs con '__eq__' lo decide el hook; antes la VM
-    comparaba handles y dos puntos iguales salían distintos."""
+    """'a == b' entre structs con '__eq__' lo decide el hook, no los handles."""
     _comparar(_en_linea("""\
 struct { int x; } P;
 hook fn __eq__(P ptr a, P ptr b) -> bool { return a.x == b.x; }
@@ -85,8 +79,7 @@ fn main() -> int {
 
 def test_dos_llamadas_anidadas_en_un_fstring_no_se_confunden():
     """Dentro de un f-string todas las llamadas llevan la posición del
-    f-string: el sitio de llamada se identifica por su NODO, no por (línea,
-    columna). Antes 'doble(mas_uno(3))' llamaba dos veces a la misma."""
+    f-string: el sitio de llamada se identifica por su NODO."""
     _comparar(_en_linea("""\
 #from io #import stdp
 fn doble(int x) -> int { return 2 * x; }
@@ -118,7 +111,7 @@ fn main() -> int {
 
 def test_un_temporal_muere_al_cerrar_su_sentencia():
     """Un valor que posee recursos y que nadie recibe se destruye al terminar
-    la sentencia; la VM lo ignoraba y el '__free__' no corría nunca."""
+    la sentencia."""
     _comparar(_en_linea("""\
 #from io #import stdp
 struct { int id; } R;

@@ -1,8 +1,4 @@
-"""unit/parser — forma del AST para cada construcción de la gramática.
-
-Comprueba la ESTRUCTURA que el parser produce (clases de nodo y campos),
-no el texto: es el contrato parser -> AST-tipado -> Semántica -> HIR.
-"""
+"""Forma del AST (clases de nodo y campos) para cada construcción de la gramática."""
 
 from __future__ import annotations
 
@@ -125,7 +121,6 @@ def test_puntero_mutable():
 
 
 def test_precedencia_aritmetica():
-    """'1 + 2 * 3' agrupa como '1 + (2 * 3)'."""
     stmt = _body("fn f() -> void { var int x = 1 + 2 * 3; };")[0]
     top = stmt.value
     assert isinstance(top, ast.BinaryOp) and top.operator == "+"

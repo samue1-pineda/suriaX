@@ -1,8 +1,4 @@
-"""negative_tests/diagnostics: tipos, conversiones y structs.
-
-Parte de ``test_diagnostics.py`` (partido por tema); lo compartido esta en
-``diagnostics_support.py``.
-"""
+"""Diagnósticos de tipos, conversiones y structs."""
 
 import os
 import sys
@@ -86,10 +82,8 @@ def test_cast_a_nominal_sin_hook():
     )
 
 
-# El inicializador de un 'type_decl' NO lo visitaba ninguna pasada: 'ast.TypeDecl'
-# faltaba en el despacho del scope_resolver y 'visit_stmt' ignora en silencio lo
-# que no tiene handler. Un nombre inexistente cruzaba el frontend entero y solo
-# lo veia el runtime (RT006, "brecha del analisis estatico").
+# El inicializador de un 'type_decl' pasa por la Semántica: un nombre
+# inexistente en él es un error de compilación, no de ejecución.
 
 def test_inicializador_de_type_decl_resuelve_sus_nombres():
     assert_has_code("const type Bloque = _no_existe(4);", "SEM001")
@@ -106,8 +100,7 @@ def test_inicializador_de_type_decl_debe_producir_un_tipo():
 
 
 def test_type_decl_con_inicializador_valido_compila_limpio():
-    """El otro lado del contrato: una 'fn ... -> type' SI es un inicializador
-    valido, y el arreglo no puede convertirlo en un falso positivo."""
+    """Una 'fn ... -> type' SÍ es un inicializador válido."""
     assert_ok("fn entero_de(int bits) -> type;\nconst type int8 = entero_de(8);")
 
 

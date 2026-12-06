@@ -27,8 +27,8 @@ def _parse_import_binding(cursor: Cursor, ctx: ParserContext, start_tok, qualifi
                               name=name_tok.lexeme, source=source)
 
 
-# Nombres que archivos anteriores de este paquete usan al ejecutar y que
-# no podían importar al cargar sin formar un ciclo: se los da este archivo.
+# nombres que otros archivos del paquete usan al ejecutar y no pueden importar
+# al cargar sin formar un ciclo
 from . import var_decl as _var_decl_module  # noqa: E402
 _var_decl_module._looks_like_import_binding = _looks_like_import_binding
 _var_decl_module._parse_import_binding = _parse_import_binding

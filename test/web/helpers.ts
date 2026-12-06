@@ -1,22 +1,5 @@
-/**
- * Utilidades de la suite del backend web.
- *
- * Dos formas de conseguir un HIR para probar, y cada una cubre lo que la
- * otra no:
- *
- *  - **fixtures reales** (`fixtures/*.phir`): bytes emitidos por el
- *    compilador Python. Son la única prueba de que el lector entiende el
- *    formato DE VERDAD y no una interpretación propia del `.proto`.
- *  - **{@link Writer}**: un codificador mínimo de protobuf, solo para
- *    pruebas, con el que se construyen casos que el frontend hoy no puede
- *    emitir (RBMM ya rechazado, un `oneof` vacío, bytes truncados, un
- *    `schema_version` futuro) o que exigirían un `.libsrx` entero.
- *
- * El `Writer` NO vive en `src/`: el backend web solo LEE HIR. El día que
- * haga falta re-serializar (por ejemplo para cachear el HIR optimizado en
- * `.web/`), este es el punto de partida, pero mientras no haga falta no
- * paga su peso en el bundle.
- */
+// Utilidades de la suite del backend web: fixtures reales y un codificador mínimo de protobuf
+// para construir los casos que el frontend no emite (un `oneof` vacío, bytes truncados...).
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -140,11 +123,8 @@ export class Writer {
 }
 
 /**
- * Ids del POOL de tipos estándar que escribe {@link buildModule} (esquema v2).
- *
- * Un módulo construido a mano no puede llevar sus tipos inline: los nodos los
- * referencian por índice. En vez de obligar a cada prueba a montar su pool,
- * `buildModule` escribe siempre estos cuatro y los helpers los referencian.
+ * Ids del pool de tipos estándar que escribe {@link buildModule} (esquema 2):
+ * los nodos de una prueba los referencian por índice.
  */
 export const TYPE_VOID = 1;
 export const TYPE_BOOL = 2;
@@ -155,11 +135,8 @@ export const TYPE_STR = 5;
 export const TYPE_EXTRA = 6;
 
 /**
- * Serializa un `Module` v2 con el contenido que indique `build`.
- *
- * `extraTypes` añade tipos al pool a partir de {@link TYPE_EXTRA} — lo que
- * necesita una prueba que hable de punteros o nominales, que no están entre
- * los primitivos fijos.
+ * Serializa un `Module` v2 con el contenido que indique `build`. `extraTypes`
+ * añade tipos al pool a partir de {@link TYPE_EXTRA}.
  */
 export function buildModule(
   build: (w: Writer) => void,
@@ -170,9 +147,8 @@ export function buildModule(
   w.uint32(1, schemaVersion);
   w.string(2, "<test>.srcx");
   build(w);
-  // POOL (campo 6): la entrada 0 es el tipo vacío, luego los primitivos fijos
-  // en el orden de TYPE_*, y luego los de la prueba. Va al final, igual que
-  // en el emisor real (campo 6 > campo 4).
+  // Pool (campo 6), al final como en el emisor real: la entrada 0 es el tipo
+  // vacío, luego los primitivos en el orden de TYPE_* y luego los de la prueba.
   w.message(6, () => {});
   for (const kind of [1, 2, 3, 4, 6]) w.message(6, (t) => t.uint32(1, kind));
   for (const extra of extraTypes) w.message(6, extra);

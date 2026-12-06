@@ -1,8 +1,4 @@
-"""e2e/libraries: formas de import, unidades y dependencias entre librerias.
-
-Parte de ``test_libraries.py`` (partido por tema); lo compartido esta en
-``libraries_support.py``.
-"""
+"""Formas de import, unidades y dependencias entre librerías."""
 
 import os
 import sys
@@ -149,10 +145,8 @@ public fn nuevo<T>(int n) -> T ptr mutable { return mem.reserve<T>(n); }
 
 
 def test_from_de_un_tipo_se_usa_como_tipo():
-    """Regresión: '#from cosa #import Plano' registraba el struct como un
-    VALOR, y 'Plano p' o 'Plano{...}' daban AST005 ("el tipo no está
-    declarado"). Ahora entra al espacio de tipos como uno propio, con alias,
-    y es el MISMO tipo que 'cosa.Plano'."""
+    """'#from cosa #import Plano' entra al espacio de tipos, con alias, y es
+    el MISMO tipo que 'cosa.Plano'."""
     assert_project_output({
         "lib/cosa.libsrx": "#import mem\n" + _COSA,
         "main.srcx": """#from io #import stdp
@@ -175,9 +169,8 @@ fn main() -> int {
 
 
 def test_from_de_una_funcion_generica_sustituye_su_parametro():
-    """Regresión: la copia de '#from' no llevaba los parámetros de tipo, así
-    que 'id<int>(1)' devolvía una 'T' sin ligar (AST006). Es la forma que
-    documenta 'mem' ('#from mem #import reserve')."""
+    """'#from' copia los parámetros de tipo: es la forma que documenta 'mem'
+    ('#from mem #import reserve')."""
     assert_project_output({
         "lib/cosa.libsrx": "#import mem\n" + _COSA,
         "main.srcx": """#from io #import stdp

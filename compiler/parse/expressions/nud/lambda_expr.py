@@ -13,22 +13,11 @@ from .struct_literal import _struct_literals_allowed
 def _lambda(cursor: Cursor, ctx: ParserContext) -> ast.Expression:
     """``"lambda" "(" [ param_list ] ")" "->" type ( ":" expression | block )``.
 
-    Los tipos se escriben SIEMPRE, el de retorno incluido (``-> void`` si no
-    devuelve nada): no hay inferencia, y una lambda no tiene una declaracion
-    aparte donde leerlos.
-
-    Que solo valga como ARGUMENTO de una llamada lo decide la Semantica (y
-    lo explica): aqui se lee en cualquier posicion de expresion, para que el
-    error diga por que no vale ahi y no "token inesperado".
-
-    El cuerpo es una funcion: sus ``break``/``continue`` no salen a un bucle
-    de fuera (no lo hay dentro de la lambda), un ``return`` devuelve de la
-    lambda (tambien dentro de un ``finally`` de fuera) y ``expect`` no vale
-    (es de un ``test``, no de una funcion). Por eso se lee con el contexto de
-    bucles, ``finally`` y pruebas a cero, como el de una ``fn``.
-
-    La forma CORTA es azucar: ``: e`` es ``{ return e; }`` (o ``{ e; }`` con
-    retorno ``void``). Se marca en ``Lambda.short``."""
+    Se lee en cualquier posición de expresión (la semántica dice dónde no
+    vale) y su cuerpo, con el contexto de bucles, ``finally`` y pruebas a
+    cero, como el de una ``fn``. La forma corta ``: e`` se convierte en
+    ``{ return e; }`` (o ``{ e; }`` si el retorno es ``void``).
+    """
     tok = cursor.expect(TokenType.LAMBDA)
     from ...grammar.functions import parse_lambda_signature
     params, return_type = parse_lambda_signature(cursor, ctx, tok)
@@ -53,8 +42,8 @@ def _lambda(cursor: Cursor, ctx: ParserContext) -> ast.Expression:
             short = True
         elif cursor.check(TokenType.L_BRACE):
             from ...grammar.block import parse_block
-            # sin el ';' opcional tras la '}': una lambda es una EXPRESION, y
-            # el ';' que siga es de la sentencia que la contiene
+            # sin el ';' opcional tras la '}': el ';' que siga es de la
+            # sentencia que contiene la lambda
             body = parse_block(cursor, ctx, trailing_semicolon=False)
             short = False
         else:

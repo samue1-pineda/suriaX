@@ -1,16 +1,7 @@
-"""Celdas respaldadas por el backend de memoria NATIVO (``memory_c``, C++).
+"""Celdas respaldadas por el backend de memoria nativo (``memory_c``, de ``runtime/logic_mem/``).
 
-Misma interfaz que la :class:`~.pointer.Cell` de Python pura, pero la LOGICA
-(maquina de estados LIVE/MOVED/FREED, move-semantics) corre en C++ vía
-pybind11 (ver ``runtime/logic_mem/``). El evaluator no cambia: crea ``Cell`` y
-llama ``read``/``write``/``move_out``/``free`` igual — solo que el estado de
-memoria vive en el backend agnostico del target, el mismo que usaran la VM y
-LLVM/WASM.
-
-Selección (``pointer.py``): nativo si el módulo carga, con override por la
-variable de entorno ``SURIAX_NATIVE_MEM`` (``0`` fuerza Python puro, ``1``
-exige el nativo). Ante cualquier fallo de carga se cae a Python puro: el
-frontend nunca depende de esto y el interprete sigue corriendo.
+Misma interfaz que :class:`~.pointer.PyCell`; si el módulo no carga se usa la
+de Python (ver ``pointer._select_cell``).
 """
 
 from __future__ import annotations
@@ -23,17 +14,15 @@ from ..errors import (
 )
 from .pointer import CellState
 
-# --- codigos de estado del core C++ (mem_core.hpp::Status) -> error runtime ---
+# Status de mem_core.hpp -> error de runtime
 _OK = 0
-# status del core -> fabrica de error de runtime (con nombre/posicion).
 _STATUS_ERR = {
     1: UseAfterMoveError,       # USE_AFTER_MOVE
     2: UseAfterFreeError,       # USE_AFTER_FREE
     3: DoubleMoveError,         # DOUBLE_MOVE
     4: UseAfterFreeError,       # DOUBLE_FREE (doble 'free' == use-after-free)
-    5: CorruptMemoryHandleError,  # BAD_HANDLE (defensivo: celda inexistente)
+    5: CorruptMemoryHandleError,  # BAD_HANDLE
 }
-# codigo del core -> CellState de Python (para reprs y trazas).
 _STATE = {0: CellState.LIVE, 1: CellState.MOVED, 2: CellState.FREED}
 
 _MSG = {
@@ -45,7 +34,7 @@ _MSG = {
 
 
 def _load():
-    """Carga ``memory_c`` vía la API de módulos nativos; ``None`` si no está."""
+    """Carga ``memory_c`` con la API de módulos nativos; ``ImportError`` si no está."""
     from ...cxx_api import api
     module = api.load("memory_c")
     if not hasattr(module, "Memory"):
@@ -53,10 +42,8 @@ def _load():
     return module
 
 
-#: Por qué NO cargó el módulo nativo (``None`` si cargó). La caída a Python
-#: puro es deliberada, pero el motivo no se tira: sin él, "no cargó" podía ser
-#: que nadie lo construyó, que se construyó para otra versión de Python o que
-#: el ``.so`` está roto, y cada caso se arregla distinto.
+#: Por qué no cargó el módulo nativo (``None`` si cargó): no construido, otra
+#: versión de Python o ``.so`` roto se arreglan distinto.
 LOAD_ERROR: Optional[str] = None
 
 try:
@@ -71,14 +58,11 @@ _manager = None
 
 
 class _TaggedItem:
-    """Un :class:`~..values.EnumItem` (el entero de un enum estilo C que
-    sabe su nombre) dentro de una celda NATIVA.
+    """Un :class:`~..values.EnumItem` dentro de una celda nativa.
 
-    El core C++ guarda todo ``int`` de Python como un ``int64_t`` y lo
-    devuelve como un ``int`` llano: el nombre se perdía en silencio y un
-    genérico volvía a escribir ``1`` en vez de ``VERDE`` (A08). Envuelto,
-    el core lo trata como cualquier objeto opaco (``T_EXTERN``) y vuelve
-    intacto. Solo existe entre ``_box`` y ``_unbox``."""
+    El core devolvería un ``int`` llano y el item perdería su nombre;
+    envuelto viaja como objeto opaco (``T_EXTERN``). Solo existe entre
+    ``_box`` y ``_unbox``."""
 
     __slots__ = ("item",)
 
@@ -105,9 +89,7 @@ def manager():
 
 
 def reset() -> None:
-    """Recicla TODAS las celdas del backend. El interprete lo llama al empezar
-    cada run: los handles son monotonicos dentro de un run y se reciclan aqui
-    entre runs (evita crecimiento entre programas en el mismo proceso)."""
+    """Recicla todas las celdas del backend; se llama al empezar cada run."""
     if _manager is not None:
         _manager.reset()
 
@@ -119,8 +101,7 @@ def stats() -> dict:
 
 
 class NativeCell:
-    """Celda con nombre respaldada por ``memory_c``. Interfaz idéntica a
-    :class:`~.pointer.Cell`; la maquina de estados vive en C++."""
+    """Celda con nombre respaldada por ``memory_c``; interfaz idéntica a :class:`~.pointer.PyCell`."""
 
     __slots__ = ("_h", "name", "released")
 
@@ -132,8 +113,7 @@ class NativeCell:
 
     @property
     def value(self) -> Any:
-        """Lectura CRUDA (sin chequear estado): reprs/trazas, no una
-        instruccion del lenguaje."""
+        """Lectura cruda, sin mirar el estado: para reprs y trazas."""
         return _unbox(manager().peek(self._h))
 
     @property

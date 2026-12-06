@@ -1,12 +1,8 @@
-"""e2e/element_borrows — el préstamo de un elemento de un contenedor.
+"""El préstamo de un elemento de un contenedor.
 
-``Vector.at``/``at_mut`` prestan el ELEMENTO (``&self.datos[i]``), no la
-celda. Si el contenedor lo reemplaza (``set``) o lo saca (``take``), el
-préstamo murió con él: es ``RT003``, como en la VM. Antes el intérprete leía
-el elemento NUEVO de la misma celda, en silencio.
-
-Si el contenedor crece, reubica su almacenamiento: el mensaje lo dice, en vez
-de "se usa después de 'free'" (el programa no escribió ningún ``free``).
+``Vector.at``/``at_mut`` prestan el ELEMENTO, no la celda: si el contenedor lo
+reemplaza (``set``) o lo saca (``take``), el préstamo murió con él (``RT003``,
+como en la VM). Si el contenedor crece y reubica, el mensaje lo dice.
 """
 
 from __future__ import annotations
@@ -49,7 +45,7 @@ fn main() -> int {
 
 
 def test_a_borrow_dies_when_set_replaces_an_element_with_destructor():
-    """El caso de ``c_errorstfix.md``: un elemento con ``__free__``."""
+    """Un elemento con ``__free__``."""
     code, out, err = _run(_HEAD + """\
 struct { int id; } R;
 hook fn __free__(R ptr r) -> void { stdp.println(f"drop {r.id}"); }

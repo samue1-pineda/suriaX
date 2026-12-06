@@ -7,10 +7,8 @@ from typing import List
 from .base import ASTNode
 
 
-# ============================================================================
-# raiz del programa
-# ============================================================================
-
 @dataclass(slots=True)
 class Program(ASTNode):
+    """El archivo entero: sus items de nivel superior en orden."""
+
     items: List[ASTNode] = field(default_factory=list)

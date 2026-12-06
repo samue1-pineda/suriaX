@@ -17,12 +17,9 @@ class PhaseTracker:
 
 
 class StopCompilation(Exception):
-    """Una fase decidió que la compilación termina aquí, con ``status``.
-
-    No es un error del compilador: es la salida temprana de siempre (config
-    rota, extensión rota, fuente ilegible...), que antes era un ``return``
-    en mitad de una función de 400 líneas. ``flush_log`` dice si para
-    entonces ya había un log abierto que escribir.
+    """Una fase decidió que la compilación termina aquí, con ``status`` (config
+    rota, extensión rota, fuente ilegible...). No es un error del compilador.
+    ``flush_log`` dice si ya había un log abierto que escribir.
     """
 
     def __init__(self, status: int, *, flush_log: bool = False) -> None:
@@ -32,9 +29,8 @@ class StopCompilation(Exception):
 
 
 class TimingMixin:
-    """Cronometraje por fase: un 'perf_counter' alrededor de cada etapa, o sea
-    una resta por fase. Se mide SIEMPRE y viaja en el resultado; quien lo
-    muestre (y si lo muestra) es cosa del llamador."""
+    """Cronometraje por fase (``perf_counter``); se mide siempre y viaja en el
+    resultado."""
 
     __slots__ = ()
 

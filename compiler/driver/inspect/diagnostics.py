@@ -17,32 +17,25 @@ from .extents import _token_extents, _with_extent, _with_file
 def emit_diagnostics(path: str, *, from_stdin: bool = False,
                      source: Optional[str] = None,
                      _estado: Optional[dict] = None) -> dict:
-    """
-    Canal del LSP(Extension): corre el frontend (lexer -> parser -> AST-tipado
-    -> Semantica, con resolucion real de .libsrx), emite en stdout un JSON con
-    TODOS los diagnosticos y notas
-    
-    Silencioso (nada a disco/log), rapido (sin HIR ni ejecucion) y exit 0 aunque haya diagnosticos: el cliente los lee del
-    JSON, no del exit code (distingue 'compilo con errores' de 'el proceso fallo')
-    
-    Ante un archivo inexistente devuelve un diagnostico sintetico, no un traceback.
+    """Canal del editor (``--emit-diagnostics``): todos los diagnósticos y notas
+    de un archivo, como dict.
 
-    ``source``: el TEXTO a analizar, para quien lo tiene en memoria (un
-    servidor de lenguaje con el buffer del editor). Es lo mismo que
-    ``from_stdin`` sin pasar por la entrada estandar, que en un servidor es
-    el canal del protocolo. ``path`` sigue anclando las librerias.
+    Corre lexer -> parser -> AST-tipado -> Semántica (con las librerías
+    reales), sin escribir nada ni emitir HIR. Un archivo inexistente o un
+    fallo interno salen como diagnóstico, nunca como excepción.
+
+    ``source``: el texto a analizar si quien llama lo tiene en memoria (un
+    servidor de lenguaje); ``path`` sigue anclando las librerías.
     """
     hay_texto = from_stdin or source is not None
     from compiler.linker import nueva_compilacion
     nueva_compilacion()     # la caché del linker es de ESTE análisis
 
     def _emit(payload: dict) -> dict:
-        # Devuelve el DATO, no lo imprime: quien decide que esto salga por
-        # stdout es la CLI. Un LSP embebido consume el dict directamente.
+        # devuelve el dato; imprimirlo es cosa de la CLI
         return payload
 
-    # Con --stdin el archivo puede no existir todavia (un buffer sin guardar):
-    # la ruta se usa para anclar la resolucion de .libsrx, no para leer.
+    # con --stdin el archivo puede no existir: la ruta solo ancla las librerías
     if not hay_texto and not os.path.isfile(path):
         return _emit({"file": path, "diagnostics": [{
             "code": "IO000", "message": f"archivo no encontrado: {path}",
@@ -54,25 +47,18 @@ def emit_diagnostics(path: str, *, from_stdin: bool = False,
     config = load_config(path)
     diagnostics: list = []
 
-    # capa HTIMS: sus errores son del PROYECTO (manifiesto o declaraciones),
-    # no del buffer abierto, pero el editor tiene que verlos -- van con su
-    # propia ruta en 'file'. A diferencia de la compilacion, aqui NO se aborta:
-    # dejar el archivo sin analizar por un manifiesto roto seria apagarle los
-    # diagnosticos al usuario justo cuando esta arreglando algo.
+    # HTIMS: errores del proyecto con su propia ruta; aquí no se aborta (ver
+    # docs/source/internals/driver.md)
     _extensions, ext_errors = htims.discover(config)
     for err in ext_errors:
-        # el rango degrada a un caracter: un manifiesto no tiene tokens, asi
-        # que no hay extension que consultar (misma regla que '_with_extent'
-        # cuando el diagnostico no cae sobre el inicio de un token).
+        # rango de un carácter: un manifiesto no tiene tokens
         entry = _with_file(err.to_dict(), path)
         entry["end_line"] = entry["line"]
         entry["end_column"] = (entry["column"] or 1) + 1
         diagnostics.append(entry)
 
     try:
-        # Mismo decodificado y normalizado de saltos de linea en ambos casos:
-        # un buffer analizado por stdin tiene que dar exactamente los mismos
-        # diagnosticos que el mismo texto guardado en disco.
+        # mismo decodificado que en disco: stdin y disco dan lo mismo
         if source is not None:
             source = source_reader.decode(source.encode("utf-8"), file=path)
         elif from_stdin:
@@ -83,21 +69,14 @@ def emit_diagnostics(path: str, *, from_stdin: bool = False,
         tokens = lexer.tokenize()
         parser = Parser(tokens)
 
-        # '#test <fase>' se CONSUME igual que en la ruta normal (_run_source la
-        # ejecuta antes de parsear). Sin esto la directiva llegaba a
-        # 'parse_directive', que no tiene rama para ella, y un archivo valido se
-        # reportaba con PAR020.
+        # '#test <fase>' se consume como en la compilación (si no, PAR020)
         parser.consume_test_directive()
 
         program = parser.parse()
 
-        # El parser recupera en modo PANICO: ante un error de sintaxis lo anota
-        # y SALTA tokens para resincronizar, asi que el AST resultante es "el
-        # mejor esfuerzo posible" (ver parse_program). Lo que la recuperacion se
-        # trago no esta en la tabla de simbolos, y cada uso de ello se reportaria
-        # como no declarado: un solo token suelto producia
-        # "'foo' no esta declarado" contra una funcion declarada tres lineas mas
-        # abajo. Las fases que LEEN ese AST solo corren si el parseo fue limpio.
+        # tras un error de sintaxis el AST es el de la recuperación en modo
+        # pánico: lo saltado daría SEM001 falsos, así que las fases que lo leen
+        # solo corren si el parseo fue limpio
         parsed_clean = not lexer.errors and not parser.ctx.errors
 
         sem_errors: tuple = ()
@@ -115,7 +94,6 @@ def emit_diagnostics(path: str, *, from_stdin: bool = False,
 
         extents = _token_extents(tokens)
         for err in (*lexer.errors, *parser.ctx.errors, *sem_errors):
-            #to_dict() ya trae la severidad real (critical / panic / ...)
             diagnostics.append(_with_extent(_with_file(err.to_dict(), path), extents))
         for note in notes:
             diagnostics.append(_with_extent({
@@ -124,20 +102,15 @@ def emit_diagnostics(path: str, *, from_stdin: bool = False,
                 "file": note.get("file") or path, "severity": "note",
                 "phase": "linker"}, extents))
     except Exception as exc:  # noqa: BLE001 - NUNCA romper el canal del editor con un traceback
-        # El editor solo ve este mensaje, asi que tiene que bastar para saber
-        # QUE fallo: el tipo de la excepcion y el sitio del compilador donde
-        # ocurrio (el frame mas profundo del propio proyecto). Un 'ICE000: too
-        # many values to unpack' sin mas obliga a reproducirlo a ciegas. Lo
-        # arma la misma clase que usa la CLI: un solo formato de ICE.
+        # el editor solo ve el mensaje: lo arma InternalCompilerError con la
+        # excepción y el sitio del compilador, igual que en la CLI
         ice = InternalCompilerError.desde(exc, phase="canal de diagnosticos",
                                           file=path)
         mensaje = ice.message
-        # SURIAX_ICE_TRACEBACK=1 anade la traza completa al mensaje: para
-        # depurar sin tener que reproducir el fallo fuera del editor.
+        # SURIAX_ICE_TRACEBACK=1 añade la traza completa al mensaje
         if os.environ.get("SURIAX_ICE_TRACEBACK") == "1":
             mensaje += "\n" + ice.render()
-        # linea/columna 1: el editor necesita una posicion donde pintar el
-        # diagnostico, aunque un ICE no ocurra en una linea del fuente.
+        # 1:1: el editor necesita una posición donde pintarlo
         diagnostics.append({
             "code": ice.code, "message": mensaje,
             "line": 1, "column": 1, "severity": ice.severity,
@@ -146,7 +119,7 @@ def emit_diagnostics(path: str, *, from_stdin: bool = False,
     return _emit({"file": path, "diagnostics": diagnostics})
 
 
-# Nombres que archivos anteriores de este paquete usan al ejecutar y que
-# no podían importar al cargar sin formar un ciclo: se los da este archivo.
+# 'index' necesita estos nombres al ejecutar y no puede importarlos al
+# cargar sin formar un ciclo
 from . import index as _index_module  # noqa: E402
 _index_module.emit_diagnostics = emit_diagnostics

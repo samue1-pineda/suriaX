@@ -1,9 +1,7 @@
 """El comando ``suri``: un envoltorio, no una segunda línea de comandos.
 
-Lo que se prueba aquí es justamente que NO añade nada propio: las banderas son
-las del compilador y salen de un solo sitio. Una prueba que verificara "suri
-acepta --emit-hir" estaría comprobando el parser del compilador otra vez; lo
-que importa es que no exista una segunda lista que se pueda desincronizar.
+Se prueba que no añade nada propio: no puede existir una segunda lista de
+banderas que se desincronice.
 """
 
 import os
@@ -97,12 +95,8 @@ def test_encuentra_el_compilador_desde_el_repositorio():
 
 
 def test_sin_compilador_dice_donde_busco(capsys=None):
-    """Un 'no encontrado' sin las rutas probadas obliga a adivinar.
-
-    Se simulan las candidatas: corriendo desde el repositorio SIEMPRE hay una
-    válida (la raíz sale del propio paquete), así que el caso no se puede
-    provocar de otra forma sin mover archivos.
-    """
+    """Un 'no encontrado' sin las rutas probadas obliga a adivinar. Se simulan
+    las candidatas: desde el repositorio siempre hay una válida."""
     import io
     import contextlib
 
@@ -170,8 +164,7 @@ def _pyproject() -> dict:
 
 def test_el_pyproject_lee_la_version_de_version_py():
     """La versión NO se escribe en pyproject.toml: se lee de version.py, su
-    fuente única. Un número escrito a mano aquí sería otro que desincronizar,
-    que es justo lo que version.py vino a acabar."""
+    fuente única."""
     datos = _pyproject()
     proyecto = datos["project"]
     assert "version" not in proyecto, (

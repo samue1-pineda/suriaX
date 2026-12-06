@@ -1,16 +1,4 @@
-/**
- * Backend WAT: WIR -> WebAssembly en formato TEXTO.
- *
- * No se ensambla ni se ejecuta: es el artefacto **legible** del target web,
- * la vista que responde "¿en qué se convirtió mi programa?". El proyecto
- * existe para enseñar qué entrega cada fase (`ARCHITECTURE.md`), y un binario
- * no enseña nada; este texto sí, y además hace evidente el carácter de PILA
- * de WASM: cada línea empuja o consume.
- *
- * El texto es WAT válido —se puede pegar en wat2wasm o en las herramientas
- * del navegador— pero el binario que se ejecuta lo produce `wasm.ts`
- * directamente, no este archivo: una sola fuente de verdad para la ejecución.
- */
+// Backend WAT: WIR -> WebAssembly en texto. Es una vista; el binario lo produce `wasm.ts`.
 
 import {
   WirBinOp,
@@ -23,13 +11,7 @@ import {
   type WirStmt,
 } from "../wir/wir.ts";
 
-/**
- * Instrucción de conversión, por par origen->destino.
- *
- * La clave se arma con los números de `WirType` porque es la forma directa de
- * indexar un par; el emisor binario tiene la MISMA tabla en opcodes, y las
- * dos salen del mismo sitio del lowering.
- */
+/** Instrucción de conversión, por par origen->destino (`wasm.ts` tiene la misma tabla en opcodes). */
 const CONVERSION: Readonly<Record<string, string>> = {
   [`${WirType.I64}->${WirType.F64}`]: "f64.convert_i64_s",
   // saturante: un NaN o un infinito no pueden abortar el módulo
@@ -180,9 +162,8 @@ function emitStmt(
 }
 
 /**
- * El WAT es una VISTA: las profundidades exactas de `break`/`continue` las
- * calcula el emisor binario, que es el que manda. Aquí se anota la etiqueta
- * de destino por nombre, que es lo que un humano quiere leer.
+ * Se anota la etiqueta de destino por nombre; la profundidad exacta de
+ * `break`/`continue` la calcula `wasm.ts`.
  */
 function depthTo(_out: readonly string[], target: "exit" | "body"): string {
   return target === "exit" ? "$salida" : "$cuerpo";
@@ -257,6 +238,10 @@ function emitExpr(
       out.push(`${pad}${CONVERSION[`${expr.from}->${expr.type}`] ?? ";; conversión desconocida"}`);
       return;
     }
+
+    case "seq":
+      for (const item of expr.exprs) emitExpr(item, fn, module, out, depth);
+      return;
 
     default:
       out.push(`${pad};; (sin representación WAT: ${(expr satisfies never as { kind: string }).kind})`);

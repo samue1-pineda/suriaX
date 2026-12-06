@@ -1,8 +1,5 @@
-"""unit/lsp_consultas — la traducción del índice del compilador al LSP.
-
-``tooling/lsp/consultas/`` son funciones puras: se prueban sin lanzar el
-servidor. La sesión entera, por las tuberías, está en
-``test/e2e/test_servidor_lsp.py``.
+"""La traducción del índice del compilador al LSP (``tooling/lsp/consultas/``),
+sin lanzar el servidor; la sesión entera está en ``e2e/test_servidor_lsp.py``.
 """
 
 from __future__ import annotations

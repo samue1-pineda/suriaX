@@ -11,9 +11,6 @@ from .narrator import _Narrator
 class ExecutionMixin:
     __slots__ = ()
 
-    # ------------------------------------------------------------------ #
-    # el programa (su propio hilo)
-    # ------------------------------------------------------------------ #
     def _run_program(self) -> None:
         codigo = 1
         previas = sys.stdout, sys.stderr
@@ -51,9 +48,7 @@ class ExecutionMixin:
         for ruta, lineas in self._puntos.items():
             self._dep.pon_puntos(ruta, lineas)
         argumentos = [programa, *map(str, self._lanzamiento.get("args") or [])]
-        # la entrada estándar de este proceso es el canal del protocolo: si el
-        # programa la leyera ('sistema.entrada') se comería los mensajes del
-        # editor. Lee una entrada vacía.
+        # la entrada estándar es el canal del protocolo: el programa lee una vacía
         import io
         from .. import intrinsics
         intrinsics.fijar_entrada(io.BytesIO(b""))

@@ -1,101 +1,20 @@
-// =========================================================================
-// hir.proto — esquema del HIR de suriaX (v2, Fase 5)
+// hir.proto — esquema del HIR de suriaX (schema_version 2; el 1 se sigue
+// emitiendo con '--hir-schema 1' y leyendo).
 //
-// El HIR es la frontera entre el frontend Python y sus DOS consumidores:
-// el backend C++ (MIR -> LLVM IR) y el intérprete tree-walk (ver
-// runtime/interpreter/ARQUITECTURA.md). Serializa DOS cosas:
+// El HIR es la frontera entre el frontend Python y sus consumidores (el
+// intérprete, la VM y el target web): el AST-tipado validado, con el tipo de
+// cada expresión, y la SymbolTable global con los hooks. Un .phir por unidad.
 //
-//   1. el AST-tipado VALIDADO (la salida de la fase Semántica, con el
-//      'restype' de cada expresión anotado en sitio), y
-//   2. la SymbolTable persistente (símbolos globales + hooks de tipo),
+// Esquema 1 y 2: el 2 lleva un pool de tipos ('Module.types') y los nodos un
+// índice ('type_id'); el 1 lleva cada tipo inline en los campos marcados
+// "ESQUEMA 1". Cada .phir usa uno de los dos según su 'schema_version'; uno
+// que mezcla los dos está mal formado y se rechaza.
 //
-// exactamente las dos salidas que 'semantic.analyze()' produce hoy.
-//
-// QUE CAMBIO EN v2 (schema_version == 2). Un POOL de tipos en el Module y
-// nodos que lo referencian por indice ('Expr.type_id' y hermanos) en vez de
-// re-serializar el mismo 'Type' una y otra vez. Fue el UNICO cambio entre el
-// esquema 1 y el 2, y esta medido, no supuesto: ver docs/plan_hir_v2.md.
-//
-// VERSIONADO Y ROLLBACK AL ESQUEMA 1. Al pasar al 2 los campos inline del 1
-// quedaron 'reserved' y los lectores rechazaban un .phir v1. Hoy esos campos
-// VUELVEN, en sus TAGS ORIGINALES y con el MISMO significado (reutilizar un
-// tag reservado con su significado original es seguro: ningun lector lo leyo
-// nunca como otra cosa). Asi el esquema 1 sigue funcionando:
-//
-//   - el emisor lo escribe con 'python compiler/main.py prog.srcx --emit-hir
-//     --hir-schema 1': schema_version = 1, SIN 'Module.types' y con cada tipo
-//     INLINE (por defecto sigue siendo el 2);
-//   - los tres lectores (interprete, VM y web) aceptan {1, 2}. Un v1 se
-//     NORMALIZA al cargarlo: se construye el pool desde los tipos inline y se
-//     rellenan los 'type_id'; desde ahi el camino es el mismo que con el 2.
-//     Cualquier otra version se sigue rechazando (fail-fast).
-//
-// Campos del esquema 1 RECUPERADOS (tag original): Expr.restype = 3,
-// VarDecl.type = 2, Parameter.type = 1, FunctionDecl.return_type = 3,
-// Field.type = 1. Campos de tipo NACIDOS DESPUES del esquema 1, con su gemelo
-// inline en un tag NUEVO para que el esquema 1 "adaptado a hoy" exprese todo
-// el lenguaje sin pool: LambdaExpr.return_type = 5, EnumItem.payload_types =
-// 4. ('SizeofExpr.type', 'CastExpr.type', 'CatchClause.type' y la
-// SymbolTable siempre fueron inline: no cambian.)
-//
-// En un .phir v2 los campos inline NO se escriben ni se leen; en uno v1 los
-// 'type_id' y el pool NO se escriben, y un lector que los encuentre lo
-// rechaza (un v1 con pool es un archivo mal formado, no "casi un v2"). El
-// esquema 1 tal como era en el commit 8b8e65e esta copiado, como referencia
-// historica, en dev/diff/schema/hir_v1_original.proto.
-//
-// ALCANCE, que no cambió entre v1 y v2:
-//  - SIN REGIONES: 'region'/'shrd', 'make T in r' y 'x at r' nunca viajaron
-//    y se RETIRARON del lenguaje en v0.2.0 (ver
-//    docs/source/memory_decision.rst). Sus tags quedan 'reserved':
-//    nada de lo que un lector conoce cambió de significado, y reintroducirlas
-//    algún día no rompería el esquema.
-//  - move-semantics SÍ viaja: 'MoveStmt' y 'Symbol.moved_at' — el
-//    intérprete hace cumplir use-after-move EN RUNTIME (los caminos que el
-//    análisis estático conservador no ve), igual que hará el MIR.
-//  - 'alloc' dejó de existir en el lenguaje (la reserva cruda la aporta
-//    una librería): su tag también queda 'reserved'.
-//  - Reglas de punteros SÍ viajan, en dos lugares:
-//      * en el TIPO: 'Type.mut' distingue 'ptr mutable T' (escritura a
-//        través del puntero) de 'ptr T' (solo lectura) — participa de la
-//        identidad del tipo, igual que en include/types_ast.py;
-//      * en el NODO: '&x' es un mensaje propio (AddrOf) con la mutabilidad
-//        YA RESUELTA por la Semántica (binding 'var' -> mut, 'const' ->
-//        no-mut). Los consumidores despachan por caso, nunca comparando
-//        strings de operadores.
-//
-// Decisiones de diseño (justificación completa en PROTOBUF_BRIDGE.md):
-//  - un solo 'oneof' por categoría (Expr/Stmt/Decl) en vez de 'Any':
-//    despacho O(1) por 'case' en C++, sin reflexión ni registry.
-//  - 'Type' plano con kind + inner recursivo: espejo 1:1 de
-//    include/types_ast.py (TypeKind/Type).
-//  - los hooks viajan como referencias por nombre (owner + kind), no como
-//    punteros a nodos: el lector los re-enlaza contra su propia tabla en
-//    O(1). Cero dependencia del layout de memoria de Python.
-//  - 'schema_version' explícito: el lector RECHAZA versiones que no conoce
-//    en vez de mal-interpretarlas (fail-fast).
-//
-// HOOKS DE USUARIO (HTIMS, compiler/htims/). El vocabulario de hooks dejó de ser un
-// conjunto cerrado del compilador: un proyecto puede DECLARAR los suyos
-// ('extends.srcx' + calls_dir). Un enum no puede representar un nombre que
-// nadie conoce en tiempo de compilación del esquema, así que:
-//
-//   - 'HookKind.EXTENDED' marca "el nombre manda", y 'hook_name' lo lleva;
-//   - la clave de despacho pasa de (owner, kind) a (owner, kind, name), con
-//     name == "" en TODO hook del vocabulario fijo.
-//
-// Y nada más: el HIR gana la IDENTIDAD del hook (sin ella no hay despacho
-// posible) y no el estado del proyecto que lo declara. El nombre del
-// proyecto, el manifiesto y la lista de extensiones son configuración, no
-// IR — mantenerlos fuera es lo que evita que el '.phir' derive de artefacto
-// ejecutable a archivo de estado.
-//
-// Es un cambio ADITIVO -- campos nuevos, ningún tag reasignado -- así que
-// 'schema_version' sigue en 1: un '.phir' emitido antes se lee igual (los
-// campos ausentes valen "" / 0) y un lector viejo salta lo que no conoce en
-// vez de malinterpretarlo. Por eso el backend web no necesita saber nada de
-// esto: su decodificador ya descarta los tags desconocidos.
-// =========================================================================
+// Reglas del esquema (el porqué está en docs/source/internals/hir.md):
+//  - un 'oneof' por categoría (Expr/Stmt/Decl), nunca 'Any';
+//  - los hooks viajan por clave (owner, kind, hook_name), no como Symbol;
+//  - un tag retirado queda 'reserved' y no se reutiliza con otro significado;
+//  - un cambio aditivo no sube 'schema_version'; uno incompatible sí.
 
 syntax = "proto3";
 
@@ -106,44 +25,21 @@ package suriax.hir.v0;
 // ---------------------------------------------------------------------- //
 
 message Module {
-  // versión del ESQUEMA (no del compilador). Se incrementa ante cualquier
-  // cambio incompatible; el lector valida antes de tocar nada más.
-  uint32 schema_version = 1;   // 2 por defecto (SCHEMA_VERSION en emmit_IR.py);
-                               // 1 con '--hir-schema 1' (tipos inline, sin pool)
+  // versión del esquema (no del compilador); el lector la valida antes que nada
+  uint32 schema_version = 1;
   string source_file = 2;      // ruta del .srcx de origen (diagnósticos)
 
   SymbolTable symbols = 3;
   repeated Decl items = 4;     // Program.items validado, en orden
 
-  // unidades .libsrx importadas: cada una compila a SU PROPIO .phir (los
-  // exports NO se re-embeben aquí — Symbol IMPORT viaja opaco). El
-  // consumidor (module linker del intérprete / lector C++) resuelve 'phir'
-  // RELATIVO al directorio de este archivo y liga las unidades.
+  // unidades importadas, cada una con su propio .phir ('phir' es relativo al
+  // directorio de este archivo); sus exports no se re-embeben aquí
   repeated LibraryRef libraries = 5;
 
-  // POOL DE TIPOS (v2). Un programa mediano emite decenas de miles de 'Type'
-  // sobre unas pocas decenas DISTINTAS (medido en dev/bench_hir.py: 21 065
-  // mensajes de 43 tipos distintos, 490x de repeticion, el 20% del
-  // artefacto). Aqui viaja cada tipo UNA vez y los nodos lo referencian por
-  // indice.
-  //
-  // El indice 0 es el tipo VACIO: 'type_id = 0' significa "sin tipo
-  // anotado", que es exactamente el default de proto3 -- asi la ausencia no
-  // necesita un campo de presencia y un nodo sin tipo no ocupa ningun byte.
-  //
-  // La SymbolTable NO participa: sus 'Type' son inline. Es el 4% de los
-  // bytes y la parte que una persona lee al depurar; plegarla habria
-  // costado legibilidad sin ganancia medible.
-  //
-  // Solo en el esquema 2. Un .phir v1 no lo lleva: sus tipos van inline.
+  // pool de tipos (solo esquema 2). La entrada 0 es el tipo vacío:
+  // 'type_id = 0' = "sin tipo", el default de proto3. La SymbolTable no lo
+  // usa: sus tipos van inline.
   repeated Type types = 6;
-
-  // NOTA de alcance (HTIMS): el nombre del proyecto y la lista de
-  // extensiones NO viajan aquí. Describen el PROYECTO, no esta unidad, y no
-  // hacen falta ni para ejecutar ni para bajar a MIR; viven en la
-  // configuración cargada y se consultan con '--emit-extensions'. Lo único
-  // que el HIR necesita de un hook de usuario es su IDENTIDAD ('hook_name'),
-  // sin la cual el despacho es imposible.
 }
 
 message LibraryRef {
@@ -152,7 +48,7 @@ message LibraryRef {
 }
 
 // ---------------------------------------------------------------------- //
-// tipos resueltos — espejo de include/types_ast.py
+// tipos resueltos — espejo de Type/TypeKind del frontend
 // ---------------------------------------------------------------------- //
 
 enum TypeKind {
@@ -170,33 +66,15 @@ enum TypeKind {
   ERROR = 11;    // 'error T' (inner) o 'error' solo: union valor-o-error
   BYTE = 12;     // entero SIN signo de 8 bits (0..255). Un bloque de 'byte'
                  // es compacto en la VM: un byte por celda
-  // TIPO FUNCION ('fn(int, str) -> bool'): el de una funcion con nombre
-  // usada como VALOR. Reusa los campos que ya tiene 'Type', sin añadir
-  // ninguno: 'args' son los tipos de los PARAMETROS en orden (puede no haber
-  // ninguno) e 'inner' el del RETORNO (siempre presente; VOID si no devuelve
-  // nada). Es el mismo convenio que include/types_ast.py.
-  //
-  // Donde aparece: en el pool, como tipo de una variable/parametro/campo, y
-  // como 'type_id' de la expresion que produce el valor:
-  //   - 'Identifier' con el nombre de una funcion de la unidad;
-  //   - 'MemberAccess' sobre un modulo ('lib.f'): el obj es el Namespace;
-  //   - 'MemberAccess' sobre un TIPO ('Punto.distancia'): un metodo de
-  //     '@impl'. Su 'obj' lleva el tipo META (no es un valor que evaluar) y
-  //     el dueño del metodo es el nucleo nominal de args[0] (el receptor).
-  // Una llamada a traves de un valor es un 'Call' corriente: su 'callee' es
-  // cualquier Expr cuyo tipo es FUNCTION_TYPE (o NULLABLE de FUNCTION_TYPE) y su 'hook'
-  // va vacio. Sin capturas: el valor es la funcion y nada mas.
-  //
-  // Cambio ADITIVO (schema_version sigue en 2): un .phir sin funciones como
-  // valores no cambia ni un byte. Un lector que no conoce el 13 lo ve como
-  // un kind desconocido; el contrato (A-3) es RECHAZARLO con su codigo, nunca
-  // ejecutar otra cosa.
-  //
-  // Se llama FUNCTION_TYPE y no FUNCTION porque los valores de un enum de
-  // protobuf son hermanos de su tipo (ambito del paquete, como en C++):
-  // 'SymbolKind.FUNCTION' ya usa el nombre, y repetirlo hace que protoc
-  // rechace el archivo y que el modelo C++ generado no compile. El emisor
-  // traduce el 'TypeKind.FUNCTION' de include/types_ast.py a este nombre.
+  // TIPO FUNCIÓN ('fn(int, str) -> bool'): una función usada como valor.
+  // 'args' = tipos de los parámetros en orden; 'inner' = retorno (siempre
+  // presente, VOID si no devuelve nada). Lo llevan un 'Identifier' que nombra
+  // una función, un 'MemberAccess' sobre un módulo ('lib.f') o sobre un tipo
+  // ('Punto.distancia': su 'obj' es META y el dueño es el nominal de
+  // args[0]). Llamar a través de un valor es un 'Call' con 'hook' vacío.
+  // Un lector que no conoce el 13 lo rechaza, nunca ejecuta otra cosa.
+  // Se llama FUNCTION_TYPE porque 'SymbolKind.FUNCTION' ya ocupa el nombre
+  // en el ámbito del paquete (protoc lo rechazaría).
   FUNCTION_TYPE = 13;
 }
 
@@ -205,21 +83,16 @@ message Type {
   string name = 2;   // solo NOMINAL
   Type inner = 3;    // POINTER / NULLABLE / ERROR ('error' solo -> inner ausente)
                      // FUNCTION_TYPE: el tipo de RETORNO
-  // REGLA DE PUNTEROS (const-correctness): 'ptr mutable T' permite escribir
-  // a través del puntero; 'ptr T' es solo lectura. Participa de la igualdad
-  // del tipo; la única coerción segura es SOLTAR mutabilidad
-  // (ptr mutable T -> ptr T), nunca ganarla. Espejo de types_ast.Type.mut.
+  // 'ptr mutable T' (escritura a través del puntero) vs 'ptr T'. Forma parte
+  // de la identidad del tipo; la única coerción segura es soltar mutabilidad.
   bool mut = 4;      // solo POINTER
-  // ARGUMENTOS DE TIPO de un generico ('Vector<int>'), solo NOMINAL.
-  // Participan de la identidad del tipo: 'Vector<int>' y 'Vector<str>' son
-  // tipos distintos, y el consumidor no los puede confundir. Espejo de
-  // types_ast.Type.args.
-  // FUNCTION_TYPE: los tipos de los PARAMETROS, en orden.
+  // NOMINAL: argumentos de tipo de un genérico ('Vector<int>'), parte de la
+  // identidad. FUNCTION_TYPE: los tipos de los parámetros, en orden.
   repeated Type args = 5;
 }
 
 // ---------------------------------------------------------------------- //
-// tabla de símbolos persistente — espejo de semantic/symbol_table.py
+// tabla de símbolos persistente — espejo de la SymbolTable de la Semántica
 // ---------------------------------------------------------------------- //
 
 enum SymbolKind {
@@ -235,15 +108,15 @@ enum SymbolKind {
   HOOK = 10;
   TYPE = 11;    // tipo nominal OPACO declarado con 'type' (ast_nodes.TypeDecl)
 
-  reserved 9;   // REGION: retirado con el modelo por regiones (v0.2.0)
+  reserved 9;   // REGION (modelo por regiones, retirado)
   reserved "REGION";
 }
 
 enum HookKind {
   HOOK_UNSPECIFIED = 0;
   FREE = 1;    // __free__:   fn __free__(T ptr x) -> void
-  reserved 2;  // MAKE: '__make__' existía solo para 'make T in r'; retirado en
-  reserved "MAKE";  // v0.2.0 con el modelo por regiones (nunca tuvo disparador)
+  reserved 2;  // MAKE: '__make__' (modelo por regiones, retirado)
+  reserved "MAKE";
   SIZEOF = 3;  // __sizeof__: fn __sizeof__(T ptr x) -> int
   PRINT = 4;   // __print__:  fn __print__(T ptr x) -> void
   LEN = 5;     // __len__:    fn __len__(T ptr x) -> int
@@ -267,14 +140,10 @@ enum HookKind {
   CMP = 13;    // __cmp__: fn __cmp__(T ptr a, T ptr b) -> int — se dispara con
                // 'a < b', '<=', '>', '>=' entre nominales (dueño: primer
                // parámetro). Negativo: 'a' va antes; 0: empatan; positivo: va
-               // después. Como EQ, ninguna expresión lo nombra: el backend lo
-               // busca por el tipo CONCRETO del operando. Valor nuevo y
-               // aditivo: un lector viejo no lo encuentra en ninguna expresión
+               // después. Como EQ, el backend lo busca por el tipo concreto
 
-  // hook DECLARADO POR EL USUARIO (HTIMS). No tiene número propio porque su
-  // identidad es el NOMBRE ('hook_name'), no un valor del enum: el
-  // compilador no puede enumerar lo que aún no existe. El hueco hasta 100
-  // queda libre para futuros hooks del vocabulario fijo.
+  // hook declarado por el proyecto (HTIMS): su identidad es 'hook_name'.
+  // El hueco hasta 100 queda para el vocabulario fijo.
   EXTENDED = 100;
 }
 
@@ -296,7 +165,7 @@ message Symbol {
   // todo hook del vocabulario fijo, cuyo nombre ya lo dice el enum.
   string hook_name = 14;
 
-  reserved 7, 13;  // region / shared: del modelo por regiones, retirado
+  reserved 7, 13;  // region / shared (modelo por regiones, retirado)
   reserved "region", "shared";
 }
 
@@ -307,8 +176,7 @@ message HookEntry {
   // "" salvo con kind == EXTENDED: junto a (owner_type, kind) forma la clave
   // de despacho completa.
   string hook_name = 4;
-  // extensión que lo declaró ("physics"); solo procedencia, para que un
-  // diagnóstico pueda decir de dónde salió el vocabulario.
+  // extensión que lo declaró ("physics"); solo para diagnósticos
   string extension = 5;
 }
 
@@ -317,7 +185,7 @@ message SymbolTable {
   // Semántica (cada lector reconstruye los suyos al recorrer los cuerpos).
   map<string, Symbol> types = 1;   // namespace de TIPOS (struct/enum/type)
   map<string, Symbol> values = 2;  // namespace de VALORES (fn/var/import/enum items)
-  repeated HookEntry hooks = 3;    // clave compuesta (owner,kind): no cabe en un map
+  repeated HookEntry hooks = 3;    // clave compuesta: no cabe en un map
 
   // TABLA DE CONVERSIONES (__cast__): un tipo puede declarar VARIAS
   // (int->int8, int8->int, str->Estado...). La clave del par es DERIVABLE
@@ -336,31 +204,20 @@ message HookRef {
   // "" salvo con kind == EXTENDED. La terna (owner_type, kind, hook_name) es
   // la clave EXACTA con la que el lector indexó 'SymbolTable.hooks'.
   string hook_name = 3;
-  // suficiente para lookup O(1) en SymbolTable.hooks; NO se re-serializa
-  // el Symbol completo (evita duplicarlo N veces).
 }
 
 // ---------------------------------------------------------------------- //
-// expresiones — espejo de include/ast_nodes.py (Expression)
+// expresiones — espejo de los nodos Expression del AST
 // ---------------------------------------------------------------------- //
 
 message Expr {
   uint32 ln = 1;
   uint32 col = 2;
-  // tipo resuelto por AST-tipado/Semántica, como INDICE en 'Module.types'
-  // (v2). 0 = sin tipo anotado: aún no inferible en esta versión del
-  // frontend; los targets lo tratan como desconocido, nunca lo adivinan.
-  //
-  // Es el campo que justifica el pool él solo: hay uno por expresión y son
-  // el 93% de los 'Type' del artefacto. Ningún consumidor lo leía inline
-  // (el intérprete no lo usa; el web lo resuelve al decodificar), así que
-  // plegarlo no movió trabajo a nadie.
+  // tipo resuelto, índice en 'Module.types'. 0 = sin tipo: los consumidores
+  // lo tratan como desconocido, nunca lo adivinan.
   uint32 type_id = 4;
 
-  // ESQUEMA 1: el mismo tipo, INLINE. Tag y significado originales (era
-  // 'reserved' en el 2 y volvio para el rollback, ver la cabecera). Ausente
-  // = sin tipo anotado, como 'type_id = 0'. Excluyente con 'type_id': cada
-  // .phir usa uno de los dos segun su 'schema_version'.
+  // ESQUEMA 1: el mismo tipo, inline (ausente = sin tipo)
   Type restype = 3;
 
   oneof node {
@@ -418,10 +275,9 @@ message BinaryOp   { string op = 1; Expr left = 2; Expr right = 3; }
 message Assignment {
   Expr target = 1;
   Expr value = 2;
-  // el destino POSEE recursos (o es un 'T' de un generico): el valor que
-  // tenia muere al recibir el nuevo, destruido por su tipo concreto (ver
-  // 'Drop.by_type'). Sin esto 'a = R{...}' perdia el destructor del viejo.
-  // El nuevo se evalua ANTES: 'a = f(a)' todavia puede leer el viejo.
+  // el destino posee recursos (o es un 'T' genérico): el valor viejo se
+  // destruye por su tipo concreto (ver 'Drop.by_type') después de evaluar
+  // el nuevo ('a = f(a)' todavía lee el viejo)
   bool drops_old = 3;
 }
 
@@ -429,67 +285,42 @@ message Assignment {
 // los consumidores despachan por caso y la REGLA de mutabilidad ya viene
 // resuelta por la Semántica: 'mut' == true si el binding es 'var' (el
 // puntero resultante es 'ptr mutable T'), false si es 'const' ('ptr T').
-// El Expr.restype contenedor lleva ese mismo tipo puntero completo.
+// El 'type_id' del Expr contenedor es ese mismo tipo puntero.
 message AddrOf { Expr operand = 1; bool mut = 2; }
 
 message Call {
   Expr callee = 1;
   repeated Expr args = 2;
   HookRef hook = 3;  // __print__/__len__ enlazado por la Semántica, si aplica
-  // TEMPORAL: si esta expresion produce un valor que POSEE recursos y nadie
-  // se queda con el (no lo recibe un binding, una asignacion ni un 'return'),
-  // aqui viaja el '__free__' que lo destruye al terminar la sentencia. Vacio
-  // en el caso normal. Quien decide es el frontend: saber si un tipo posee es
-  // una pregunta sobre el TIPO.
+  // TEMPORAL: el valor posee recursos y nadie lo recibe (binding,
+  // asignación ni 'return'): este '__free__' lo destruye al terminar la
+  // sentencia. Vacío en el caso normal. Lo decide el frontend.
   HookRef temp_drop = 4;
-  // TEMPORAL que se destruye POR SU TIPO (ver 'Drop.by_type'): posee solo por
-  // sus campos o su payload (no declara '__free__'), o es un 'T' de un
-  // generico. Excluyente con 'temp_drop'.
+  // temporal que se destruye por su tipo (ver 'Drop.by_type'); excluyente
+  // con 'temp_drop'
   bool temp_by_type = 5;
 }
 
-// 'move x' en posicion de EXPRESION: transfiere la propiedad Y entrega el
-// valor ('var Buffer b = move origen;', 'consumir(move b)'). Sin ella no
-// habia forma de ligar a otro nombre un valor que POSEE recursos: ligarlo a
-// secas deja dos duenos y su destructor corre dos veces.
-//
-// 'MoveStmt' sigue siendo la forma de SENTENCIA ('move x;'), que invalida sin
-// llevarse el valor a ningun sitio. Son dos nodos porque son dos cosas: una
-// produce un valor y la otra no.
+// 'move x' como expresión: transfiere la propiedad y entrega el valor
+// ('var Buffer b = move origen;'). 'MoveStmt' es la sentencia, que solo
+// invalida el origen.
 message MoveExpr { Expr operand = 1; }
 
-// 'lambda (int ptr x) -> bool: x[0] > umbral': una funcion SIN nombre, con
-// sus tipos escritos, que solo existe como ARGUMENTO de una llamada en un
-// parametro de tipo funcion (la Semantica lo garantiza: SEM050/SEM051). Su
-// tipo (Expr.type_id) es el 'fn(A) -> R' que se comprobo contra ese
-// parametro.
-//
-// Lo que la hace distinta de una funcion con nombre es que LEE el entorno:
-// los locales y parametros de quien la escribe (las CAPTURAS), por
-// prestamo y solo para leer. Eso es seguro sin analizar vidas porque no
-// escapa: muere antes de que termine la llamada que la recibe. Un consumidor
-// la ejecuta como un cuerpo que ve el marco donde se evaluo la expresion; el
-// interprete lo hace asi. La VM la RECHAZA al bajar a MIR (VM004) y el
-// target web en la contencion (WEB104), nunca otra cosa.
-//
-// - 'params', 'return_type_id': la firma escrita (como en FunctionDecl).
-// - 'body': siempre un bloque. La forma corta (': e') llega ya como
-//   '{ return e; }' (o '{ e; }' con retorno void); sus drops son los de un
-//   cuerpo de funcion (sus parametros que posee y sus locales).
-// - 'captures': los nombres del entorno que lee, en orden de primer uso. Es
-//   informativo (el marco ya los tiene): lo implicito tiene que verse.
-//
-// Se llama 'LambdaExpr' y no 'Lambda' para que ningun lector tenga que
-// esquivar la palabra reservada 'lambda' de Python.
+// 'lambda (int ptr x) -> bool: x[0] > umbral': función sin nombre que solo
+// aparece como argumento de un parámetro de tipo función (SEM050/SEM051).
+// Lee el entorno de quien la escribe (sus capturas) por préstamo y no
+// escapa de la llamada. Un consumidor la ejecuta como un cuerpo que ve el
+// marco donde se evaluó; la VM la rechaza (VM004) y el target web también
+// (WEB104).
+//  - 'body': siempre un bloque; la forma corta llega como '{ return e; }'.
+//  - 'captures': los nombres que lee, en orden de primer uso (informativo).
+// 'LambdaExpr' y no 'Lambda': 'lambda' es palabra reservada de Python.
 message LambdaExpr {
   repeated Parameter params = 1;
-  uint32 return_type_id = 2;   // indice en 'Module.types' (esquema 2)
+  uint32 return_type_id = 2;   // índice en 'Module.types'
   Block body = 3;
   repeated string captures = 4;
-  // ESQUEMA 1 "adaptado a hoy": el retorno INLINE. La lambda nacio despues
-  // del esquema 1, asi que este gemelo de 'return_type_id' lleva un tag
-  // NUEVO (no hay tag original que recuperar).
-  Type return_type = 5;
+  Type return_type = 5;        // ESQUEMA 1: inline
 }
 
 message Index        { Expr obj = 1; Expr index = 2; }
@@ -508,17 +339,12 @@ message StructLiteral {
   string type_name = 1;
   repeated string field_names = 2;
   repeated Expr values = 3;
-  // TEMPORAL: si esta expresion produce un valor que POSEE recursos y nadie
-  // se queda con el (no lo recibe un binding, una asignacion ni un 'return'),
-  // aqui viaja el '__free__' que lo destruye al terminar la sentencia. Vacio
-  // en el caso normal. Quien decide es el frontend: saber si un tipo posee es
-  // una pregunta sobre el TIPO.
-  HookRef temp_drop = 4;
+  HookRef temp_drop = 4;   // como en 'Call'
   bool temp_by_type = 5;   // como en 'Call'
 }
 
 // ---------------------------------------------------------------------- //
-// sentencias — espejo de include/ast_nodes.py (Statement)
+// sentencias — espejo de los nodos Statement del AST
 // ---------------------------------------------------------------------- //
 
 message Stmt {
@@ -544,39 +370,27 @@ message Stmt {
     ExpectStmt expect_stmt = 26;
   }
 
-  reserved 12;  // RegionStmt: del modelo por regiones, retirado
+  reserved 12;  // RegionStmt (modelo por regiones, retirado)
   reserved "region";
 }
 
-// Destruccion que el compilador INSERTA al cerrar un bloque. Nadie la
-// escribe: la decide la Semantica (que sabe que tipos poseen recursos) y
-// viaja aqui para que el interprete y el backend nativo ejecuten lo MISMO,
-// sin volver a decidirlo cada uno.
-//
-// La lista es ESTATICA pero el drop no es incondicional: el consumidor
-// destruye solo lo que siga vivo. Saber si un valor fue movido o liberado en
-// una rama es estado de EJECUCION —la celda ya lo lleva—, no algo que el
-// frontend pueda resolver sin un analisis de flujo completo.
+// Destrucción que el compilador inserta al cerrar un bloque (la decide la
+// Semántica). La lista es estática, pero el consumidor destruye solo lo que
+// siga vivo: si algo se movió en una rama es estado de ejecución.
 message Drop {
-  // ruta APLANADA por el frontend: ["b"] es un local, ["c","b"] el campo de un
-  // local. Se aplana al compilar porque "que campos poseen recursos" es una
-  // pregunta sobre el TIPO, y el consumidor no tiene por que rehacerla.
+  // ruta aplanada: ["b"] es un local, ["c","b"] el campo de un local
   repeated string path = 1;
   HookRef hook = 2;   // '__free__' de lo que hay al final de la ruta
-  // DESTRUIR POR TIPO ('drop glue'): el frontend no puede aplanar lo que hay
-  // al final de la ruta —un 'T' de un generico, el binding de un 'catch (e)'
-  // sin tipo, un bloque de 'mem' que es de un campo—, asi que 'hook' va
-  // vacio y el consumidor lo destruye por su TIPO CONCRETO: si declara
-  // '__free__', ese; si no, sus campos que poseen, en orden inverso; un
-  // bloque propio, sus celdas no vacias. Es la misma regla que aplana el
-  // frontend, aplicada donde el tipo recien se conoce (el interprete en
-  // ejecucion, la VM al monomorfizar).
+  // destruir por el tipo concreto ('drop glue'), con 'hook' vacío: lo que el
+  // frontend no puede aplanar (un 'T' genérico, un 'catch (e)' sin tipo).
+  // Regla: su '__free__' si lo declara; si no, sus campos que poseen en
+  // orden inverso; un bloque propio, sus celdas no vacías.
   bool by_type = 3;
 }
 
 message Block {
   repeated Stmt statements = 1;
-  // en orden INVERSO al de declaracion: lo ultimo que nace muere primero.
+  // en orden inverso al de declaración
   repeated Drop drops = 2;
 }
 
@@ -584,8 +398,8 @@ message VarDecl {
   string qualifier = 1;  // 'const' | 'var' | "" ("" equivale a 'var')
   string name = 3;
   Expr value = 4;        // ausente si no hay inicializador
-  uint32 type_id = 5;    // indice en 'Module.types' (v2)
-  Type type = 2;         // ESQUEMA 1: inline (tag original, recuperado)
+  uint32 type_id = 5;    // índice en 'Module.types'
+  Type type = 2;         // ESQUEMA 1: inline
 }
 
 // '[qualifier] "type" IDENTIFIER [ "=" expr ];' — tipo nominal OPACO
@@ -611,32 +425,24 @@ message WhileStmt { Expr condition = 1; Block body = 2; }
 message CaseArm {
   Expr pattern = 1;
   Stmt body = 2;
-  // 'case v' en un 'match' sobre un 'T?': el patron NO se compara, LIGA. Es
-  // un 'Identifier' (el nombre, con el tipo 'T' en su 'type_id') que solo
-  // encaja si el sujeto no es null, y dentro de la rama 'v' es el contenido
-  // PRESTADO del sujeto (como el payload que liga 'case E.A(x)').
-  //
-  // Cambio ADITIVO (schema_version sigue en 2): sin 'case v' el .phir no
-  // cambia ni un byte. Un lector que no conoce el campo veria 'case v' como
-  // comparar con una variable 'v': el contrato (A-3) es RECHAZARLO de forma
-  // explicita, nunca ejecutar esa comparacion (la VM lo hace al bajar el
-  // 'match' a MIR; el target web ya rechaza todo sujeto 'T?').
+  // 'case v' sobre un 'T?': el patrón (un 'Identifier' de tipo 'T') liga en
+  // vez de comparar; encaja si el sujeto no es null y 'v' es su contenido
+  // prestado. Un lector que no conoce el campo tiene que rechazarlo, nunca
+  // compararlo con una variable 'v'.
   bool binds = 3;
 }
 message MatchStmt { Expr subject = 1; repeated CaseArm cases = 2; }
 
 message ReturnStmt {
   Expr value = 1;      // ausente = 'return;'
-  // el valor devuelto POSEE recursos: su propiedad pasa al llamador y el
-  // ambito que lo tenia no debe destruirlo. Lo decide el frontend.
+  // el valor posee recursos y pasa al llamador: el ámbito no lo destruye
   bool transfers = 2;
 }
 message BreakStmt {}
 message ContinueStmt {}
 
-// move-semantics: transfiere la propiedad e INVALIDA el origen. La
-// Semántica ya reportó los use-after-move lineales (SEM004/SEM005); el
-// runtime/MIR hace cumplir los caminos que el análisis estático no ve.
+// 'move x;': transfiere la propiedad e invalida el origen. La Semántica
+// reporta los use-after-move lineales (SEM004/SEM005); el runtime, el resto.
 message MoveStmt { Expr target = 1; }
 
 // manejo de errores por EXCEPCIONES:
@@ -663,22 +469,17 @@ message CatchClause {
 message TryStmt {                      // intercepta la propagación
   Block try_block = 1;
   repeated CatchClause catches = 4;
-  // 'finally': corre al salir del try por CUALQUIER camino (su final, un
-  // catch, un return/break/continue que lo atraviesa o una excepcion que
-  // nadie atrapo, que despues sigue). Ausente = sin 'finally'. Dentro no hay
-  // return/break/continue que salgan de el (PAR027); si lanza mientras ya
-  // viajaba otra excepcion, el programa termina (RT022).
+  // corre al salir del try por cualquier camino. Dentro no hay
+  // return/break/continue que salgan de él (PAR027); si lanza mientras ya
+  // viajaba otra excepción, el programa termina (RT022).
   Block finally_block = 5;
-  // v2 tenía una sola rama sin tipo, inline. Al pasar a N ramas filtradas sus
-  // tags quedan 'reserved': un lector viejo NO puede leer un try multi-rama
-  // como si fuera de una, que es justo la degradación silenciosa que el
-  // esquema evita.
+  // la forma de una sola rama sin tipo: un lector viejo no puede leer un
+  // try de varias ramas como si fuera de una
   reserved 2, 3;
   reserved "catch_name", "catch_block";
 }
 
-// REGLA DE PUNTEROS: 'free x;' exige que x sea 'ptr T' (SEM014 ya lo
-// verificó); si T declara '__free__', el hook viaja enlazado.
+// 'free x;': x es 'ptr T' (SEM014); si T declara '__free__', viaja en 'hook'.
 message FreeStmt {
   Expr target = 1;
   HookRef hook = 2;
@@ -695,7 +496,7 @@ message ImportBinding {
 }
 
 // ---------------------------------------------------------------------- //
-// declaraciones top-level — espejo de include/ast_nodes.py (Declaration)
+// declaraciones top-level — espejo de los nodos Declaration del AST
 // ---------------------------------------------------------------------- //
 
 message Decl {
@@ -729,83 +530,66 @@ message TestDecl {
 
 message Parameter {
   string name = 2;
-  uint32 type_id = 3;    // indice en 'Module.types' (v2)
-  Type type = 1;         // ESQUEMA 1: inline (tag original, recuperado)
+  uint32 type_id = 3;    // índice en 'Module.types'
+  Type type = 1;         // ESQUEMA 1: inline
 }
 
 message FunctionDecl {
   string name = 1;
   repeated Parameter params = 2;
-  uint32 return_type_id = 7;   // indice en 'Module.types' (v2)
+  uint32 return_type_id = 7;   // índice en 'Module.types'
   Block body = 4;         // ausente = PROTOTIPO (la implementación la aporta
                           // el backend / #extern)
   string dunder = 5;      // nombre sin guiones si es hook/dunder ("" = normal)
   string decorator = 6;   // "@decorador" aplicado, si lo hay ("" = ninguno)
-  // PARAMETROS DE TIPO de un generico ('fn make<T>' -> ["T"]), incluidos los
-  // del '@impl Vector<T>' de un metodo, en orden. Dentro de la funcion un
-  // parametro aparece como un NOMINAL con ese nombre. Sin esta lista un
-  // consumidor no distingue 'T' de un tipo que no conoce, y no puede
-  // monomorfizar (el backend C++ baja una copia por tipo concreto).
+  // parámetros de tipo ('fn make<T>' -> ["T"]), incluidos los del
+  // '@impl Vector<T>' de un método, en orden. Dentro, 'T' es un NOMINAL con
+  // ese nombre; la lista es lo que lo distingue de un tipo desconocido.
   repeated string type_params = 8;
 
-  Type return_type = 3;   // ESQUEMA 1: inline (tag original, recuperado)
+  Type return_type = 3;   // ESQUEMA 1: inline
 }
 
 message Field {
   string name = 2;
-  uint32 type_id = 3;    // indice en 'Module.types' (v2)
-  Type type = 1;         // ESQUEMA 1: inline (tag original, recuperado)
+  uint32 type_id = 3;    // índice en 'Module.types'
+  Type type = 1;         // ESQUEMA 1: inline
 }
 message StructDecl {
   string name = 1;
   repeated Field fields = 2;
-  // PARAMETROS DE TIPO en ORDEN ('struct {...} Par<A, B>' -> ["A", "B"]): es
-  // lo que casa 'Par<int, str>' con sus campos. El orden no se puede deducir
-  // de los campos (pueden usar B antes que A).
+  // parámetros de tipo en orden ('Par<A, B>' -> ["A", "B"]); no se deducen
+  // de los campos
   repeated string type_params = 3;
 }
 
-// Una variante de enum. Dos formas EXCLUYENTES:
-//   - variante UNIDAD: 'value' es su entero (explicito o auto-numerado).
-//   - variante con PAYLOAD: 'payload' lleva los tipos que transporta, y
-//     entonces el enum es un tipo SUMA — sus valores dejan de ser enteros.
-// El consumidor distingue por 'payload' vacio o no; sin ese campo no podria
-// saber si 'Literal' es un entero o un constructor que hay que invocar.
+// Una variante de enum, de dos formas excluyentes: unidad ('value' es su
+// entero) o con payload (los tipos que transporta: el enum es un tipo suma
+// y la variante, un constructor). Se distinguen por el payload vacío o no.
 message EnumItem {
   string name = 1;
   Expr value = 2;
-  repeated uint32 payload_type_ids = 3;  // indices en Module.types (esquema 2)
-  // ESQUEMA 1 "adaptado a hoy": los mismos tipos INLINE, en el mismo orden.
-  // El payload nacio despues del esquema 1: tag NUEVO, no recuperado.
-  repeated Type payload_types = 4;
+  repeated uint32 payload_type_ids = 3;  // índices en 'Module.types'
+  repeated Type payload_types = 4;       // ESQUEMA 1: inline, mismo orden
 }
 message EnumDecl {
   string name = 1;
   repeated EnumItem items = 2;
-  // PARAMETROS DE TIPO de un enum GENERICO, en ORDEN ('enum Res<T, E>' ->
-  // ["T", "E"]): el payload los nombra ('Ok(T)' es un NOMINAL "T") y una
-  // instancia ('Res<int, str>', NOMINAL con 'args') dice con que se
-  // sustituyen, igual que 'StructDecl.type_params'. Cambio ADITIVO: un enum
-  // que no es generico no cambia ni un byte. Un lector que no lo conoce
-  // leeria 'T' como un tipo sin declarar: el contrato (A-3) es RECHAZARLO
-  // (la VM lo hace con VM002; el target web ya rechaza todo enum con
-  // payload).
+  // parámetros de tipo en orden ('enum Res<T, E>' -> ["T", "E"]), como en
+  // 'StructDecl'; el payload los nombra como NOMINAL ('Ok(T)')
   repeated string type_params = 3;
 }
 
 message ExternBlock {
-  string target = 1;  // hoy solo "cpp"
+  string target = 1;  // solo "cpp"
   string raw = 2;     // el C++ crudo, tal cual lo capturó el lexer
-  // banderas que esta unidad necesita para compilar/enlazar su C++
-  // ('requires("-lX11")'). Viajan con el bloque porque quien trae el C++ es
-  // quien sabe de qué depende: el consumidor de una librería no tiene por
-  // qué averiguar sus dependencias nativas. El linker las SUMA a las del
-  // proyecto ('toolchain.cxx_flags').
+  // banderas de compilación/enlace de este C++ ('requires("-lX11")'); el
+  // linker las suma a 'toolchain.cxx_flags' del proyecto
   repeated string requires = 3;
 }
 
-// Un import transporta TRES nombres distintos, y ninguno se deriva de otro
-// sin re-hacer la resolución del linker de librerías:
+// Un import transporta tres nombres; ninguno se deriva de otro sin rehacer
+// la resolución del linker:
 //
 //   'lib'     lo que se ESCRIBIÓ ('io.stdp'). Solo para diagnósticos.
 //   'unit'    la unidad RESUELTA ('IO.stdp'): la clave de 'LibraryRef.alias'
@@ -815,13 +599,8 @@ message ExternBlock {
 //             cuando el import difiere en mayúsculas del '#export' que
 //             resolvió ('#import io' sobre '#export package as IO' liga
 //             'io' y carga la unidad 'IO').
-//
-// Escribir los tres es la aplicación de D3 (el intérprete EJECUTA lo que la
-// Semántica ya decidió, no lo re-decide): cualquier consumidor del HIR
-// —intérprete Python o backend C++— liga exactamente los mismos nombres sin
-// reimplementar 'linker_p'.
 message ImportDirective {
-  string lib = 1;      // puede ser punteado: 'io.string' (submodulo de paquete)
+  string lib = 1;      // puede ser punteado: 'io.string' (submódulo de paquete)
   string alias = 2;    // el 'as X' tal cual se escribió ("" si no hay)
   string unit = 3;     // unidad resuelta ('IO.stdp'); "" si no se pudo resolver
   string binding = 4;  // nombre local ligado por la Semántica

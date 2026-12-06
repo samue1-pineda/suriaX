@@ -6,11 +6,8 @@ import os
 from typing import Any, Callable, Dict
 
 
-# --- stdlib/sistema/rutas: 'os.path' tal cual --------------------------------- #
-# Son las MISMAS funciones que usa el compilador (V0) para ubicar librerías y
-# escribir sus rutas en el .phir: la V1, que compila en suriaX, tiene que
-# producir exactamente las mismas cadenas. La VM las reimplementa en C++ con
-# los algoritmos de 'ntpath'/'posixpath' y la prueba diferencial las compara.
+# 'os.path' tal cual: el compilador escrito en suriaX tiene que producir las
+# mismas rutas que el de Python (la VM reimplementa 'ntpath'/'posixpath')
 
 def _env_var(nombre: Any) -> str:
     return os.environ.get(str(nombre), "")

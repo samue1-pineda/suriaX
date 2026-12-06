@@ -17,6 +17,8 @@ class Namespace:
 
 
 class TypeValue:
+    """Un valor del metatipo ``type`` (``const type int8;``)."""
+
     __slots__ = ("name",)
 
     def __init__(self, name: str) -> None:

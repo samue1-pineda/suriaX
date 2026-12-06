@@ -13,10 +13,9 @@ from .vocabulary import _PROJECT_CONST
 
 
 def scan_file(path: str) -> Tuple[str, List[HookDecl], List[ExtensionError]]:
-    """Escanea UN ``.py``: devuelve ``(proyecto, declaraciones, errores)``.
+    """Escanea un ``.py`` sin importarlo: ``(proyecto, declaraciones, errores)``.
 
     ``proyecto`` es el valor de ``PROJECT`` a nivel de módulo, o ``''``.
-    El archivo no se importa en ningún momento.
     """
     module = os.path.splitext(os.path.basename(path))[0]
     try:
@@ -61,19 +60,15 @@ def scan_file(path: str) -> Tuple[str, List[HookDecl], List[ExtensionError]]:
             if decl is not None:
                 decls.append(decl)
 
-    # orden estable por posición: dos corridas dan la misma lista y los
-    # diagnósticos de duplicado siempre señalan la MISMA repetición.
+    # orden por posición: el diagnóstico de duplicado señala siempre la misma
     decls.sort(key=lambda d: (d.line, d.column))
     return project, decls, errors
 
 
 def scan_files(paths: Sequence[str]) -> Tuple[str, List[HookDecl], List[ExtensionError]]:
-    """Escanea varios ``.py`` y consolida el resultado.
-
-    Detecta lo que un archivo aislado no puede ver: el mismo ``(dueño,
-    hook)`` declarado dos veces (EXT024) y dos ``PROJECT`` en conflicto
-    (EXT012).
-    """
+    """Escanea varios ``.py`` y consolida el resultado; añade lo que un
+    archivo aislado no ve: ``(dueño, hook)`` repetido (EXT024) y dos
+    ``PROJECT`` distintos (EXT012)."""
     project = ""
     project_file = ""
     decls: List[HookDecl] = []

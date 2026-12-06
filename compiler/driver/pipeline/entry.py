@@ -16,13 +16,10 @@ def compile_source(path: str, options: Optional[CompileOptions] = None, *,
                    reporter: Optional[Reporter] = None) -> CompileResult:
     """Compila ``path`` y devuelve lo que salió, sin imprimir nada por su cuenta.
 
-    Un error del PROGRAMA viaja en ``CompileResult.diagnostics``. Un error del
-    COMPILADOR —una excepción que ninguna fase esperaba— se lanza como
-    :class:`InternalCompilerError` (ICE000), con la fase en la que ocurrió y
-    la excepción original encadenada. Es una excepción y no un resultado
-    porque el llamador no debe poder confundirla con "el programa tiene
-    errores": la CLI la muestra al estilo de Python y sale con
-    ``EXIT_INTERNAL_ERROR`` (6).
+    Un error del programa viaja en ``CompileResult.diagnostics``. Un error del
+    compilador se lanza como :class:`InternalCompilerError` (ICE000), con la
+    fase y la excepción original encadenada, para que nadie lo confunda con
+    "el programa tiene errores".
     """
     from compiler.linker import nueva_compilacion
     nueva_compilacion()     # la caché del linker es de ESTA compilación

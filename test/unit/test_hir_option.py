@@ -1,17 +1,11 @@
-"""unit/hir_option — cómo viaja el paso 3 ("Option") en el HIR.
+"""Cómo viaja Option en el HIR: dos campos aditivos y un operador.
 
-Dos campos ADITIVOS (``schema_version`` sigue en 2) y un operador:
+- ``CaseArm.binds``: ``case v`` sobre un ``T?`` LIGA el contenido (sin el
+  campo, un lector lo leería como comparar con una variable ``v``).
+- ``EnumDecl.type_params``: una instancia es un ``NOMINAL`` con sus ``args``.
+- ``x ?? d`` es un ``BinaryOp`` con ``op == "??"``.
 
-- ``CaseArm.binds`` (3): ``case v`` sobre un ``T?`` LIGA el contenido. El
-  patrón es un ``Identifier`` con el tipo ``T``; sin el campo, un lector lo
-  leería como comparar con una variable ``v``, y por eso la VM lo rechaza.
-- ``EnumDecl.type_params`` (3): los parámetros de un enum genérico; una
-  instancia es un ``NOMINAL`` con sus ``args``.
-- ``x ?? d`` es un ``BinaryOp`` con ``op == "??"``: no hace falta un mensaje
-  nuevo, y un lector que no lo conoce ya lo rechaza por su nombre.
-
-Lo aditivo se comprueba de verdad: un programa sin estas construcciones no
-lleva ninguno de los campos nuevos.
+Un programa sin estas construcciones no lleva ninguno de los campos nuevos.
 """
 
 from __future__ import annotations

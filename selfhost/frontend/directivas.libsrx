@@ -1,13 +1,11 @@
-/- frontend.directivas — `#import`, `#from`, `#export` (`compiler/.../directives.py`).
+/- frontend.directivas: `#import`, `#from`, `#export`.
 
      import_dir = "#import" lib_name [ "as" NAME ] [ ";" ]
      from_dir   = "#from" lib_name "#import" NAME [ "as" NAME ] [ ";" ]
      export_dir = "#export" ( [ "as" ] NAME | "package" "as" NAME ) [ ";" ]
      lib_name   = NAME { "." NAME }
 
- `as` y `package` no son palabras reservadas: son nombres que el parser
- compara por su texto. `#extern cpp { ... }` queda fuera del bootstrap: su
- cuerpo es C++ crudo, que el lexer de suriaX todavía no captura.
+ `as` y `package` no son palabras reservadas: se comparan por su texto.
 -/
 
 #import frontend.tokens as tk

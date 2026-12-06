@@ -1,8 +1,4 @@
-"""e2e/libraries: el contrato #export, ciclos, .srcx como libreria y metodos.
-
-Parte de ``test_libraries.py`` (partido por tema); lo compartido esta en
-``libraries_support.py``.
-"""
+"""El contrato ``#export``, ciclos, ``.srcx`` como librería y métodos cross-módulo."""
 
 import os
 import sys
@@ -119,19 +115,9 @@ def test_metodos_de_un_tipo_de_libreria_cross_modulo():
 
 
 def test_todas_las_librerias_del_repositorio_compilan():
-    """Cada ``.libsrx`` de ``lib/`` pasa el frontend sin un solo diagnóstico.
-
-    La librería estándar es lo primero que toca quien prueba el lenguaje, y
-    hasta la 0.1.4 hubo una (``stdlib/math/basic.libsrx``) que ni siquiera
-    parseaba: el informe público la listaba como error conocido. Los tests de
-    entonces usaban librerías escritas dentro del propio test —aislamiento
-    correcto para probar el LINKER, pero por eso mismo ninguno miraba las
-    reales.
-
-    Se compilan una por una, no importándolas desde un programa: así el
-    fallo dice QUÉ archivo, y una librería que nadie importa todavía no se
-    queda sin comprobar.
-    """
+    """Cada ``.libsrx`` de la stdlib pasa el frontend sin un solo diagnóstico.
+    Se compilan una por una: el fallo dice qué archivo, y una librería que
+    nadie importa no se queda sin comprobar."""
     import glob
     import subprocess
 

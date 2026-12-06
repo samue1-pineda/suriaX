@@ -8,8 +8,8 @@ bool Lowering::lower_expression(const pb::Expr& e, Reg& dst, bool descartar) {
         fail(lambda_message(module_.source_file()), e.ln(), e.col());
         return false;
     }
-    // una funcion NOMBRADA como valor ('aplica(doble, 2)') o una llamada a
-    // traves de un valor no tienen un slot propio que lo delate
+    // Una funcion nombrada como valor ('aplica(doble, 2)') o una llamada a
+    // traves de un valor no tienen un slot propio que lo delate.
     if (reject_function_value(e.type_id(), e.ln(), e.col())) return false;
     if (e.node_case() == pb::Expr::kCall &&
         reject_function_value(e.call().callee().type_id(), e.ln(), e.col())) {
@@ -49,10 +49,8 @@ bool Lowering::lower_expression(const pb::Expr& e, Reg& dst, bool descartar) {
         case pb::Expr::kIndex:
             return lower_index(e, dst);
         case pb::Expr::kMoveExpr:
-            // el ORDEN importa: se lee y luego se cede. Al reves la
-            // bandera apagada no cambiaria nada, pero el dia que la
-            // verificacion mire el flujo veria la lectura despues del
-            // movimiento, que es justo lo que prohibe.
+            // El orden importa: se lee y luego se cede (al reves, la
+            // verificacion veria una lectura despues del movimiento).
             if (!lower_expression(e.move_expr().operand(), dst, false)) {
                 return false;
             }
@@ -77,22 +75,20 @@ bool Lowering::lower_literal(const pb::Expr& e, Reg& dst) {
         inst.op = Op::ConstI;
         inst.imm = lit.bool_value() ? 1 : 0;
     } else if (lit.kind() == "char") {
-        // un 'char' es UN code point: su valor es ese entero. El HIR lo
-        // trae en UTF-8, asi que 'ñ' son dos bytes y hay que decodificarlos;
-        // tomar el primer byte daba 0xC3 en vez de 0xF1.
+        // Un 'char' es un code point; el HIR lo trae en UTF-8 ('ñ' son dos
+        // bytes) y hay que decodificarlo.
         inst.op = Op::ConstI;
         inst.imm = static_cast<std::int64_t>(first_code_point(lit.str_value()));
     } else if (lit.kind() == "float") {
         inst.op = Op::ConstF;
         inst.fimm = lit.float_value();
     } else if (lit.kind() == "str") {
-        // una cadena constante es el INDICE de su constante: cabe en un
-        // registro y se compara como un entero.
+        // Una cadena constante es el indice de su constante.
         inst.op = Op::ConstStr;
         inst.imm = intern(lit.str_value());
     } else if (lit.kind() == "null") {
-        // 'null' solo existe para los 'T?' que son un handle (ver tipo_de):
-        // -1 no es ningun handle ni ningun indice de constante.
+        // 'null' solo existe para los 'T?' que son un handle: -1 no es ningun
+        // handle ni ningun indice de constante.
         inst.op = Op::ConstI;
         inst.imm = -1;
     } else {
@@ -116,9 +112,8 @@ bool Lowering::lower_binary(const pb::Expr& e, Reg& dst) {
     const pb::BinaryOp& nodo = e.binary();
     const std::string& op = nodo.op();
 
-    // 'and'/'or' CORTOCIRCUITAN: no son una instruccion sino una rama, y
-    // aqui se ve por que el CFG explicito paga. El resultado se acumula
-    // en un local temporal porque el MIR no tiene phi.
+    // 'and'/'or' cortocircuitan: son una rama, no una instruccion. El
+    // resultado va a un local temporal porque el MIR no tiene phi.
     if (op == "and" || op == "or") return lower_logical(e, dst);
     if (op == "??") {
         fail(option_message(module_.source_file(),
@@ -132,10 +127,9 @@ bool Lowering::lower_binary(const pb::Expr& e, Reg& dst) {
     if (!lower_expression(nodo.left(), izq, false)) return false;
     if (!lower_expression(nodo.right(), der, false)) return false;
 
-    // 'a == b' con un 'T?' de un escalar: se comparan los VALORES de las
-    // celdas (el escalar del otro lado se encaja, y la celda fresca muere
-    // al terminar la expresion). Comparar handles diria "distintos" a dos
-    // celdas con el mismo numero.
+    // 'a == b' con un 'T?' escalar compara los valores de las celdas (el
+    // escalar del otro lado se encaja): dos celdas con el mismo numero son
+    // handles distintos.
     if (op == "==" || op == "!=") {
         pb::Type ti;
         pb::Type td;
@@ -171,21 +165,18 @@ bool Lowering::lower_binary(const pb::Expr& e, Reg& dst) {
         }
     }
 
-    // 'a == b' entre structs con '__eq__': lo decide el hook, como en el
-    // interprete. Sin hook es identidad, que es la comparacion de
-    // handles de abajo (cada copia es un objeto nuevo en los dos lados).
+    // 'a == b' entre structs: con '__eq__' lo decide el hook; sin hook es la
+    // identidad (comparar handles).
     if (op == "==" || op == "!=") {
         bool hecho = false;
         if (!hook_equality(e, izq, der, dst, hecho)) return false;
         if (hecho) return true;
     }
 
-    // el ancho lo dan los OPERANDOS: en 'a < b' el resultado es bool
-    // pero la instruccion depende de si a y b son enteros o flotantes.
+    // El ancho lo dan los operandos: en 'a < b' el resultado es bool pero la
+    // instruccion depende de si a y b son enteros o flotantes.
     const bool flotante = is_float(nodo.left()) || is_float(nodo.right());
-    // Una cadena no es un entero por mas que viaje como uno: '+' las pega
-    // y '==' compara su texto. Con las instrucciones de entero saldrian
-    // sumas e igualdades de INDICES, que es lo que hacia falta evitar.
+    // Una cadena viaja como entero pero '+' las pega y '==' compara su texto.
     const bool string_of = as_text(type_id_of(nodo.left())) == 4 &&
                         as_text(type_id_of(nodo.right())) == 4;
     Op codigo;
@@ -239,9 +230,8 @@ bool Lowering::lower_logical(const pb::Expr& e, Reg& dst) {
     const pb::BinaryOp& nodo = e.binary();
     const bool es_and = nodo.op() == "and";
 
-    // el resultado vive en un SLOT y no en un registro porque llega por
-    // dos caminos distintos del grafo, y sin phi un registro solo puede
-    // definirse en uno.
+    // El resultado vive en un slot porque llega por dos caminos y, sin phi,
+    // un registro solo puede definirse en uno.
     const std::uint32_t slot = new_slot(Type::I64, "<corto>");
 
     Reg izq = kNoReg;
@@ -330,7 +320,7 @@ bool Lowering::lower_unary(const pb::Expr& e, Reg& dst) {
     inst.line = e.ln();
     inst.col = e.col();
     emit(std::move(inst));
-    // '~' de un 'byte' no tiene signo: los 8 bits de abajo
+    // '~' de un 'byte' no tiene signo: los 8 bits de abajo.
     pb::Type tipo;
     if (codigo == Op::NotI && concrete_type_of(nodo.operand(), tipo) &&
         tipo.kind() == pb::BYTE) {

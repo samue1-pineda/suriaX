@@ -1,15 +1,9 @@
 """Los tipos de ancho fijo de ``stdlib/d_types`` son REALES, no una etiqueta.
 
-Antes, ``dt_variables.libsrx`` solo declaraba ``__sizeof__`` con constantes:
-``int8`` decía medir 1 byte pero su valor seguía siendo un entero de Python
-de ancho ilimitado, así que el tamaño era una promesa que nada respaldaba.
-Ahora la librería declara ``__cast__`` como PROTOTIPO y el host aplica el
-ancho de verdad (``runtime/interpreter/intrinsics/``).
-
-Lo que se comprueba, y en este orden: que la conversión trunca como C, que
-los flotantes redondean al formato IEEE del ancho, y —lo que ata las dos
-mitades— que el ``sizeof`` que declara la librería COINCIDE con el ancho que
-aplica el host. Si divergen, el tipo vuelve a mentir sobre su tamaño.
+La librería declara ``__cast__`` como prototipo y el host aplica el ancho
+(``runtime/interpreter/intrinsics/``): los enteros truncan como C, los
+flotantes redondean al formato IEEE del ancho, y el ``sizeof`` declarado
+coincide con el ancho aplicado.
 """
 
 from __future__ import annotations
@@ -25,10 +19,8 @@ _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")
 
 
 def _lib_d_types() -> dict:
-    """La librería REAL del repositorio, copiada al proyecto temporal.
-
-    Se lee de ``lib/`` en vez de escribir una copia aquí: lo que se prueba es
-    lo que se publica, no una réplica que puede quedarse vieja."""
+    """La librería REAL del repositorio, copiada al proyecto temporal: se
+    prueba lo que se publica, no una réplica."""
     archivos = {}
     for nombre in ("main.libsrx", "dt_variables.libsrx"):
         ruta = os.path.join(_REPO_ROOT, "stdlib", "d_types", nombre)
@@ -129,11 +121,7 @@ def test_una_conversion_no_declarada_sigue_siendo_un_error():
 
 
 def test_un_cast_a_tipo_nominal_no_revienta_con_traceback():
-    """Regresión: ``_expr_cast`` reconstruía el par (origen, destino) leyendo
-    ``Expr.restype``, un campo que el pool de tipos dejó ``reserved``. Toda
-    conversión a un tipo NOMINAL moría con un ``ValueError`` de protobuf —un
-    traceback de Python, justo lo que esta fase no debe producir— y ningún
-    test lo veía porque los que existían solo ejecutaban casts primitivos."""
+    """Una conversión a un tipo NOMINAL no muere con un error de protobuf."""
     archivos = _lib_d_types()
     archivos["main.srcx"] = (
         "#from d_types #import dt_variables as dt\n"
@@ -147,9 +135,7 @@ def test_un_cast_a_tipo_nominal_no_revienta_con_traceback():
 
 
 def test_las_conversiones_de_un_submodulo_llegan_al_consumidor():
-    """Regresión: el padre de un paquete fusionaba 'hooks' y 'dunders' de sus
-    submódulos pero NO 'casts', así que 'cast<dt.int8>(x)' era SEM016 en el
-    consumidor aunque la librería lo declarara."""
+    """El padre de un paquete fusiona también los 'casts' de sus submódulos."""
     archivos = _lib_d_types()
     archivos["main.srcx"] = (
         "#from d_types #import dt_variables as dt\n"
@@ -164,11 +150,9 @@ def test_las_conversiones_de_un_submodulo_llegan_al_consumidor():
 # --------------------------------------------------------------------------- #
 # el tipo, usado FUERA de una anotación escrita
 # --------------------------------------------------------------------------- #
-# Las anotaciones (``dt.int8 x``) las canonicaliza ``TypeBinder`` al validarlas.
-# Los tipos que llegan de la TABLA DE SÍMBOLOS —el retorno de una función, el
-# tipo de un campo— se guardaron tal como se escribieron, y ahí la conversión
-# buscaba el par ``dt.int8 -> int`` que nadie declara (la librería lo registró
-# como ``int8 -> int``). El tipo funcionaba en un parámetro y no en un campo.
+# Los tipos que llegan de la TABLA DE SÍMBOLOS (el retorno de una función, el
+# tipo de un campo) se canonicalizan igual que una anotación: la conversión
+# está registrada como ``int8 -> int``, no ``dt.int8 -> int``.
 
 def test_el_retorno_de_una_funcion_conserva_su_conversion():
     archivos = _lib_d_types()
@@ -209,10 +193,8 @@ def test_sizeof_de_un_valor_da_el_de_su_tipo():
 
 
 def test_sizeof_de_un_valor_GLOBAL_tambien():
-    """Regresión: dentro de una función el tipo del binding ya está
-    canonicalizado (``TypeBinder`` lo hizo al validar la anotación), pero el
-    de un global sale de la TABLA tal como se escribió (``dt.int32``), y el
-    hook está registrado bajo ``int32``. Funcionaba local y no global."""
+    """El tipo de un global sale de la TABLA tal como se escribió
+    (``dt.int32``) y el hook está registrado bajo ``int32``."""
     archivos = _lib_d_types()
     archivos["main.srcx"] = (
         "#from d_types #import dt_variables as dt\n"
@@ -235,11 +217,10 @@ def test_sizeof_de_un_tipo_y_de_un_valor_coinciden():
 # --------------------------------------------------------------------------- #
 # rango declarado: un LITERAL escrito donde se espera el tipo
 # --------------------------------------------------------------------------- #
-# ``const dt.int8 a = 10;`` no compilaba: ``int8`` es un nominal opaco y ``10``
-# es un ``int``. Con ``__min__``/``__max__`` la pregunta "¿cabe?" tiene
-# respuesta en COMPILACIÓN y la conversión declarada se inserta sola. La
-# asimetría con ``cast<T>(x)`` es deliberada: la implícita exige que quepa, la
-# explícita trunca.
+# ``const dt.int8 a = 10;`` compila: con ``__min__``/``__max__`` la pregunta
+# "¿cabe?" tiene respuesta en compilación y la conversión declarada se inserta
+# sola. La asimetría con ``cast<T>(x)`` es deliberada: la implícita exige que
+# quepa, la explícita trunca.
 
 def test_un_literal_que_cabe_se_convierte_solo():
     archivos = _lib_d_types()

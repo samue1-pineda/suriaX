@@ -1,7 +1,7 @@
-"""negative_tests/diagnostics: comparar y ordenar — ``__cmp__``, ``<`` sobre un
-parámetro de tipo (SEM039) y los hooks que un enum sin datos no puede tener.
+"""Comparar y ordenar: ``__cmp__``, ``<`` sobre un parámetro de tipo (SEM039)
+y los hooks que un enum sin datos no puede tener.
 
-Las reglas que se fijan (ejecutadas en ``e2e/test_comparacion.py``):
+Las reglas (ejecutadas en ``e2e/test_comparacion.py``):
 
  - ``<``/``<=``/``>``/``>=`` sobre un tipo nominal exige su ``__cmp__``; sin
    él es ``AST006`` en el operador, como sobre un ``bool``;
@@ -69,7 +69,7 @@ def test_un_enum_sin_datos_se_ordena_sin_hook():
 
 
 def test_bool_sigue_sin_ordenarse():
-    """El cambio no abre el orden de lo que no lo tiene."""
+    """El orden no se abre para lo que no lo tiene."""
     assert_has_code("fn f(bool a, bool b) -> bool { return a < b; }\n", "AST006")
 
 
@@ -149,8 +149,7 @@ def test_print_sobre_un_enum_sin_datos_sigue_valiendo():
 # --------------------------------------------------------------------------- #
 
 def test_ordenar_un_T_compila():
-    """Antes era AST006 en el cuerpo: 'T' no estaba entre los que se ordenan.
-    Ahora el cuerpo no está mal; lo juzga cada instancia."""
+    """El cuerpo no está mal: lo juzga cada instancia."""
     assert_ok(MENOR)
 
 

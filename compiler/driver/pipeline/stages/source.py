@@ -19,33 +19,28 @@ class SourceStages:
     __slots__ = ()
 
     def _read_source(self) -> None:
-        # decodificacion UTF-8 -> str
         self.phase.current = "lectura del fuente"
         try:
             with self._timed("source_reader"):
                 self.source = source_reader.read_file(self.path)
         except InvalidUnicodeCharacterError as err:
-            # Un fuente que no es UTF-8 es un error DEL PROGRAMA (LEX008), no un
-            # fallo del compilador: antes salía como traceback crudo.
+            # no UTF-8 es un error del programa (LEX008)
             self._publish("errores lexicos", [err])
             self.result.lexer_errors = [err]
             raise StopCompilation(EXIT_COMPILE_ERROR, flush_log=True) from None
         except OSError as exc:
-            # existe (se comprobó arriba) pero no se puede leer: permisos, es un
-            # directorio... Es del entorno, no del compilador.
+            # existe pero no se puede leer (permisos, es un directorio...)
             self.reporter.warn(f"no se pudo leer el fuente {self.path}: "
                                f"{type(exc).__name__}: {exc}")
             raise StopCompilation(EXIT_FILE_NOT_FOUND) from None
 
     def _lex(self) -> None:
-        # lexer -> list[Token]
         self.phase.current = "lexer"
         with self._timed("lexer"):
             self.lexer = Lexer(self.source, file=self.path)
             self.tokens = self.lexer.tokenize()
 
     def _dump_tokens(self) -> None:
-        # volcado de tokens (independiente de que el resto del pipeline siga)
         if self.options.emit_tokens is None:
             return
         out = compilerconfig.dump_tokens_txt(
@@ -56,26 +51,20 @@ class SourceStages:
         self.reporter.info(f"tokens volcados en: {out}")
 
     def _run_test_directive(self) -> bool:
-        """¿El fuente pide ``#test <fase>``? Entonces vuelca esa fase y el
-        resto del pipeline no corre. Devuelve si se ejecutó.
-
-        El uso principal de la directiva es depurar; fuera de eso no tiene
-        otro propósito.
-        """
+        """Si el fuente pide ``#test <fase>``, vuelca esa fase y el resto del
+        pipeline no corre. Devuelve si se ejecutó."""
         self.phase.current = "directiva #test"
         self.parser = Parser(self.tokens)
         return self.parser.run_test_directive(source_path=self.path) is not None
 
     def _report_lexer_errors(self) -> None:
-        # errores lexicos recuperados: PRIMERO, como en el canal del editor
-        # (--emit-diagnostics): lexicos, sintaxis, semanticos y notas
+        # los léxicos primero, en el mismo orden que --emit-diagnostics
         if self.lexer.errors:
             self._publish("errores lexicos", self.lexer.errors)
             self.exit_code = EXIT_COMPILE_ERROR
 
     def _open_debug_report(self) -> None:
-        # --debug implica recolectar todo lo que las fases ya producen (cero
-        # computo extra, solo se retiene y se serializa al final).
+        # --debug retiene lo que las fases ya producen
         if not self.options.debug:
             return
         report = compilerconfig.DebugReport(self.path, self.config)

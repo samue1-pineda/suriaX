@@ -1,11 +1,4 @@
-"""Punto de entrada gramatical: ``program = { top_level } EOF`` (EBNF).
-
-El bucle raiz y la recuperacion de errores viven aqui; el despacho de cada
-item y su prefijo de modificadores (visibilidad, ``hook``/``dunder``) los dueña
-``grammar/modifiers.py`` (``top_level = [ visibility ] [ hook | dunder ]
-declaration``). ``extern_block`` se despacha dentro de
-``directives.parse_directive`` (mismo token ``DIRECTIVE``).
-"""
+"""Punto de entrada gramatical, ``program = { top_level } EOF``: el bucle raíz y la recuperación de errores."""
 
 from __future__ import annotations
 
@@ -31,34 +24,18 @@ from ..recovery import synchronize
 from .modifiers import parse_top_level_item
 
 
-#: Niveles que puede anidar una declaracion (ella es el nivel 1; cada nodo
-#: hijo, uno mas). Es un limite DEL LENGUAJE, no del parser: el arbol lo
-#: recorren despues pasadas recursivas, el HIR lo guarda como mensajes
-#: anidados y sus lectores tienen su propio tope, calculado a partir de este
-#: (ver 'selfhost/hir/contrato.md'). Sin el, una suma de 300 terminos —que NO anida
-#: al escribirse, pero si al recorrerse— tumbaba al emisor del HIR.
-#:
-#: 500 (decision del mantenedor) deja compilar una cadena de ~496 operadores
-#: y ~247 bloques anidados; el codigo real de este repositorio no pasa de 26
-#: (medido sobre 1646 declaraciones). Los parentesis no cuentan: no dejan
-#: nodo en el arbol, y de su anidamiento extremo se ocupa 'parse_program'.
+#: Niveles de nodos que puede anidar una declaración (ella es el nivel 1): un
+#: límite del lenguaje, del que dependen las pasadas recursivas y los
+#: lectores del HIR. Los paréntesis no cuentan: no dejan nodo.
 MAX_NESTING = 500
 
 
 def parse_program(cursor: Cursor, ctx: ParserContext) -> ast.Program:
-    """Analiza el flujo completo. Nunca lanza: los errores de sintaxis se
-    acumulan en ``ctx.errors`` (modo panico, ver ``recovery.synchronize``) y
-    el AST devuelto es el mejor esfuerzo posible con lo que sí se pudo parsear.
+    """Analiza el flujo completo sin lanzar: los errores quedan en ``ctx.errors``.
 
-    Tambien captura ``RecursionError``: el parser es de descenso recursivo
-    (parentesis/prefijos unarios anidados consumen un nivel de pila de Python
-    por nivel de anidamiento), asi que una entrada con anidamiento extremo
-    -- adversarial o generada -- puede agotar la pila. Se convierte a
-    ``ParseError.ExpressionTooDeepError`` en el mismo punto de recuperacion
-    en vez de dejar que el proceso termine con una excepcion no controlada.
-    Cuando esto ocurre la pila ya se desenrollo por completo (la excepcion se
-    propaga liberando cada marco), asi que hay margen de sobra para construir
-    el error y llamar a ``synchronize`` con normalidad.
+    Un ``RecursionError`` (anidamiento extremo) se convierte en
+    ``ExpressionTooDeepError`` en el mismo punto de recuperación; para
+    entonces la pila ya se desenrolló.
     """
     tok = cursor.peek()
     items: List[ast.ASTNode] = []
@@ -69,26 +46,23 @@ def parse_program(cursor: Cursor, ctx: ParserContext) -> ast.Program:
             item = parse_top_level_item(cursor, ctx)
             hondo = deeper_than(item, MAX_NESTING)
             if hondo is not None:
-                # la declaracion entera se descarta: dejar pasar un arbol que
-                # las pasadas siguientes no pueden recorrer cambiaria un
-                # diagnostico por un fallo interno mas adelante.
+                # la declaración entera se descarta: las pasadas siguientes no
+                # podrían recorrerla
                 ctx.errors.append(ParseError.ExpressionTooDeepError(
                     f"la construccion anida mas de {MAX_NESTING} niveles; "
                     + _nesting_advice(item, hondo),
                     line=hondo.ln, column=hondo.col,
                 ))
                 continue
-            # '@impl Tipo { ... }' se APLANA en sus métodos (dunders de nombre
-            # llano): las fases posteriores solo ven FunctionDecl, nunca ImplDecl.
+            # '@impl Tipo { ... }' se aplana en sus métodos: las fases
+            # siguientes solo ven FunctionDecl
             if isinstance(item, ast.ImplDecl):
                 items.extend(item.methods)
             else:
                 items.append(item)
         except ParseError.ParseError as exc:
-            # un token ERROR es un error LEXICO ya informado (el lexer lo
-            # anoto en su lista): el parser que tropieza con el solo repetiria
-            # el mismo error con otras palabras ('token inesperado en
-            # expresion: ERROR'). El item se descarta igual.
+            # un token ERROR es un error léxico ya informado: no se repite,
+            # pero el item se descarta igual
             if not _on_lexical_error(cursor, exc):
                 ctx.errors.append(exc)
             synchronize(cursor, start_pos)
@@ -104,16 +78,14 @@ def parse_program(cursor: Cursor, ctx: ParserContext) -> ast.Program:
 
 
 def _on_lexical_error(cursor: Cursor, exc) -> bool:
-    """¿El error de sintaxis es el tropiezo con un token ``ERROR``? Lo es si
-    el parser se detuvo EN ese token y el error apunta a el."""
+    """¿El error de sintaxis es el tropiezo con un token ``ERROR`` (el cursor está en él y el error lo señala)?"""
     tok = cursor.peek()
     return (tok.type is TokenType.ERROR
             and (exc.line, exc.column) == (tok.ln, tok.col))
 
 
 def _path_to(root: ast.ASTNode, target: ast.ASTNode) -> List[ast.ASTNode]:
-    """Los nodos de ``root`` a ``target`` (ambos incluidos). Iterativo: el
-    arbol es justamente el que no cabe en una pasada recursiva."""
+    """Los nodos de ``root`` a ``target``, ambos incluidos; iterativo, porque el árbol no cabe en una recursiva."""
     parent = {id(root): None}
     stack = [root]
     while stack:
@@ -134,11 +106,7 @@ def _path_to(root: ast.ASTNode, target: ast.ASTNode) -> List[ast.ASTNode]:
 
 
 def _nesting_advice(item: ast.ASTNode, deep: ast.ASTNode) -> str:
-    """Que anida tanto, en el camino hasta el nodo que se paso, y que hacer.
-
-    El mensaje era siempre el de la cadena de operadores, tambien con
-    bloques anidados (un 'if' dentro de otro, 250 veces), donde la
-    sugerencia de 'variables intermedias' no sirve de nada."""
+    """Qué anida tanto (operadores o bloques) en el camino hasta el nodo que se pasó, y qué hacer."""
     path = _path_to(item, deep)
     blocks = sum(1 for n in path if isinstance(n, ast.Block))
     operators = sum(1 for n in path if isinstance(n, ast.BinaryOp))

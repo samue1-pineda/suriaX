@@ -1,13 +1,8 @@
-/**
- * La pasada sobre la IMAGEN completa (el main y sus librerías) y el resumen.
- */
+// El DCE sobre la imagen completa (el main y sus librerías) y su resumen.
 import { Image, Unit } from "../../hir/link.ts";
 import type { DceOptions, DceStats } from "./options.ts";
 import { crossUnitRoots, eliminateDeadCode } from "./pass.ts";
 
-// --------------------------------------------------------------------------- //
-// imagen completa
-// --------------------------------------------------------------------------- //
 
 export interface ImageDceResult {
   readonly image: Image;
@@ -16,11 +11,8 @@ export interface ImageDceResult {
 }
 
 /**
- * DCE sobre la imagen ligada: la unidad principal desde su `entry`, y cada
- * librería desde los nombres que el resto de la imagen realmente usa
- * ({@link crossUnitRoots}). Es donde el DCE rinde de verdad en el web —
- * una unidad de librería aporta todo su contenido y el programa usa una
- * función.
+ * DCE sobre la imagen ligada: la unidad principal desde su `entry` y cada
+ * librería desde los nombres que el resto de la imagen usa ({@link crossUnitRoots}).
  */
 export function eliminateDeadCodeInImage(
   image: Image,

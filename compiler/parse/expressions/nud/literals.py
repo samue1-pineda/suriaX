@@ -40,8 +40,7 @@ def _lit_null(cursor: Cursor, ctx: ParserContext) -> ast.Expression:
 
 
 def _lit_string(cursor: Cursor, ctx: ParserContext) -> ast.Expression:
-    """Camino rapido sin interpolacion -> ``Literal``; con interpolacion ->
-    ``InterpolatedString`` con cada ``{expr}`` ya analizado (ver ``_parse_interp``)."""
+    """Sin interpolación da un ``Literal``; con ella, un ``InterpolatedString`` con cada ``{expr}`` analizado."""
     tok = cursor.advance()
     sv: StringValue = tok.value
     if not sv.is_interpolated:

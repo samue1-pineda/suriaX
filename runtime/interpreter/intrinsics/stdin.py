@@ -7,21 +7,16 @@ from typing import Any, Dict
 from ..errors import FileAccessError
 
 
-# --- stdlib/sistema/entrada: la entrada estándar ------------------------------- #
-# Se lee como BYTES y se decodifica como UTF-8 aquí, no con la codificación
-# de la consola: la misma regla que un archivo, en cualquier máquina. Un fin
-# de línea '\r\n' o '\n' no forma parte de la línea.
-#
-# El flujo se puede CAMBIAR (``fijar_entrada``): bajo el depurador la entrada
-# estándar del proceso es el canal del protocolo, y si el programa la leyera
-# se comería los mensajes del editor.
-
+# Se lee como bytes y se decodifica como UTF-8, no con la codificación de la
+# consola; el fin de línea no forma parte de la línea.
 _STDIN: Dict[str, Any] = {"flujo": None, "pendiente": None, "fin": False}
 
 
 def fijar_entrada(flujo: Any) -> None:
-    """Lo que el programa leerá como entrada estándar: un flujo binario
-    (``io.BytesIO(b"")`` = una entrada vacía). ``None`` = la del proceso."""
+    """Lo que el programa leerá como entrada estándar: un flujo binario, o ``None`` para la del proceso.
+
+    Bajo el depurador la del proceso es el canal del protocolo.
+    """
     _STDIN.update(flujo=flujo, pendiente=None, fin=False)
 
 

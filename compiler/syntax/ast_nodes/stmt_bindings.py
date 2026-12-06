@@ -53,31 +53,11 @@ class VarDecl(Statement):
 
 @dataclass(slots=True)
 class TypeDecl(Statement):
-    """``[qualifier] "type" IDENTIFIER [ "=" expression ] ";"``.
+    """``[qualifier] "type" IDENTIFIER [ "=" expression ] ";"``: un tipo nominal opaco.
 
-    Declara un TIPO NOMINAL OPACO: un tipo con nombre y sin representacion
-    escrita en suriaX (no tiene campos como un ``struct``). Su layout lo
-    aporta el backend o sus hooks (``__sizeof__``/``__make__``...). Es la
-    forma en que una libreria publica tipos NO nativos del lenguaje::
-
-        const type int8;      // dt_variables.libsrx: 'int8' es un tipo
-        const type float16;
-
-    y el consumidor los usa como cualquier otro tipo (``const dt.int8 x;``).
-
-    ``value`` cubre la forma con inicializador: como ``type`` es un tipo de
-    primera clase (:data:`include.types_ast.META_TYPE`), un tipo puede
-    calcularse con una funcion que devuelva ``type``::
-
-        const type Blk = _block_def(4, cursor);
-
-    ``qualifier``: ``const`` = el nombre queda ligado a ESE tipo para
-    siempre; ``var``/``None`` = redefinible (mismo modelo que las variables).
-
-    Nodo propio en vez de un ``VarDecl`` con ``type=MetaTypeExpr`` porque lo
-    que declara vive en el namespace de TIPOS, no en el de valores: fundirlo
-    con ``VarDecl`` obligaria a cada pasada a mirar el ``restype`` para saber
-    en que namespace registrar el nombre.
+    Un tipo con nombre y sin representación escrita (``const type int8;``);
+    ``value`` lo calcula con una función que devuelve ``type``. El nombre va
+    al namespace de tipos.
     """
     qualifier: Optional[str]  # 'const' | 'var' | None (None equivale a 'var')
     name: str
@@ -99,14 +79,7 @@ class TypeDecl(Statement):
 
 @dataclass(slots=True)
 class ImportBinding(Statement):
-    """``[qualifier] IDENTIFIER "=" ( import_dir | from_dir )``.
-
-    Forma real de TODOS los ejemplos del lenguaje (``const IO = #import IO;``)
-    que ``var_decl`` no cubre: no lleva anotacion de tipo (el tipo de un
-    modulo importado no es una anotacion sintactica, ver ``grammar.ebnf``
-    secc. 1/2 -- ``var_decl`` exige ``type`` siempre). Se modela como nodo
-    propio en vez de forzarlo dentro de ``VarDecl`` con ``type=None``.
-    """
+    """``[qualifier] IDENTIFIER "=" ( import_dir | from_dir )``: ``const IO = #import IO;``, sin tipo escrito."""
     qualifier: Optional[str]  # 'const' | 'mutable' | None
     name: str
     source: Union["ImportDirective", "FromDirective"]

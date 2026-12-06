@@ -7,16 +7,9 @@ bool Lowering::run(const pb::FunctionDecl& decl,
          const std::vector<hir::Slot>& slots,
          std::uint32_t ln, std::uint32_t col,
          const std::vector<std::string>& direcciones) {
-    // VM001 antes que nada: un slot o un retorno de tipo funcion no es un
-    // tipo que falte representar, es una construccion que la VM no
-    // ejecuta todavia, y el mensaje lo tiene que decir asi.
-    //
-    // En el PROGRAMA se rechaza al bajar (y 'suri --run compiler' lo
-    // ejecuta en el interprete). En una LIBRERIA no: 'array.vector'
-    // declara 'sort_by(fn(T ptr, T ptr) -> int cmp)' y todo programa que
-    // usa un Vector la importa. La funcion se baja a un cuerpo que FALLA
-    // con VM001 si alguien la llama —y quien la llame desde el programa
-    // ya se rechazo al bajar, porque le pasa un valor funcion—.
+    // VM001 antes que nada. En el programa se rechaza al bajar; en una
+    // libreria no ('array.vector' declara 'sort_by' y todo programa con un
+    // Vector la importa): se baja a un cuerpo que falla con VM001 si se llama.
     const pb::Type* function_type = nullptr;
     for (const hir::Slot& slot : slots) {
         function_type = function_type_of(slot.type_id);
@@ -50,19 +43,16 @@ bool Lowering::run(const pb::FunctionDecl& decl,
             nombres_[slot.name] = indice;
             tipos_[slot.name] = slot.type_id;
         } else {
-            // Una local es visible desde SU declaracion, y cada
-            // declaracion tiene su slot: dos 'var' homonimas en ambitos
-            // distintos (un 'str nombre' en un 'if' y un 'Token nombre'
-            // despues) compartian el primero, con su tipo. 'resolve'
-            // entrega los slots en el orden en que 'lower_var_decl' los va a
-            // encontrar.
+            // Una local es visible desde su declaracion y cada declaracion
+            // tiene su slot (dos 'var' homonimas en ambitos distintos no lo
+            // comparten). 'resolve' entrega los slots en el orden en que
+            // 'lower_var_decl' los encuentra.
             pendientes_[slot.name].push_back(Pending{indice, slot.type_id});
         }
     }
-    // Un escalar al que se le toma la direccion vive en una CELDA: el
-    // slot guarda su handle, leerlo es leer la celda y '&n' es el handle.
-    // Es la celda la que se libera al cerrar su ambito, como un objeto
-    // propio (por eso entra en 'slot_propio_' y tiene bandera).
+    // Un escalar al que se le toma la direccion vive en una celda: el slot
+    // guarda su handle, y la celda se libera al cerrar su ambito como un
+    // objeto propio (con bandera).
     for (std::size_t i = 0; i < fn_.slots.size(); ++i) {
         const auto indice = static_cast<std::uint32_t>(i);
         if (std::find(direcciones.begin(), direcciones.end(), fn_.slot_names[i]) ==
@@ -75,18 +65,16 @@ bool Lowering::run(const pb::FunctionDecl& decl,
             continue;
         }
         const pb::Type t = concrete(module_.types(static_cast<int>(tipo->second)));
-        // un enum SIN payload es un entero: con su direccion tomada vive
-        // en una celda, como un 'int' (antes '&e' daba el valor y 'p[0]'
-        // fallaba solo en la VM)
+        // Un enum sin payload es un entero: con su direccion tomada vive en
+        // una celda, como un 'int'.
         if (is_scalar(t) || t.kind() == pb::STR ||
             (t.kind() == pb::NOMINAL && is_simple_enum(t.name()))) {
             celdas_.insert(indice);
         }
     }
 
-    // Una BANDERA por local destruible. Se crean aqui, con el resto de
-    // los slots, porque un slot que naciera a mitad del lowering
-    // invalidaria los indices ya emitidos.
+    // Una bandera por local destruible, creada con el resto de los slots: un
+    // slot nacido a mitad del lowering invalidaria los indices ya emitidos.
     std::vector<std::string> destruibles;
     collect_destructibles(decl.body(), destruibles);
     collect_drops(decl.body());
@@ -103,8 +91,8 @@ bool Lowering::run(const pb::FunctionDecl& decl,
                           static_cast<std::uint32_t>(fn_.slots.size() - 1));
     }
 
-    // ...y una por slot cuyo valor es un OBJETO PROPIO (aunque no tenga
-    // destructor): su memoria se libera al morir su dueño
+    // ...y una por slot cuyo valor es un objeto propio (aunque no tenga
+    // destructor): su memoria se libera al morir su dueño.
     for (std::size_t i = 0; i < declarados; ++i) {
         const auto indice = static_cast<std::uint32_t>(i);
         const auto tipo = tipo_slot_.find(indice);
@@ -136,15 +124,14 @@ bool Lowering::run(const pb::FunctionDecl& decl,
     }
 
     actual_ = new_block();
-    // Un parametro por valor ES dueño de lo que recibe desde que empieza
-    // el cuerpo (la regla de la 0.3.1): su bandera nace ENCENDIDA. Una
-    // local la enciende su declaracion; un parametro no tiene
-    // declaracion en el cuerpo, y sin esto su 'drop' no corria nunca.
+    // Un parametro por valor es dueño de lo que recibe desde que empieza el
+    // cuerpo: su bandera nace encendida (no tiene declaracion que la
+    // encienda).
     for (std::uint32_t i = 0; i < fn_.params; ++i) {
         const auto bandera = banderas_.find(i);
         if (bandera != banderas_.end()) set_flag(bandera->second);
     }
-    // un parametro escalar al que se le toma la direccion pasa a su celda
+    // Un parametro escalar al que se le toma la direccion pasa a su celda.
     for (std::uint32_t i = 0; i < fn_.params; ++i) {
         if (celdas_.count(i) == 0) continue;
         Reg valor = load_slot(i, ln, col);
@@ -152,14 +139,11 @@ bool Lowering::run(const pb::FunctionDecl& decl,
         store_in_slot(i, celda, ln, col);
     }
     if (!lower_block(decl.body())) return false;
-    // los parametros propios mueren al salir (por el final del cuerpo;
-    // 'return' los suelta por su cuenta)
+    // Los parametros propios mueren al salir por el final del cuerpo
+    // ('return' los suelta por su cuenta).
     if (!closed()) release_params();
-    // Un cuerpo que se acaba sin 'return': si la funcion devuelve algo, es
-    // RT017 al llegar ahi (como en el interprete; antes el llamador recibia
-    // un registro sin escribir). Si el camino no se recorre nunca —el
-    // bloque de despues de un 'if' cuyas dos ramas devuelven—, no cuesta
-    // nada.
+    // Un cuerpo que se acaba sin 'return' en una funcion que devuelve algo:
+    // RT017 al llegar ahi, como en el interprete.
     if (fn_.blocks[actual_].term == Term::Unreachable && fn_.result != Type::Void) {
         Inst fallar;
         fallar.op = Op::Fallar;
@@ -195,8 +179,8 @@ bool Lowering::function_cleanup() {
     }
     rethrow_in_flight();
     protegido_ = previo;
-    // los bloques de ANTES de la limpieza que no tenian 'try' que los
-    // atrapara: su excepcion pasa por aqui
+    // Los bloques de antes de la limpieza que no tenian 'try': su excepcion
+    // pasa por aqui.
     for (std::size_t i = 0; i < antes; ++i) {
         Block& b = fn_.blocks[i];
         if (b.handler < 0) b.handler = static_cast<int>(limpieza);
@@ -306,8 +290,8 @@ bool Lowering::module_level(const pb::Module& modulo) {
         Reg valor = kNoReg;
         const bool celda = program_.globals[static_cast<std::size_t>(g)].celda;
         if (!stmt.var_decl().has_value()) {
-            // una global arranca en cero, salvo un 'T?': null. Una en
-            // celda necesita su celda aunque valga cero.
+            // Una global arranca en cero, salvo un 'T?': null. Una en celda
+            // necesita su celda aunque valga cero.
             if (con_tipo && declarado.kind() == pb::NULLABLE) {
                 valor = const_int(-1, stmt.ln(), stmt.col());
             } else if (celda) {
@@ -347,9 +331,8 @@ void Lowering::close_init() {
 
 BlockId Lowering::new_block() {
     fn_.blocks.emplace_back();
-    // hereda el 'try' que este abierto: un bloque que nace protegido lo
-    // esta desde su primera instruccion, y el de un 'try' anidado gana
-    // porque 'protegido_' ya es el suyo.
+    // Hereda el 'try' abierto: un bloque que nace protegido lo esta desde su
+    // primera instruccion.
     fn_.blocks.back().handler = protegido_;
     return static_cast<BlockId>(fn_.blocks.size() - 1);
 }
@@ -382,12 +365,11 @@ void Lowering::save_fresh() {
         const std::uint32_t bandera = new_slot(Type::I64, "<vivo:<fresco>>");
         banderas_.emplace(slot, bandera);
         slot_propio_.insert(slot);
-        // un temporal que el camino de una excepcion suelta nunca llego a
-        // su dueño: se destruye POR SU TIPO (su '__free__' tambien)
+        // Un temporal que suelta el camino de una excepcion nunca llego a su
+        // dueño: se destruye por su tipo.
         por_tipo_.insert(slot);
-        // solo lo libera el 'catch' de un 'try' que YA estaba abierto
-        // cuando nacio: uno abierto despues (dentro de una rama del
-        // 'match' sobre el temporal) no es su dueño
+        // Solo lo libera el 'catch' de un 'try' que ya estaba abierto cuando
+        // nacio (uno abierto despues no es su dueño).
         if (donde.en_try > 0 && donde.en_try <= en_try_.size()) {
             en_try_[donde.en_try - 1].push_back(slot);
         }
@@ -410,7 +392,7 @@ void Lowering::save_fresh() {
         insts.insert(insts.begin() + static_cast<std::ptrdiff_t>(pos),
                      std::make_move_iterator(emit_store.begin()),
                      std::make_move_iterator(emit_store.end()));
-        // los demas puntos de nacimiento del mismo bloque se corren
+        // Los demas puntos de nacimiento del mismo bloque se corren.
         for (auto& [otro, o] : origen_fresco_) {
             if (otro != r && o.lower_block == donde.lower_block && o.pos >= pos) o.pos += 3;
         }

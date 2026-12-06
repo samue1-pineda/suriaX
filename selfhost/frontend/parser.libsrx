@@ -1,18 +1,9 @@
-/- frontend.parser — el programa entero y la recuperación de errores
-   (`compiler/.../grammar/program.py` y `recovery.py`).
+/- frontend.parser: el programa entero y la recuperación de errores.
 
      program = { top_level } EOF
 
- Un error de sintaxis no detiene el análisis. El bucle atrapa el
- `ErrorDeSintaxis`, lo anota y SINCRONIZA: vuelve al inicio de la
- declaración que falló y la descarta entera, contando llaves desde cero,
- hasta el '}' que la cierra (o el ';' si no abrió ninguna). Así un error
- produce un diagnóstico, no una cascada.
-
- Diferencia conocida con la V0: la V0 convierte un anidamiento demasiado
- profundo en un error de sintaxis (PAR025). Aquí la recursión del parser
- corre en el propio suriaX, y agotar su pila es RT019, que no se puede
- atrapar: termina el programa.
+ Un error de sintaxis se anota y se descarta la declaración que falló entera
+ (`sincroniza`): un error da un diagnóstico, no una cascada.
 -/
 
 #from io #import stdp
@@ -68,8 +59,7 @@ public fn programa(cu.Parser ptr mutable p, vec.Vector<dg.Diagnostico> ptr mutab
             }
         } catch (cu.ErrorDeSintaxis e) {
             errores.push(dg.nuevo(e.codigo, e.linea, e.col, e.mensaje));
-            // el contexto vuelve al del nivel superior: la declaración que
-            // lo había cambiado se descarta entera
+            // el contexto vuelve al del nivel superior
             p.sin_literal = false;
             p.bucles = 0;
             p.receptores = vec.dynamic<int>(4);

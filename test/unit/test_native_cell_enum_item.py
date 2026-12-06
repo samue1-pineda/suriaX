@@ -1,14 +1,9 @@
-"""unit/native_cell_enum_item — un ``EnumItem`` sobrevive a una celda NATIVA.
+"""Un ``EnumItem`` sobrevive a una celda NATIVA.
 
-El core C++ (``memory_c``) guarda todo ``int`` de Python como un ``int64_t``
-y lo devuelve llano: el item de un enum estilo C perdía su nombre y un
-genérico volvía a escribir ``1`` en vez de ``VERDE`` (A08). ``NativeCell``
-lo envuelve para que el core lo trate como un objeto opaco.
-
-El módulo nativo no siempre está construido, así que la prueba sustituye el
-gestor por uno de Python que IMITA la conversión del core (``to_value`` /
-``from_value`` de ``runtime/logic_mem/cxx_entry.cpp``): un ``int`` vuelve
-como ``int`` llano, lo demás tal cual.
+El core C++ (``memory_c``) devuelve todo ``int`` llano, y un item de enum
+perdería su nombre: ``NativeCell`` lo envuelve como objeto opaco. La prueba
+sustituye el gestor por uno de Python que imita la conversión del core, porque
+el módulo nativo no siempre está construido.
 """
 
 from __future__ import annotations

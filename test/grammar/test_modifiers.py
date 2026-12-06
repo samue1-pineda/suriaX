@@ -1,10 +1,6 @@
-"""grammar/modifiers — reservas de visibilidad, especificador ``hook``/
-``dunder`` y las sentencias del modelo de memoria.
-
-Forma del AST (parser) y, donde aplica, el símbolo/hook resultante
-(semántica). Convención: ``_items``/``_stmt`` exigen compilación sintáctica
-limpia, así que un test que pasa demuestra que la construcción PARSEA y que
-produce la forma esperada.
+"""Reservas de visibilidad, especificador ``hook``/``dunder`` y las sentencias
+del modelo de memoria: forma del AST y, donde aplica, el símbolo o hook
+resultante.
 """
 
 from __future__ import annotations
@@ -65,7 +61,7 @@ def test_visibilidad_tras_el_decorador_recae_en_la_funcion():
 
 
 # --------------------------------------------------------------------------- #
-# especificador hook / dunder (el compilador ya no adivina por la forma)
+# especificador hook / dunder (el compilador no adivina por la forma)
 # --------------------------------------------------------------------------- #
 
 def test_hook_specifier():
@@ -154,7 +150,7 @@ def test_decorador_sobre_enum():
 
 
 # --------------------------------------------------------------------------- #
-# memoria: ownership (y que las palabras de las regiones ya no son del lenguaje)
+# memoria: ownership (y las palabras de las regiones ya no son del lenguaje)
 # --------------------------------------------------------------------------- #
 
 def test_move_de_un_valor_es_move_stmt():
@@ -168,10 +164,8 @@ def test_free_de_un_valor_es_free_stmt():
 
 
 def test_las_palabras_de_region_son_identificadores_corrientes():
-    """El modelo por regiones se retiró en v0.2.0 y con él sus 8 palabras
-    reservadas. Liberarlas era medio punto del cambio: son los nombres
-    NATURALES de una librería de memoria ('arena.new', 'fn make(...)'), y
-    mientras estuvieron reservadas ninguna librería podía usarlos."""
+    """Son los nombres naturales de una librería de memoria ('arena.new',
+    'fn make(...)')."""
     for nombre in ("region", "shrd", "na", "at", "make", "new", "delete"):
         d = _stmt(f"var int {nombre} = 1;")
         assert isinstance(d, ast.VarDecl) and d.name == nombre, (
@@ -179,15 +173,13 @@ def test_las_palabras_de_region_son_identificadores_corrientes():
 
 
 def test_in_ya_no_arranca_una_sentencia():
-    """'in region r: ...' era una sentencia propia; hoy 'in' no es keyword."""
     d = _stmt("var int in = 2;")
     assert isinstance(d, ast.VarDecl) and d.name == "in"
 
 
 def test_mutable_siempre_es_mal_uso():
-    """'mutable' era válido arrancando una sentencia SOLO como modificador de
-    región ('mutable region r'). Sin regiones, cualquier 'mutable' en esa
-    posición es el mal uso histórico como qualifier de variable."""
+    """Sin regiones, 'mutable' arrancando una sentencia es siempre el mal uso
+    como qualifier de variable."""
     assert error_codes("fn f() -> void { mutable region r { }; };"), \
         "'mutable region' ya no deberia parsear"
     assert error_codes("fn f() -> void { mutable int x = 1; };"), \

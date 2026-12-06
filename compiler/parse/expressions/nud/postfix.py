@@ -15,36 +15,25 @@ def parse_postfix(cursor: Cursor, ctx: ParserContext) -> ast.Expression:
     """``postfix = ( primary | struct_literal ) { "." IDENTIFIER | "(" [arg_list] ")" | "[" expression "]" }``."""
     expr = parse_primary(cursor, ctx)
     if expr.__class__ is ast.Lambda:
-        # una lambda no lleva sufijos: 'lambda (...) -> int { ... }(3)' no es
-        # una llamada a la lambda (solo vale como argumento), y en la forma
-        # corta el sufijo ya lo consumio su cuerpo ('x.campo' es de 'x')
+        # una lambda no lleva sufijos: solo vale como argumento, y en la forma
+        # corta el sufijo ya lo consumió su cuerpo
         return expr
-    # 'dotted' acumula el nombre mientras la expresion siga siendo un NOMBRE
-    # puro ('Nodo', 'point.Point'); pasa a None en cuanto aparece una llamada
-    # o una indexacion, porque entonces ya no nombra un tipo.
+    # 'dotted' acumula el nombre mientras la expresión sea un nombre puro
+    # ('Nodo', 'point.Point'); pasa a None tras una llamada o un índice
     dotted = expr.name if expr.__class__ is ast.Identifier else None
     while True:
         tok = cursor.peek()
-        # struct_literal = IDENTIFIER { "." IDENTIFIER } "{" [ field_init... ] "}"
-        # solo tras un nombre NOMINAL, desnudo ('Nodo{ v: 1 }') o cualificado
-        # por su modulo ('point.Point{ x: 1 }' — un struct publicado por una
-        # libreria se nombra igual en una anotacion que en un literal). No hay
-        # ambiguedad con bloques (las condiciones van entre parentesis, un
-        # bloque es statement, nunca sigue a un nombre en posicion de expresion).
+        # struct_literal: solo tras un nombre, desnudo ('Nodo{ v: 1 }') o
+        # cualificado ('point.Point{ x: 1 }'); las condiciones van entre
+        # paréntesis, así que un bloque nunca sigue a un nombre aquí
         if tok.type is TokenType.L_BRACE and dotted is not None \
                 and not ctx.no_struct_literal:
             expr = _struct_literal(cursor, ctx, expr, dotted)
             dotted = None
         elif tok.type is TokenType.LESS and dotted is not None:
-            # posible GENERICO: un literal ('Caja<int>{ v: 1 }'), una llamada
-            # ('make<int>(4)') o la variante de un enum generico
-            # ('Res<int, str>.Ok(5)'). Es la unica posicion del lenguaje donde
-            # '<' es ambiguo (comparacion vs argumentos de tipo), y se
-            # resuelve MIRANDO que hay tras el '>': una llave abre un literal,
-            # un parentesis una llamada y un punto la variante. Cualquier otra
-            # cosa y se retrocede: el '<' vuelve a ser el operador que siempre
-            # fue. (Tras 'a < b >' un '.' solo podria empezar un '.campo' de
-            # 'with', y comparar un 'bool' con '>' ya es un error de tipos.)
+            # posible genérico: el único '<' ambiguo del lenguaje. Lo decide lo
+            # que sigue al '>': '{' literal, '(' llamada, '.' variante de enum;
+            # si no, se retrocede y '<' es una comparación
             permitidos = (TokenType.L_PAREN, TokenType.DOT) \
                 if ctx.no_struct_literal \
                 else (TokenType.L_BRACE, TokenType.L_PAREN, TokenType.DOT)
@@ -96,7 +85,7 @@ def parse_postfix(cursor: Cursor, ctx: ParserContext) -> ast.Expression:
             return expr
 
 
-# Nombres que archivos anteriores de este paquete usan al ejecutar y que
-# no podían importar al cargar sin formar un ciclo: se los da este archivo.
+# nombres que otros archivos del paquete usan al ejecutar y no pueden importar
+# al cargar sin formar un ciclo
 from . import unary as _unary_module  # noqa: E402
 _unary_module.parse_postfix = parse_postfix

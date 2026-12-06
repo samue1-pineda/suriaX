@@ -1,4 +1,4 @@
-"""``struct_decl`` (EBNF). Nombre AL FINAL (estilo C):
+"""``struct_decl``, con el nombre al final (estilo C):
 
 ::
     struct_decl = "struct" "{" { field } "}" IDENTIFIER ";"

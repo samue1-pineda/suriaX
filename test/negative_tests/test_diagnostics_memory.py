@@ -1,8 +1,4 @@
-"""negative_tests/diagnostics: memoria, punteros y consolidacion de structs.
-
-Parte de ``test_diagnostics.py`` (partido por tema); lo compartido esta en
-``diagnostics_support.py``.
-"""
+"""Memoria, punteros y consolidación de structs."""
 
 import os
 import sys
@@ -48,9 +44,8 @@ def test_use_after_move_campo_por_mover_la_variable():
 
 
 # --- propiedad: 'free' termina la propiedad igual que 'move' ---------------- #
-# La misma pasada lineal rastrea las dos, porque son las dos formas que tiene
-# el lenguaje de terminar una propiedad. Lo que cambia es el MOTIVO, y el
-# motivo decide el diagnóstico: recuperarse de un 'move' es posible (el valor
+# La misma pasada lineal rastrea las dos formas de terminar una propiedad; el
+# MOTIVO decide el diagnóstico: recuperarse de un 'move' es posible (el valor
 # vive en el nuevo dueño), de un 'free' no.
 
 def test_use_after_free():
@@ -167,7 +162,7 @@ def test_un_puntero_a_void_es_valido():
 
 def test_un_literal_incompleto_se_rechaza():
     """Sin valores por defecto, un campo que el literal no escribe no existe
-    en el valor: leerlo reventaba en runtime, lejos de la causa."""
+    en el valor."""
     assert_has_code("struct { int a; int b; } P;\n"
                     "fn f() -> void { var P p = P{ a: 1 }; };", "SEM028")
 
@@ -193,8 +188,7 @@ def test_null_en_un_campo_nullable_si_pasa():
 
 
 def test_escribir_un_campo_con_otro_tipo_se_rechaza():
-    """``p.x = "a"`` cruzaba el frontend entero: la rama del ``Identifier``
-    comprobaba el tipo del valor y la del campo no."""
+    """``p.x = "a"``: el tipo del valor se comprueba también contra un campo."""
     assert_has_code("struct { int x; } P;\n"
                     "fn f(P ptr mutable p) -> void { p.x = \"a\"; };", "AST006")
 
@@ -214,9 +208,8 @@ def test_escribir_un_elemento_de_su_tipo_si_pasa():
 
 
 def test_un_enum_inicializa_un_int():
-    """Los items de un enum son enteros (estilo C). Pasarlo como ARGUMENTO ya
-    valía; inicializar y asignar no — la misma pregunta con tres respuestas
-    distintas. Ahora las cuatro posiciones comparten predicado."""
+    """Los items de un enum son enteros (estilo C): argumento, inicialización
+    y asignación comparten predicado."""
     assert_ok("enum Color { ROJO, VERDE };\n"
               "fn f() -> void { var int n = Color.VERDE; n = Color.ROJO; };")
 
@@ -228,11 +221,8 @@ def test_addr_of_sobre_temporal():
 
 
 def test_addr_of_sobre_una_funcion():
-    """``&f`` sobre una función no es un puntero a función: suriaX no tiene
-    tipos función. Antes salía el puntero al tipo de RETORNO —``fn f(int) ->
-    int`` daba ``ptr int``—, que es un tipo válido y completamente
-    equivocado: se podía pasar donde se esperaba un ``ptr int`` sin que nadie
-    dijera nada."""
+    """``&f`` sobre una función no es un puntero a función ni un puntero a su
+    tipo de retorno."""
     assert_has_code(
         "fn g(int x) -> int { return x; };\n"
         "fn f() -> void { var int ptr p = &g; };", "SEM013",

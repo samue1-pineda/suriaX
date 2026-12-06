@@ -40,12 +40,49 @@ def _python_key(source: str) -> str:
     return ast.dump(tree, include_attributes=False)
 
 
-def _tokens(source: str, line_comment: str, block_open: str, block_close: str) -> list:
-    """Tokens sin comentarios: identificadores, números, cadenas y signos."""
+_REGEX_BEFORE = set("(,=:[!&|?{};+-*%<>~^") | {"return", "typeof", "case", "in", "of",
+                                                 "delete", "void", "throw", "new", "=>"}
+
+
+def _regex_end(source: str, i: int) -> int:
+    """Fin de una expresión regular de JS/TS que empieza en ``i`` (con sus flags)."""
+    j, n, en_clase = i + 1, len(source), False
+    while j < n and source[j] != "\n":
+        c = source[j]
+        if c == "\\":
+            j += 2
+            continue
+        if c == "[":
+            en_clase = True
+        elif c == "]":
+            en_clase = False
+        elif c == "/" and not en_clase:
+            j += 1
+            while j < n and source[j].isalpha():
+                j += 1
+            return j
+        j += 1
+    return -1
+
+
+def _tokens(source: str, line_comment: str, block_open: str, block_close: str,
+            regex: bool = False) -> list:
+    """Tokens sin comentarios: identificadores, números, cadenas y signos.
+
+    Con ``regex`` (JS/TS), una ``/`` donde empieza una expresión es una
+    expresión regular: sus comillas no abren una cadena.
+    """
     out = []
     i, n = 0, len(source)
     while i < n:
         c = source[i]
+        if (regex and c == "/" and not source.startswith(("//", "/*"), i)
+                and (not out or out[-1] in _REGEX_BEFORE)):
+            end = _regex_end(source, i)
+            if end > 0:
+                out.append(source[i:end])
+                i = end
+                continue
         if source.startswith(line_comment, i):
             j = source.find("\n", i)
             i = n if j < 0 else j
@@ -71,6 +108,8 @@ def code_key(path: str, source: str):
     ext = os.path.splitext(path)[1]
     if ext == ".py":
         return _python_key(source)
+    if ext in (".ts", ".js"):
+        return _tokens(source, "//", "/*", "*/", regex=True)
     if ext in _C_LIKE:
         return _tokens(source, "//", "/*", "*/")
     if ext in _SURIAX:

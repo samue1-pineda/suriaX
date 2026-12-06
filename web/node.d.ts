@@ -1,14 +1,4 @@
-/**
- * Declaraciones mínimas de node para el CLI y las pruebas.
- *
- * El backend web se compila con `"types": []` porque `src/` NO puede
- * depender de node: corre en el navegador. Pero `main.ts` (el CLI) y
- * `test/` sí necesitan leer archivos y afirmar. Instalar `@types/node`
- * arrastraría un `package.json` y un `npm install` a un paquete que hoy no
- * tiene ninguno; en su lugar, aquí está la superficie exacta que se usa —
- * si algún día crece de veinte líneas, es la señal para instalar los tipos
- * de verdad.
- */
+// Declaraciones mínimas de node para el CLI y las pruebas, en lugar de `@types/node`.
 
 /** `import.meta.url` de ESM: lo usan las pruebas para localizar sus fixtures. */
 interface ImportMeta {
@@ -16,9 +6,8 @@ interface ImportMeta {
 }
 
 /**
- * Superficie mínima de WebAssembly y TextDecoder. `src/` no las usa (el
- * codegen solo PRODUCE bytes y texto); las necesitan las pruebas, que
- * ejecutan lo generado, y por eso viven aquí y no en el paquete.
+ * Superficie mínima de WebAssembly y TextDecoder. `src/` no las usa; las
+ * necesitan las pruebas, que ejecutan lo generado.
  */
 declare namespace WebAssembly {
   interface Memory {

@@ -1,20 +1,14 @@
-"""negative_tests/diagnostics: funciones como valores y genéricos sin cota.
+"""Funciones como valores y genéricos sin cota.
 
-Cuatro fallos silenciosos (``c_errorstfix.md``, 2h) se cierran con
-diagnósticos:
-
-- **P1**: el nombre de una función usado como valor tenía por tipo su
-  RETORNO (``var int g = doble;`` compilaba) y llamar a algo que no es una
-  función no daba error. Ahora el nombre tiene su tipo ``fn(...) -> R``
-  (``AST006`` si no encaja) y llamar a un no invocable es ``SEM042``.
-- **P2/P3**: un método, un campo o ``[]`` sobre un valor de un parámetro de
-  tipo SIN cota se aceptaba y fallaba al ejecutar, o pasaba el tipo
-  equivocado. Ahora es ``SEM043``.
-- Lo que NO puede ser un valor (un prototipo, una genérica, un dunder, un
+- El nombre de una función es un valor de tipo ``fn(...) -> R`` (``AST006``
+  si no encaja), y llamar a algo que no es invocable es ``SEM042``.
+- Un método, un campo o ``[]`` sobre un parámetro de tipo SIN cota es
+  ``SEM043``.
+- Lo que no puede ser un valor (un prototipo, una genérica, un dunder, un
   método de un tipo genérico, un receptor por valor con destructor) es
   ``SEM044``.
 
-Se comprueban el CÓDIGO y la POSICIÓN (línea, columna), nunca el texto.
+Se comprueban el código y la posición, nunca el texto.
 """
 
 import os
@@ -47,11 +41,10 @@ def _with_main(body: str, before: str = TWICE) -> str:
 
 
 # --------------------------------------------------------------------------- #
-# P1: el nombre de una función es un valor de tipo función
+# el nombre de una función es un valor de tipo función
 # --------------------------------------------------------------------------- #
 
 def test_a_function_name_is_not_its_return_type():
-    """Antes ``var int g = doble;`` compilaba: el nombre valía su RETORNO."""
     _expect(_with_main("    var int g = doble;"), [("AST006", 3, 5)])
 
 
@@ -72,7 +65,7 @@ def test_an_optional_function_takes_the_function_and_null():
 
 
 def test_arithmetic_on_a_function_is_not_an_internal_error():
-    """``g + 1`` era un ICE000 del intérprete."""
+    """``g + 1`` es un error de compilación, no un fallo interno."""
     _expect(_with_main("    var fn(int) -> int g = doble;\n"
                 "    var int h = g + 1;"), [("AST006", 4, 17)])
 
@@ -119,12 +112,10 @@ def test_ampersand_on_a_function_is_still_sem013():
 # --------------------------------------------------------------------------- #
 
 def test_calling_an_int_is_sem042():
-    """Antes ``n(3)`` pasaba sin decir nada."""
     _expect(_with_main("    var int n = 4;\n    n(3);", before=""), [("SEM042", 3, 5)])
 
 
 def test_calling_a_missing_method_is_sem042():
-    """Antes era RT011 al ejecutar."""
     _expect(_with_main("    var P p = P{ x: 1 };\n    p.noexiste();",
                 before="struct { int x; } P;\n"), [("SEM042", 4, 5)])
 
@@ -316,7 +307,6 @@ def test_a_global_function_type():
 # --------------------------------------------------------------------------- #
 
 def test_a_method_on_unbounded_t_is_sem043():
-    """P2: antes compilaba y era RT011 con un tipo que no lo tenía."""
     _expect("fn usa<F>(F f) -> int { return f.aplica(1); }\n",
           [("SEM043", 1, 32)])
 
@@ -332,8 +322,8 @@ def test_a_method_through_a_pointer_to_t_too():
 
 
 def test_indexing_an_unbounded_t_is_sem043():
-    """P3: ``f[x]`` sobre ``T`` dejaba pasar el tipo equivocado
-    (``map<str>(&v, "hola")`` metía caracteres en un ``Vector<int>``)."""
+    """``f[x]`` sobre ``T`` dejaría pasar el tipo equivocado
+    (``map<str>(&v, "hola")`` metería caracteres en un ``Vector<int>``)."""
     _expect("fn usa<F>(F f) -> int { return f[1]; }\n", [("SEM043", 1, 32)])
 
 

@@ -9,9 +9,6 @@ from .sources import fuente_de
 class LocationMixin:
     __slots__ = ()
 
-    # ------------------------------------------------------------------ #
-    # lo que se puede mirar mientras está detenido
-    # ------------------------------------------------------------------ #
     def fija_ruta(self, unidad, ruta: str) -> None:
         """Dice cuál es el fuente de una unidad. Quien compiló el programa lo
         sabe con certeza; ``fuente_de`` solo lo deduce."""

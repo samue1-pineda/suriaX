@@ -1,23 +1,13 @@
-"""Las pruebas: ``test`` y ``expect`` (EBNF).
+"""Las pruebas: ``test`` y ``expect``.
 
 ::
     test_decl   = "test" STRING_LIT block
                   [ "errfinally" block ] [ "finally" block ] [ ";" ]
     expect_stmt = "expect" "(" expression ")" ( block | ";" )
 
-Un ``test`` es una declaracion de primer nivel: el runner ejecuta su cuerpo
-(``--test``); la compilacion normal solo lo valida. El cuerpo COMPRUEBA con
-``expect``: al menos uno (PAR029), o la prueba pasaria sin haber mirado nada.
-
-``expect`` solo vale dentro del cuerpo de un ``test`` (tambien en sus bloques
-anidados), como ``break`` solo vale dentro de un bucle: fuera es PAR005. No
-vale en las clausulas ``errfinally``/``finally``: esas corren cuando la prueba
-ya termino. Su bloque es opcional: lo normal es que el camino de exito sea la
-sentencia siguiente.
-
-``errfinally`` corre solo si la prueba fallo; ``finally``, siempre y despues.
-De una clausula no se sale con ``return``/``break`` (PAR027), como del
-``finally`` de un ``try``.
+Errores: un ``test`` sin ``expect`` es ``PAR029``; un ``expect`` fuera del
+cuerpo de un ``test`` (también en sus cláusulas) ``PAR005``; salir de una
+cláusula con un salto ``PAR027``.
 """
 
 from __future__ import annotations
@@ -62,9 +52,8 @@ def parse_test_decl(cursor: Cursor, ctx: ParserContext) -> ast.TestDecl:
     cursor.match(TokenType.SEMICOLON)  # ';' opcional tras la prueba completa
 
     if expects == 0:
-        # se ANOTA, no se lanza: la prueba esta bien formada y se queda en el
-        # arbol; lanzarlo la descartaba entera y dejaba su ';' final suelto
-        # (un PAR012 en cascada)
+        # se anota, no se lanza: la prueba está bien formada y se queda en el
+        # árbol (descartarla dejaría su ';' suelto)
         ctx.errors.append(ParseError.TestWithoutExpectError(
             f"la prueba \"{name}\" no tiene ningun 'expect': no comprueba nada y "
             "pasaria siempre. Escribe al menos un 'expect (condicion);'",
@@ -75,8 +64,7 @@ def parse_test_decl(cursor: Cursor, ctx: ParserContext) -> ast.TestDecl:
 
 
 def _clausula(cursor: Cursor, ctx: ParserContext, clase: TokenType):
-    """El bloque de ``errfinally``/``finally`` si esta, o ``None``. De el no se
-    sale con un salto (misma regla que el ``finally`` de un ``try``)."""
+    """El bloque de ``errfinally``/``finally`` si está, o ``None``; de él no se sale con un salto."""
     if not cursor.match(clase):
         return None
     ctx.finally_loops.append(ctx.loop_depth)
@@ -89,8 +77,7 @@ def _clausula(cursor: Cursor, ctx: ParserContext, clase: TokenType):
 def parse_expect_stmt(cursor: Cursor, ctx: ParserContext) -> ast.ExpectStmt:
     tok = cursor.expect(TokenType.EXPECT)
     if not ctx.in_test and ctx.lambda_hides_test:
-        # A03: el 'expect' esta escrito dentro de un 'test', pero en una
-        # lambda, que es una funcion aparte y corta el 'test' de fuera
+        # el 'expect' está en una lambda, que corta el 'test' de fuera
         raise ParseError.InvalidStatementError(
             "'expect' dentro de una lambda no llega al 'test' de fuera: la "
             "lambda es una funcion aparte y corta el 'test'. Calcula el "
@@ -121,9 +108,7 @@ def parse_expect_stmt(cursor: Cursor, ctx: ParserContext) -> ast.ExpectStmt:
 
 
 def _texto(tokens) -> str:
-    """La condicion como se escribio, a partir de sus tokens: los que estaban
-    pegados siguen pegados y los separados (o en otra linea) quedan con UN
-    espacio. Es lo que cita el mensaje de un ``expect`` que falla."""
+    """La condición como se escribió, a partir de sus tokens (los separados quedan con un espacio)."""
     partes = []
     anterior = None
     for t in tokens:

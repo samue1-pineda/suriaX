@@ -1,3 +1,5 @@
+"""Errores de la emisión del HIR (``HIR0xx``)."""
+
 from __future__ import annotations
 
 from typing import Any, Optional
@@ -9,13 +11,7 @@ except ImportError:  # pragma: no cover - compatibility for direct execution
 
 
 class HIRError(CompilerError):
-    """Base para todos los errores del HIR.
-
-    El HIR es el puente entre el frontend de Python y el backend de C++/LLVM.
-    Como está basado en un modelo intermedio y, en esta propuesta, en protobuf,
-    los errores deben ser muy explícitos: fallos en la construcción del mensaje,
-    conversiones incompatibles, datos faltantes o incompatibilidades de esquema.
-    """
+    """Base de los errores del HIR (fase ``hir``)."""
 
     def __init__(
         self,

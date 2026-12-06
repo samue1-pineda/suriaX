@@ -1,15 +1,9 @@
 """``type_service.owns_resources``: qué tipos tienen una obligación de destrucción.
 
-Es la noción central del modelo de memoria (ownership + drop + arenas) y la
-precondición del drop automático: sin esta pregunta, el compilador no puede
-saber qué destruir al cerrar un ámbito — tendría que invocar un destructor
-sobre todo, o sobre nada.
-
-Lo que se fija aquí son las tres reglas y sus consecuencias. La primera —que
-un ``ptr`` no posee— no es solo semántica: es lo que hace que la recursión
-TERMINE, porque los tipos recursivos del lenguaje se cierran a través de
-punteros. Si alguien la relaja, estos tests se cuelgan antes de fallar, y por
-eso hay uno con reloj.
+Es la precondición del drop automático. La regla 1 (un ``ptr`` no posee) es
+también la que hace que la recursión TERMINE, porque los tipos recursivos se
+cierran a través de punteros: si alguien la relaja, estas pruebas se cuelgan,
+y por eso hay una con reloj.
 """
 
 from __future__ import annotations
@@ -110,10 +104,9 @@ def test_un_puntero_a_un_tipo_que_posee_no_posee():
 
 def test_un_campo_puntero_a_un_dueno_posee():
     """Regla 4: un ``R ptr`` en un CAMPO es el bloque de ``mem`` del struct
-    (como el buffer de un ``std::vector``), y posee si ``R`` posee. Asi
-    ``Vector<R>`` posee y se destruye con sus elementos. El costo, aceptado:
-    un campo que solo presta tambien cuenta, y copiar el struct pide
-    ``move``."""
+    (como el buffer de un ``std::vector``), y posee si ``R`` posee: así
+    ``Vector<R>`` se destruye con sus elementos, a costa de que copiar el
+    struct pida ``move``."""
     assert _posee("Vista") is True
 
 
@@ -158,13 +151,9 @@ def test_un_tipo_recursivo_por_puntero_termina():
 
 
 def test_un_struct_que_se_contiene_por_valor_no_cuelga():
-    """Un tipo de tamaño infinito ya lo rechaza el frontend (``SEM026``), pero
-    este predicado tiene que sobrevivir igual: corre sobre el AST del programa
-    aunque haya diagnósticos, y colgarse sería peor que equivocarse.
-
-    Se construye el ciclo a mano, saltándose el análisis, para probar el
-    guardia y no el rechazo — el rechazo tiene su propio test.
-    """
+    """El frontend ya rechaza un tipo de tamaño infinito (``SEM026``), pero el
+    predicado corre aunque haya diagnósticos: se construye el ciclo a mano
+    para probar el guardia."""
     from compiler.sema.symbol_table import Symbol, SymbolKind
     from compiler.syntax.types_ast import nominal
 
@@ -174,8 +163,7 @@ def test_un_struct_que_se_contiene_por_valor_no_cuelga():
     ciclo.members["yo"] = Symbol(name="yo", kind=SymbolKind.FIELD, ln=1, col=1,
                                  type=nominal("Ciclo"))
     tabla.global_scope.define_type(ciclo)
-    # con un tiempo limite portable (antes 'signal.alarm': solo POSIX, y en
-    # Windows la prueba fallaba siempre sin llegar a probar nada)
+    # con un tiempo límite portable ('signal.alarm' es solo POSIX)
     from helpers import run_with_timeout
     assert run_with_timeout(
         lambda: _posee("Ciclo", tabla), 5,

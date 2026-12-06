@@ -20,15 +20,11 @@ class BoundCheckingMixin:
 
     def _check_type_bounds(self, symbol: Symbol, args, ln: int,
                            col: int) -> None:
-        """Las cotas de un TIPO generico usado en una anotacion o un literal
-        (lo llama ``TypeBinder``): ``Arbol<Punto, int>`` con ``Arbol<K: Ord,
-        V>`` es un error ahi mismo, no al usar el arbol."""
+        """Las cotas de un tipo genérico usado en una anotación o un literal
+        (``Arbol<Punto, int>`` con ``Arbol<K: Ord, V>``); lo llama ``TypeBinder``."""
         declared = dict(symbol.type_bounds)
-        # dentro de una FUNCION (su cuerpo o su firma), 'Ord' y 'Hash' que el
-        # parametro no promete se comprueban POR INSTANCIA, como al llamar a
-        # una funcion acotada (decision del mantenedor, A06). En la
-        # declaracion de un struct o un enum no hay instancia de funcion que
-        # lo decida: ahi sigue siendo SEM043.
+        # en una función, 'Ord' y 'Hash' no prometidos se comprueban por
+        # instancia; en un struct o enum no hay instancia: SEM043
         fn = self.ctx.current_fn or self._signature_fn
         for param, arg in zip(symbol.type_params, args):
             for ref in declared.get(param, ()):
@@ -59,15 +55,12 @@ class BoundCheckingMixin:
 
     def _check_bounds(self, symbol: Symbol, mapa: dict, node, name: str,
                       origins: dict) -> None:
-        """Las cotas de un GENERICO instanciado en una llamada, DESPUES de
-        ligar (o deducir) sus argumentos de tipo. ``origins`` dice de donde
-        salio cada uno que se dedujo ('el argumento 2', 'el receptor').
+        """Las cotas de un genérico instanciado en una llamada, con sus
+        argumentos de tipo ya ligados. ``origins`` dice de dónde salió cada
+        uno que se dedujo.
 
-        Un argumento que es un parametro de tipo del llamador cumple lo que
-        el llamador promete. Si no lo promete, ``Ord`` y ``Hash`` pasan a su
-        comprobacion POR INSTANCIA (lo de siempre sin cota: un generico sin
-        cota que ordena su ``T`` se sigue comprobando en cada instancia); lo
-        demas es ``SEM043`` aqui, porque no hay instancia que lo arregle.
+        Un parámetro de tipo del llamador que no promete ``Ord``/``Hash``
+        pasa a la comprobación por instancia; lo demás es ``SEM043``.
         """
         if not symbol.type_bounds or not mapa:
             return
@@ -108,15 +101,11 @@ class BoundCheckingMixin:
 
     def _call_on_bounded_param(self, node: ast.Call, callee: ast.MemberAccess,
                                obj_type: Type, arg_types: list):
-        """``x.metodo(...)`` con ``x: T`` (o ``T ptr``) y ``T`` con cotas.
+        """``x.metodo(...)`` con ``x: T`` y ``T`` acotado: se comprueba contra
+        la firma del trait y se anota un ``HookRef`` cuyo dueño es ``T``.
 
-        Lo que prometen las cotas se puede pedir: el ``print`` de ``Print`` y
-        cada metodo de un trait (dunder o de ``@impl``), comprobado aqui, en
-        la DEFINICION, con la firma del trait (``self`` -> ``T``). Quien lo
-        ejecuta lo despacha por el tipo que ``T`` tenga en esa instancia; el
-        HIR lo dice con un ``HookRef`` cuyo dueño es el parametro (``T``),
-        igual que ``hash(x)``. Devuelve ``_NOT_BOUND`` si ninguna cota lo
-        promete (entonces es ``SEM043``, como sin cota)."""
+        Devuelve ``_NOT_BOUND`` si ninguna cota lo promete.
+        """
         param = _core(obj_type).name
         member = callee.member
         if member == "print" and not node.args \

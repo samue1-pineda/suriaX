@@ -42,11 +42,8 @@ class GlobalUsedTooEarlyError(SemanticError):
 
     El nivel superior se ejecuta en el orden en que se escribe. Al iniciar
     ``var int a = b + 1;``, una ``b`` declarada después todavía no tiene
-    valor: compilaba y era ``RT006`` al ejecutar ("'b' no está ligado"), lejos
-    de la causa y en cada programa que la usara. Es la misma regla que en C y
-    en Python (en C, ni siquiera se puede nombrar algo antes de declararlo).
-    Una función sí puede usar una global declarada después: cuando se la
-    llama, el nivel superior ya terminó.
+    valor. Una función sí puede usar una global declarada después: cuando se
+    la llama, el nivel superior ya terminó.
 
     Se ve el uso DIRECTO. Una función llamada desde el valor inicial que lee
     una global posterior sigue siendo ``RT006``: decidirlo exigiría saber qué

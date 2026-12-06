@@ -1,10 +1,8 @@
-"""fuzz/pointer_stress — pruebas EXTREMAS de punteros y del backend de memoria.
+"""Pruebas extremas de punteros y del backend de memoria nativo (``memory_c``).
 
-Martilla el core C++ (``memory_c``) a escala y con casos adversariales
-(use-after-move/free, doble move/free, handle inválido), y ejercita cadenas de
-punteros profundas de punta a punta, comparando el backend nativo con el de
-Python (differential a escala). Si el ``.so`` no está compilado, los tests que
-dependen del nativo se saltan.
+Escala y casos adversariales sobre el core C++, y cadenas de punteros
+profundas comparadas entre el backend nativo y el de Python. Sin el módulo
+nativo construido, esas pruebas se omiten.
 """
 
 from __future__ import annotations
@@ -19,11 +17,7 @@ from runtime.interpreter.memory import native  # noqa: E402
 
 
 def _exigir_nativo() -> None:
-    """Omite la prueba (visible, con la causa) si ``memory_c`` no cargó.
-
-    Antes era ``if not native.AVAILABLE: return``: la prueba "pasaba" sin
-    ejecutar nada, en esta máquina y en la CI, que no construye el módulo.
-    """
+    """Omite la prueba (visible, con la causa) si ``memory_c`` no cargó."""
     if not native.AVAILABLE:
         omitir(f"el módulo nativo 'memory_c' no cargó ({native.LOAD_ERROR}); "
                "constrúyelo con: cmake -S . -B build && "
@@ -143,8 +137,7 @@ def _prog_lines(src: str, native_flag: str) -> list:
 
 
 def test_cadena_de_punteros_profunda_differential():
-    """200 nodos encadenados por '&', recorridos por puntero: suma 0..199 =
-    19900, idéntico en el backend nativo y en el de Python."""
+    """Suma 0..199 = 19900, idéntica en el backend nativo y en el de Python."""
     src = _chain_program(200)
     py = _prog_lines(src, "0")
     assert "19900" in py, py

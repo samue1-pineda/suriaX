@@ -1,16 +1,7 @@
-"""La línea de comandos del compilador: pedir, mostrar y devolver un código.
+"""La línea de comandos: qué se pide (``args``), cómo se ve (``report``) y con qué código termina.
 
-Es la mitad que NO es el compilador. Aquí se decide qué se pide (``argparse``),
-cómo se ve (``report``) y con qué código termina el proceso; el trabajo lo
-hace :mod:`driver`, que no sabe que existe una terminal.
-
-La frontera importa por suriniX: ``suri run --args`` será otro consumidor del
-MISMO driver, con su propio parser y su propia presentación. Que hoy la CLI
-sea el único no debe hacerla la dueña — por eso la compilación no pasa por
-aquí, solo su presentación.
-
-    cli/args.py    la definición de las banderas
-    cli/report.py  cómo se imprime (hechos a stdout, diagnósticos a stderr)
+El trabajo lo hace :mod:`compiler.driver`, que no sabe que existe una
+terminal. Ver ``docs/source/internals/driver.md``.
 """
 
 from __future__ import annotations
@@ -63,8 +54,7 @@ def _cmd_stage(source: str, stage: str, *, from_stdin: bool) -> int:
 def _cmd_diagnostics(source: str, *, from_stdin: bool) -> int:
     payload = driver_inspect.emit_diagnostics(source, from_stdin=from_stdin)
     print(json.dumps(payload, ensure_ascii=False))
-    # exit 0 aunque haya diagnosticos: el cliente los lee del JSON, no del
-    # codigo de salida (distingue 'compilo con errores' de 'el proceso fallo').
+    # exit 0 aunque haya diagnósticos: van en el JSON, no en el código de salida
     return EXIT_OK
 
 
@@ -75,19 +65,14 @@ def _cmd_index(source: str, *, from_stdin: bool) -> int:
 
 
 def _cmd_compile(args) -> int:
-    """Compilar y —si el target lo pide— ejecutar.
-
-    El orden es el que hace legible la salida: primero todo lo que dijo la
-    compilación, luego lo que imprima el programa. Es una decisión de la CLI,
-    no del pipeline: por eso ``compile_source`` deja ``should_run`` puesto y
-    no lanza nada por su cuenta.
-    """
+    """Compila y, si el target lo pide, ejecuta: primero sale todo lo de la
+    compilación y después lo que imprima el programa."""
     options = CompileOptions(
         emit_ast_json=args.emit_ast_json, emit_tokens=args.emit_tokens,
         emit_hir=args.emit_hir, hir_pretty=args.hir_pretty,
         dump_symbols=args.dump_symbols, hir_text=args.hir_text,
         hir_schema=args.hir_schema,
-        # '--test' ejecuta (las pruebas), y siempre en el interprete
+        # '--test' ejecuta las pruebas, siempre en el intérprete
         run="interpreter" if args.pruebas else args.run, debug=args.debug,
         collect_times=args.show_times or args.debug,
         trace_exec=args.trace_exec, trace_memory=args.trace_memory,
@@ -116,17 +101,14 @@ def _cmd_compile(args) -> int:
 
 
 def main(argv: list[str]) -> int:
-    """Punto de entrada de la línea de comandos.
+    """Punto de entrada de la línea de comandos; devuelve el código de salida.
 
-    Un fallo DEL COMPILADOR no sale como traceback suelto con exit 1 (que se
-    lee "tu programa tiene errores"): se muestra al estilo de Python —traza
-    de la excepción original, y luego código, fase y archivo— y el proceso
-    termina con ``EXIT_INTERNAL_ERROR`` (6).
+    Un fallo del compilador se muestra al estilo de Python (traza original y
+    luego código, fase y archivo) y termina con ``EXIT_INTERNAL_ERROR`` (6).
     """
     parser = build_parser()
-    # 'suri prog.srcx -- a b c': lo que va después del primer '--' es del
-    # PROGRAMA, no del compilador. Se separa antes de parsear para que una
-    # bandera del programa ('-- --verbose') no la interprete argparse.
+    # lo que va tras el primer '--' es del programa: se separa antes de que
+    # argparse lo interprete
     propios, del_programa = _separar_argumentos(argv[1:])
     args = parser.parse_args(normalizar_run(propios))
     args.argumentos_del_programa = del_programa
@@ -136,8 +118,7 @@ def main(argv: list[str]) -> int:
         print(ice.render(), file=sys.stderr)
         return EXIT_INTERNAL_ERROR
     except Exception as exc:  # noqa: BLE001 - se reporta como ICE, nunca se traga
-        # un fallo fuera del driver (un comando de consulta, el formato de la
-        # salida): la fase es el comando que se estaba atendiendo.
+        # fallo fuera del driver: la fase es el comando que se atendía
         ice = InternalCompilerError.desde(exc, phase=_comando(args),
                                           file=args.source)
         print(ice.render(), file=sys.stderr)
@@ -147,10 +128,8 @@ def main(argv: list[str]) -> int:
 def normalizar_run(argv: list[str]) -> list[str]:
     """'--run compiler' -> '--run=compiler', y '--run' solo -> '--run='.
 
-    '--run' lleva un valor OPCIONAL, y con argparse eso se come lo que venga
-    detras: 'suri --run prog.srcx' tomaria 'prog.srcx' por el motor. Aqui
-    solo se juntan los dos valores que existen; cualquier otra cosa queda
-    como estaba.
+    '--run' lleva un valor opcional y argparse se comería lo que venga detrás
+    ('suri --run prog.srcx'); solo se juntan los motores que existen.
     """
     salida: list[str] = []
     i = 0
@@ -189,22 +168,19 @@ def _despachar(parser, args) -> int:
     if args.emit_lang_info:
         return _cmd_lang_info()
     if args.dap:
-        # el depurador no conoce a la terminal: la CLI le entrega quien
-        # entiende sus banderas.
+        # el depurador no conoce la terminal: la CLI le da quien lee sus banderas
         from runtime.interpreter import dap
         from .depurar import banderas
         return dap.main(lee_banderas=banderas)
     if args.lsp:
-        # el servidor de lenguaje es tooling (tooling/lsp), no compilador:
-        # importa los canales del driver, y el driver no sabe que existe
+        # el servidor de lenguaje es tooling: usa los canales del driver
         from tooling import lsp
         return lsp.main()
     if args.check:
         return compilerconfig._print_report()
     if args.init_config:
         return _cmd_init_config()
-    # el descubrimiento se ancla al proyecto, no a un archivo: se puede pedir
-    # sin fuente (raiz = CWD), como '--check'.
+    # se ancla al proyecto: sin fuente, la raíz es el CWD
     if args.emit_extensions:
         return _cmd_extensions(args.source)
     if not args.source:

@@ -10,14 +10,11 @@ from .base import Expression, TypeExpr
 
 @dataclass(slots=True)
 class StructLiteral(Expression):
-    """``T{ campo: expr, ... }`` -- instancia un struct nominal ``T``.
+    """``T{ campo: expr, ... }``: el valor de un struct nominal ``T``.
 
-    Unica forma NATIVA de construir un valor de struct (sin ``alloc``):
-    produce el valor; ``&literal_en_una_var`` da el puntero.
-    ``field_names`` y ``values`` son listas PARALELAS (mismo indice = mismo
-    campo), en el orden escrito. Listas paralelas y no ``[(str, Expr)]``
-    para que ``include/ast_walk`` recorra las expresiones (las tuplas serian
-    hojas y sus valores no se anotarian/validarian)."""
+    ``field_names`` y ``values`` son listas paralelas en el orden escrito
+    (no pares, que ``ast_walk`` trataría como hojas).
+    """
     type_name: str
     field_names: List[str] = field(default_factory=list)
     values: List[Expression] = field(default_factory=list)
@@ -36,16 +33,10 @@ class StructLiteral(Expression):
 
 @dataclass(slots=True)
 class CastExpr(Expression):
-    """``cast<T>(expr)`` -- conversion EXPLICITA de tipo.
+    """``cast<T>(expr)``: la conversión explícita de tipo.
 
-    Es la unica forma nativa que usa la posicion de argumentos de tipo
-    ``<...>`` (``grammar/types.parse_type_args``); las librerias podran usar
-    la misma posicion para genericos (``vec<int>``) a futuro.
-
-    Nativamente convierte entre primitivos numericos; hacia un tipo NOMINAL
-    despacha al hook ``__cast__`` del tipo destino (``semantic/hooks/``).
-    Sin coerciones implicitas en el lenguaje: todo cambio de tipo pasa por
-    aqui (``int8 b = cast<int8>(10);``).
+    Entre primitivos numéricos es nativa; hacia un nominal despacha al
+    ``__cast__`` del tipo destino.
     """
     type: TypeExpr
     value: Expression
@@ -63,12 +54,11 @@ class CastExpr(Expression):
 
 @dataclass(slots=True)
 class SizeofExpr(Expression):
-    """``sizeof(X)`` -- el tamano de un TIPO, o el del tipo de un VALOR.
+    """``sizeof(X)``: el tamaño de un tipo o del tipo de un valor.
 
-    ``X`` se escribe en posicion de tipo, asi que sintacticamente siempre es
-    un ``TypeExpr``; que ``sizeof(a)`` mida "el tipo de la variable a" lo
-    decide la Semantica, que es la unica que sabe si ese nombre esta en el
-    namespace de tipos o en el de valores."""
+    ``X`` siempre se analiza como ``TypeExpr``; si nombra un valor lo decide
+    la semántica.
+    """
     type: TypeExpr
     restype: Optional[Type] = None
     medido: Optional[Type] = None
@@ -81,16 +71,9 @@ class SizeofExpr(Expression):
 
 @dataclass(slots=True)
 class MoveExpr(Expression):
-    """``move x`` en posicion de EXPRESION: transfiere y DEVUELVE el valor.
+    """``move x`` como expresión: transfiere el valor y lo devuelve (``consumir(move b)``).
 
-    Es la forma con la que el modelo de memoria se escribe de verdad
-    (``var Buffer b = move origen;``, ``consumir(move b)``): sin ella no habia
-    manera de ligar un valor que POSEE recursos a otro nombre, porque ligarlo
-    a secas deja dos duenos del mismo recurso y su destructor corre dos veces.
-    La documentacion la usaba desde el principio; el parser no la tenia.
-
-    ``MoveStmt`` sigue existiendo para la forma de sentencia (``move x;``),
-    que invalida sin llevarse el valor a ningun sitio.
+    La forma de sentencia ``move x;`` es ``MoveStmt``.
     """
     operand: Expression
     restype: Optional[Type] = None

@@ -8,48 +8,43 @@ from typing import Dict, Optional, Tuple
 from ..symbol_table import Scope, Symbol, SymbolKind
 
 
-# los tres SymbolKind que nombran un TIPO utilizable en una anotacion.
-# 'TYPE' es el tipo nominal opaco de una libreria ('const type int8;'): para
-# el consumidor es indistinguible de un struct — de eso se trata.
+#: los SymbolKind que nombran un tipo utilizable en una anotación
 _TYPE_KINDS = frozenset({SymbolKind.STRUCT, SymbolKind.ENUM, SymbolKind.TYPE})
 
 
 class TypeLookup(Enum):
-    """Resultado de :func:`lookup_type_path` (por que fallo, no solo si fallo)."""
+    """Resultado de :func:`lookup_type_path`: por qué falló, no solo si falló."""
     OK = auto()
-    NOT_FOUND = auto()    # el nombre (o la raiz del camino) no existe
-    NO_MEMBER = auto()    # el modulo existe pero no publica ese miembro
+    NOT_FOUND = auto()    # el nombre (o la raíz del camino) no existe
+    NO_MEMBER = auto()    # el módulo existe pero no publica ese miembro
     NOT_A_TYPE = auto()   # el miembro existe pero no nombra un tipo
-    OPAQUE = auto()       # viene de una libreria que no se pudo cargar
+    OPAQUE = auto()       # viene de una librería que no se pudo cargar
 
 
 @dataclass(slots=True, frozen=True)
 class TypeLookupResult:
+    """El estado de la búsqueda y, si falló, qué parte y qué había."""
+
     status: TypeLookup
     symbol: Optional[Symbol] = None
-    owner: str = ""      # prefijo que SI resolvio ('dt' en 'dt.uint8')
-    missing: str = ""    # componente que fallo ('uint8')
-    available: Tuple[str, ...] = field(default=())  # tipos que el owner si publica
+    owner: str = ""      # prefijo que sí resolvió ('dt' en 'dt.uint8')
+    missing: str = ""    # componente que falló ('uint8')
+    available: Tuple[str, ...] = field(default=())  # tipos que el owner sí publica
 
 
 def resolve_nominal(name: str, scope: Scope) -> Optional[Symbol]:
-    """Busca ``name`` en el namespace de TIPOS, caminando la cadena de scopes.
+    """Busca el nombre simple ``name`` en el namespace de tipos.
 
-    Solo nombres SIMPLES; para los cualificados (``dt.int8``) usa
-    :func:`lookup_type_path`, que además explica los fallos.
+    Para los calificados (``dt.int8``), :func:`lookup_type_path`.
     """
     return scope.resolve_type(name)
 
 
 def lookup_type_path(name: str, scope: Scope) -> TypeLookupResult:
-    """Resuelve un nombre de tipo, simple (``Punto``) o CUALIFICADO (``dt.int8``).
+    """Resuelve un nombre de tipo, simple (``Punto``) o calificado (``dt.int8``).
 
-    Un nombre cualificado atraviesa el namespace de VALORES en su raíz (un
-    módulo importado es un valor) y luego desciende por ``Symbol.members``,
-    que es un dict plano: cada salto es O(1), sin recorrer scopes.
-
-    Camino rápido: sin puntos —el caso común— no se parte el string ni se
-    construye ninguna lista; es una sola búsqueda en la cadena de scopes.
+    La raíz de uno calificado se busca en el namespace de valores (un
+    módulo importado es un valor) y el resto en ``Symbol.members``.
     """
     if "." not in name:
         symbol = scope.resolve_type(name)
@@ -66,9 +61,7 @@ def lookup_type_path(name: str, scope: Scope) -> TypeLookupResult:
         members = current.members
         if members is None:
             if current.kind is SymbolKind.IMPORT:
-                # import OPACO: la libreria no cargo y ya se reporto una vez.
-                # Callar aqui evita una cascada de errores derivados por cada
-                # uso del modulo (mismo criterio que 'collect.define_import').
+                # la librería no cargó y ya se reportó: no encadenar errores
                 return TypeLookupResult(TypeLookup.OPAQUE)
             return TypeLookupResult(
                 TypeLookup.NO_MEMBER, owner=".".join(parts[:i]), missing=part,
@@ -88,19 +81,11 @@ def lookup_type_path(name: str, scope: Scope) -> TypeLookupResult:
 
 
 def resolve_canonical(name: str, scope: Scope) -> Optional[Symbol]:
-    """El Symbol del tipo cuyo nombre CANONICO es ``name`` (uso interno).
+    """El Symbol del tipo cuyo nombre canónico es ``name``.
 
-    Los tipos viajan canonicos ('caja.Caja': el alias con que la libreria se
-    EXPORTA), pero el consumidor la importo quiza con otro alias
-    (``#import cont.caja as cj``). Buscar 'caja.Caja' como ruta tomaba 'caja'
-    por un alias de import que ahi no existe, y la pregunta del compilador
-    se respondia mal en silencio: un ``Caja<R>`` de libreria "no poseia nada"
-    y el destructor de su ``R`` no corria nunca.
-
-    NO sirve para resolver lo que ESCRIBE el usuario (eso es
-    :func:`lookup_type_path`): alli un alias no importado tiene que seguir
-    siendo un error. Esto es para las preguntas internas —¿posee?, ¿es un
-    enum?— sobre tipos que ya estan resueltos.
+    Para preguntas internas sobre tipos ya resueltos, que pueden venir de
+    una librería importada con otro alias. Lo que escribe el usuario se
+    resuelve con :func:`lookup_type_path`.
     """
     symbol = scope.resolve_type(name)
     if symbol is not None:
@@ -124,7 +109,7 @@ def resolve_canonical(name: str, scope: Scope) -> Optional[Symbol]:
 
 def _type_by_canonical(members: Dict[str, Symbol], name: str,
                        vistos: set) -> Optional[Symbol]:
-    """Busca en los exports de una libreria (y de sus submodulos)."""
+    """Busca en los exports de una librería (y de sus submódulos)."""
     for m in members.values():
         if id(m) in vistos:
             continue

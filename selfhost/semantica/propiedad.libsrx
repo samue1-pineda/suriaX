@@ -1,26 +1,10 @@
-/- semantica.propiedad — quién POSEE qué, y qué se destruye
-   (`compiler/.../semantic/type_service.py: owns_resources` y
-   `scope_resolver.py: _aplanar_drops`, `_destructor_de`).
-
- Las reglas de la V0, en el mismo orden (ver `selfhost/hir/contrato.md`, sección 6):
-
- 1. un `ptr T` NO posee: es un préstamo;
- 2. un tipo nominal con `__free__` posee;
- 3. un `struct` posee si posee algún campo por valor;
- 4. un CAMPO `R ptr` posee si `R` posee (el bloque es del struct);
- 5. un `enum` posee si posee el payload de alguna variante (un payload
-    puntero no: la regla 4 es solo de campos).
-
- `T?` y `error T` poseen si lo envuelto posee. Los primitivos nunca.
-
- Un struct GENÉRICO posee según su instancia: sus campos se miran ya
- sustituidos (`Caja<R>` posee si `R` posee; `Caja<int>` no). Un parámetro
- de tipo solo (`T`) no posee: dentro de un genérico, lo que decide su
- destrucción es la instancia, y se destruye POR SU TIPO (`aplana`).
-
- Un tipo que se contiene a sí mismo por valor no debería existir, pero esta
- pasada no es quien lo rechaza: `vistos` evita colgarse, como en la V0.
--/
+// semantica.propiedad: quién posee qué y qué se destruye, con las reglas de la V0:
+//
+//  1. un `ptr T` no posee: es un préstamo;
+//  2. un tipo nominal con `__free__` posee;
+//  3. un `struct` posee si posee algún campo por valor (en un genérico, ya sustituido);
+//  4. un campo `R ptr` posee si `R` posee (el bloque es del struct);
+//  5. un `enum` posee si posee el payload de alguna variante.
 
 #import semantica.tipos as tip
 #import semantica.simbolos as sim

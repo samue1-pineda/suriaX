@@ -108,11 +108,9 @@ def test_una_firma_que_no_es_del_lenguaje_se_reporta():
 
 
 def test_un_nombre_desconocido_es_un_tipo_NOMINAL_valido():
-    """Matiz que conviene tener escrito: la gramática acepta cualquier
-    identificador como tipo nominal, así que una firma que dice 'Entero' no
-    se rechaza aquí — se rechaza cuando el .srcx intente implementarla, donde
-    'Entero' no existe. El error sale con posición en el fuente, que es donde
-    el usuario puede arreglarlo."""
+    """La gramática acepta cualquier identificador como tipo nominal: una firma
+    que dice 'Entero' se rechaza cuando el .srcx intenta implementarla, con
+    posición en el fuente."""
     from compiler.sema.extensions import build_vocabulary
 
     specs, problemas = build_vocabulary(
@@ -173,8 +171,7 @@ def test_sin_la_extension_el_mismo_programa_no_compila():
 
 
 def test_la_clave_del_registro_distingue_dos_hooks_del_mismo_tipo():
-    """Lo que la clave (dueño, kind) hacía imposible: dos hooks de usuario
-    sobre el mismo tipo."""
+    """Dos hooks de usuario sobre el mismo tipo."""
     decls = (_declaracion(),
              _declaracion(name="__drag__", params=("Body ptr mutable",),
                           func="drag"))

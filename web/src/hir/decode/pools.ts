@@ -44,7 +44,7 @@ export function scanHeader(bytes: Uint8Array): { version: number; pool: (Type | 
 export function pooledType(id: number): Type | null {
   if (pools.v1 !== null) throw mixedSchemas("un índice de tipo");
   if (id <= 0 || id >= pools.type.length) return null;
-  return pools.type[id];
+  return pools.type[id] ?? null;
 }
 
 /**

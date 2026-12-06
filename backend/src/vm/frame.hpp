@@ -25,18 +25,16 @@
 
 namespace suriax::mir::vm {
 
-// Profundidad maxima de llamadas. Una recursion sin caso base agotaria la
-// pila del PROCESO y se llevaria por delante al que ejecuta; con un limite
-// se convierte en un error con posicion, que es lo que hace el interprete.
+// Profundidad maxima de llamadas: una recursion sin caso base da un error con
+// posicion en vez de agotar la pila del proceso.
 inline constexpr std::size_t kMaxDepth = 4096;
-// Un marco: los slots del programa y los registros virtuales del MIR. Dos
-// vectores planos y no un mapa — los indices son densos y consecutivos, que
-// es justo la propiedad por la que el MIR usa registros numerados.
+// Un marco: los slots del programa y los registros virtuales del MIR, en dos
+// vectores planos (los indices son densos).
 struct Frame {
     std::vector<Value> slots;
     std::vector<Value> regs;
-    // un byte por slot, solo si la funcion mueve o libera algun local:
-    // 0 vivo, 1 movido, 2 liberado (el 'CellState' del interprete)
+    // Un byte por slot, solo si la funcion mueve o libera algun local:
+    // 0 vivo, 1 movido, 2 liberado (el 'CellState' del interprete).
     std::vector<std::uint8_t> estado;
     const Function* fn = nullptr;
 };

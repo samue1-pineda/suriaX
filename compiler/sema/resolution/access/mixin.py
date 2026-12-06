@@ -1,4 +1,4 @@
-"""Acceso a nombres, direcciones, índices y miembros. La clase que compone los sub-mixins de este paquete."""
+"""``AccessMixin``: compone los mixins de ``access/`` en una base de ``ScopeResolver``."""
 
 from __future__ import annotations
 

@@ -1,10 +1,8 @@
-"""HTIMS: escaneo estático de las declaraciones en Python
+"""Escaneo estático de las declaraciones HTIMS en Python
 (``compiler/htims/declarations/``).
 
-El test que MANDA en este archivo es
-:func:`test_escanear_no_ejecuta_el_archivo`: la garantía de que compilar un
-``.srcx`` no corre el ``.py`` de nadie. Todo lo demás (firmas, códigos de
-error) es la validación que se apoya en esa garantía.
+La prueba que manda es :func:`test_escanear_no_ejecuta_el_archivo`: compilar
+un ``.srcx`` no corre el ``.py`` de nadie.
 """
 
 from __future__ import annotations
@@ -52,11 +50,8 @@ def gravity(body, dt):
 # --------------------------------------------------------------------------- #
 
 def test_escanear_no_ejecuta_el_archivo():
-    """Un ``.py`` que escribe en disco al importarse NO escribe nada.
-
-    Si este test falla, el compilador estaría ejecutando código arbitrario
-    del proyecto en cada compilación.
-    """
+    """Si falla, el compilador estaría ejecutando código arbitrario del
+    proyecto en cada compilación."""
     with tempfile.TemporaryDirectory(prefix="suriax-exec-") as tmp:
         testigo = os.path.join(tmp, "EJECUTADO")
         path = os.path.join(tmp, "malicioso.py")

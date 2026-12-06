@@ -1,17 +1,9 @@
 """``type T;`` dentro de una función: existe, respeta su scope y sombrea bien.
 
-Antes no lo registraba nadie. ``collect`` (pasada 1) solo recorre el nivel
-superior, y la validación de tipos nominales era una pasada PLANA que corría
-ANTES de que se abriera ningún scope: un ``type`` declarado aquí dentro se
-descartaba en silencio y el fallo salía lejos, como un ``AST005`` en el
-primer uso.
-
-Al fundir esa pasada dentro de ``scope_resolver`` la validación pasó a ver el
-scope, y con ella llegó un riesgo nuevo que estos tests vigilan: la caché de
-nombres del binder. Cuando el recorrido era plano, un nombre resolvía siempre
-a lo mismo y cachearlo de por vida era correcto; con scopes, un tipo local
-puede sombrear a uno global y recordar el primero daría el tipo EQUIVOCADO
-—el programa compilaría, mal—.
+La validación de tipos nominales corre con scopes, así que la caché de
+nombres del binder tiene que invalidarse: un tipo local puede sombrear a uno
+global, y recordar el primero daría el tipo EQUIVOCADO (el programa
+compilaría, mal).
 """
 
 from __future__ import annotations

@@ -33,15 +33,7 @@ class StructDecl(Declaration):
 
 @dataclass(slots=True)
 class EnumItem(ASTNode):
-    """Una variante de un ``enum``.
-
-    Dos formas, excluyentes entre si:
-
-    * ``ROJO`` / ``ROJO = 5`` -- variante UNIDAD, un entero (estilo C).
-    * ``Literal(int)`` -- variante con PAYLOAD: lleva valores propios, y
-      entonces el enum es un tipo SUMA ("es una de estas formas") en vez de
-      un conjunto de enteros con nombre.
-    """
+    """Una variante de un ``enum``: unidad (``ROJO``, ``ROJO = 5``) o con payload (``Literal(int)``)."""
     name: str
     value: Optional[Expression] = None
     payload: List["TypeExpr"] = field(default_factory=list)
@@ -69,14 +61,5 @@ class EnumDecl(Declaration):
 
     @property
     def es_suma(self) -> bool:
-        """¿Alguna variante lleva payload?
-
-        Es lo que separa las dos clases de enum, y la separacion es TOTAL: un
-        enum de solo variantes unidad son enteros con nombre (estilo C, se
-        asignan a ``int`` y se comparan con ``==``); en cuanto UNA variante
-        lleva payload el enum pasa a ser un tipo suma y sus valores dejan de
-        ser enteros — incluidas las variantes unidad, que valen solo su
-        discriminante. Mezclar las dos lecturas dentro del mismo tipo seria lo
-        confuso; elegir por enum no lo es.
-        """
+        """¿Alguna variante lleva payload? Entonces el enum es un tipo suma, no enteros con nombre."""
         return any(item.payload for item in self.items)

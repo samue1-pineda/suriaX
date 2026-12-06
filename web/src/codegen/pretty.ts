@@ -1,21 +1,4 @@
-/**
- * Vista LEGIBLE del WIR: qué va a ejecutar el WebAssembly, escrito para leer.
- *
- * El `.wat` es el artefacto de DEPURACIÓN: dice qué instrucción va después de
- * cuál, que es lo que uno mira cuando sospecha del emisor. Pero para saber
- * *qué hace el programa* obliga a reconstruir mentalmente cada expresión a
- * partir de su post-orden — tres líneas de pila para leer `total = 40 + 2`.
- *
- * Esta vista responde la otra pregunta. Sale del MISMO WIR, así que no es una
- * aproximación: es el mismo árbol que el emisor recorre, impreso con las
- * expresiones en línea. Es el equivalente, para esta IR, de lo que
- * `compiler/hir/pretty/` es para el HIR — y por el mismo motivo: un volcado
- * que sirve para depurar el formato rara vez sirve para leer el programa.
- *
- * Las dos vistas se mantienen juntas a propósito: si el WIR gana una forma
- * nueva, este archivo deja de compilar (el `switch` no tiene `default`) y hay
- * que decidir cómo se lee, en vez de que aparezca en el `.wat` y aquí no.
- */
+// Vista legible del WIR: el mismo árbol que recorre el emisor, con las expresiones en línea.
 
 import {
   WirBinOp,
@@ -81,9 +64,7 @@ function expresion(expr: WirExpr, fn: WirFunc, module: WirModule): string {
       if (primitiva === "__write__") {
         return `escribe(${JSON.stringify(textoDe(expr, module))})`;
       }
-      // '__write_str__(i)' escribe la constante número i: si el índice es
-      // conocido al compilar (lo es siempre que se imprime un literal) se
-      // enseña la cadena, que es lo que el programa dice.
+      // '__write_str__(i)': si el índice se conoce al compilar, se enseña la cadena.
       if (primitiva === "__write_str__") {
         const indice = expr.args[0];
         const texto = indice?.kind === "const"

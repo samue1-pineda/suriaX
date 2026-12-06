@@ -1,11 +1,5 @@
-/- Volcado de tokens: el lexer del bootstrap leyendo un programa de suriaX.
+// volcado: imprime los tokens que el lexer de la V1 da de un programa ('linea:col CLASE lexema').
 
-     suri selfhost/frontend/volcado.srcx
-
- El fuente va escrito aquí para que la demostración no dependa de ningún archivo
- (dos cadenas seguidas se unen, igual que en C o Python). Cada línea de la
- salida es `linea:columna CLASE lexema`, y al final los errores léxicos.
--/
 #from io #import stdp
 #import frontend.tokens as tk
 #import frontend.lexer as lx

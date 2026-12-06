@@ -1,15 +1,5 @@
-/**
- * Lambdas (`LambdaExpr`, campo 27 del `oneof` de `Expr`) y `print(x)` de un
- * primitivo, en el target web.
- *
- * - Una lambda se LEE (su firma, su cuerpo y lo que captura) y se RECHAZA
- *   siempre con `WEB104`, sea cual sea la política: el codegen no sabe
- *   traducirla. Antes de que el lector la conociera llegaba como un nodo sin
- *   variante (`WEB901`, "el .phir está corrupto"), que no decía qué pasaba.
- * - `print(5)` (decisión del mantenedor: `print` escribe un primitivo en todas
- *   partes) el web ya lo traducía como sus `print` del host: aquí se fija que
- *   escribe lo mismo que el intérprete.
- */
+// Lambdas y `print(x)` de un primitivo en el target web: la lambda se lee y se rechaza
+// siempre con `WEB104`; `print(5)` escribe lo mismo que en el intérprete.
 
 import test from "node:test";
 import assert from "node:assert/strict";

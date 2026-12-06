@@ -36,6 +36,6 @@ fijo). Python solo arma la carpeta y llama a la VM.
 
 Las unidades no guardan rutas de la máquina: la ruta de cada librería viaja
 relativa a su raíz (`<stdlib>/...` o relativa al proyecto; ver
-`selfhost/hir/contrato.md`, sección 10.7). La receta arma siempre el mismo proyecto,
+`docs/source/internals/selfhost.md`, "El contrato del HIR", sección 10.7). La receta arma siempre el mismo proyecto,
 así que la semilla sale igual en cualquier carpeta y máquina.
 `test/bootstrap/test_v2.py` lo comprueba (otra carpeta, otra stdlib).

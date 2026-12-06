@@ -1,21 +1,10 @@
-"""Lo compartido por los ``test_libraries_*.py`` (antes un solo archivo,
-``test_libraries.py``, partido por tema). Aqui van los imports, las constantes y los
-helpers; cada modulo de pruebas importa lo que usa.
+"""Lo compartido por los ``test_libraries_*.py``: importar y usar librerías y
+paquetes de punta a punta.
 
-e2e/libraries — importar y USAR librerías y paquetes de punta a punta.
-
-Cubre la capa que va del linker de librerías (``compiler/linker/``) al
-*module linker* del intérprete: resolver el ``#import``, emitir un ``.phir``
-por unidad, ligarlas en una imagen y que ``modulo.funcion(...)`` ejecute el
-cuerpo correcto.
-
-Cada test escribe su propio árbol de proyecto en un temporal
-(``helpers.run_project``), así la suite NO depende del estado real de
-``lib/``: lo que se prueba es el mecanismo, no el contenido de la stdlib.
-
-Nombres de unidad: una unidad se identifica por su nombre CALIFICADO
-(``IO.stdp``), no por el alias suelto del submódulo — es lo que permite que
-dos paquetes publiquen un submódulo homónimo sin pisarse.
+Cada prueba escribe su propio árbol de proyecto en un temporal
+(``helpers.run_project``): se prueba el mecanismo, no el contenido de la
+stdlib. Una unidad se identifica por su nombre calificado (``IO.stdp``), y así
+dos paquetes pueden publicar submódulos homónimos.
 """
 from __future__ import annotations
 

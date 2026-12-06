@@ -10,19 +10,12 @@ from .stmt_bindings import Block
 
 @dataclass(slots=True)
 class TestDecl(Declaration):
-    """``test STRING_LIT block [errfinally block] [finally block]`` -- una
-    prueba con nombre (estilo Zig).
+    """``test STRING_LIT block [errfinally block] [finally block]``: una prueba con nombre.
 
-    Declaracion de primer nivel: el runner de pruebas ejecuta su cuerpo; la
-    compilacion normal lo VALIDA (scope/tipos) pero no lo ejecuta. No es una
-    funcion (no se invoca, no tiene firma): ``name`` es su etiqueta legible.
-
-    El cuerpo comprueba con ``expect`` (:class:`ExpectStmt`): al menos uno, o
-    la prueba no comprueba nada. ``errfinally`` corre SOLO si la prueba fallo
-    (un ``expect`` que no se cumple, un ``throw`` sin atrapar, un error de
-    ejecucion); ``finally``, SIEMPRE, y despues del ``errfinally``. Cada
-    clausula es un bloque con su propio ambito: no ve los locales del cuerpo,
-    que ya murieron (como el ``finally`` de un ``try``)."""
+    La compilación normal la valida pero no la ejecuta. ``errfinally`` corre
+    solo si la prueba falló; ``finally``, siempre y después. Cada cláusula
+    tiene su propio ámbito.
+    """
     name: str
     body: Block
     errfinally: Optional[Block] = None

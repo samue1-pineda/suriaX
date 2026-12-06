@@ -7,10 +7,6 @@ from typing import List, Optional
 from .base import TypeExpr
 
 
-# ============================================================================
-# tipos (sintacticos, sin resolver)
-# ============================================================================
-
 @dataclass(slots=True)
 class PrimitiveTypeExpr(TypeExpr):
     name: str  # 'int' | 'float' | 'bool' | 'char' | 'str' | 'void'
@@ -18,13 +14,7 @@ class PrimitiveTypeExpr(TypeExpr):
 
 @dataclass(slots=True)
 class NominalTypeExpr(TypeExpr):
-    """Tipo definido por el usuario (struct/enum/``type``), sin resolucion.
-
-    ``name`` puede venir CUALIFICADO con puntos (``dt.int8``) cuando el tipo
-    lo publica una libreria importada. El parser solo transporta el nombre
-    completo; recorrer los miembros hasta el simbolo es de la Semantica (ver
-    ``semantic/type_service.lookup_type_path``).
-    """
+    """Tipo definido por el usuario (struct/enum/``type``), sin resolver; ``name`` puede ir cualificado (``dt.int8``)."""
     name: str
     args: List["TypeExpr"] = field(default_factory=list)
     """ARGUMENTOS DE TIPO de un generico (``Vector<int>``). Vacio en un tipo
@@ -34,20 +24,12 @@ class NominalTypeExpr(TypeExpr):
 
 @dataclass(slots=True)
 class MetaTypeExpr(TypeExpr):
-    """El token ``type`` usado como anotacion: el TIPO de un tipo.
-
-    Aparece en las dos posiciones del metatipo: el binding de un
-    ``type_decl`` (``const type int8;``) y el retorno de una funcion que
-    produce tipos (``fn _block_def(int len) -> type``).
-    """
+    """El token ``type`` como anotación: el metatipo (``const type int8;``, ``fn f() -> type``)."""
 
 
 @dataclass(slots=True)
 class PointerTypeExpr(TypeExpr):
-    """``ptr T`` (solo lectura a traves del puntero) o ``ptr mutable T``
-    (permite escribir a traves de el — analogo a const-correctness de C).
-    ``mutable`` califica al PUNTERO, no al binding (los bindings usan
-    ``var``/``const``)."""
+    """``ptr T`` (solo lectura a través del puntero) o ``ptr mutable T``; ``mutable`` califica al puntero, no al binding."""
     inner: TypeExpr
     mutable: bool = False
 
@@ -59,36 +41,21 @@ class NullableTypeExpr(TypeExpr):
 
 @dataclass(slots=True)
 class SelfTypeExpr(TypeExpr):
-    """El placeholder ``self`` en una firma de trait: el tipo que hará
-    ``@impl``. Se escribe como un tipo nominal de nombre ``self`` (no es
-    keyword) y ``typed_ast`` lo resuelve a :data:`include.types_ast.SELF_TYPE`.
-    Solo tiene sentido dentro de un prototipo de trait; usarlo en otra posición
-    es un error semántico."""
+    """El placeholder ``self`` de una firma de trait (un nominal llamado ``self``, no un keyword)."""
 
 
 @dataclass(slots=True)
 class ErrorTypeExpr(TypeExpr):
-    """``error T`` (union "T o error") o ``error`` a secas (solo error).
-
-    Modelo de errores del lenguaje: un binding ``error T`` puede contener un
-    valor de tipo ``T`` O un error propagado. ``try``/``catch`` interceptan
-    la propagacion; ``throw`` la inicia (ver ``ThrowStmt``/``TryStmt``).
-    ``inner`` es ``None`` para ``error`` sin tipo envuelto."""
+    """``error T`` (un ``T`` o un error propagado) o ``error`` a secas (``inner`` ``None``)."""
     inner: Optional[TypeExpr] = None
 
 
 @dataclass(slots=True)
 class FunctionTypeExpr(TypeExpr):
-    """``fn(int, str) -> bool``: el TIPO de una funcion usada como valor.
+    """``fn(int, str) -> bool``: el tipo de una función usada como valor.
 
-    Reusa la palabra ``fn``: en posicion de tipo la sigue un ``(``, y en una
-    declaracion, un nombre (``fn doble(...)``). Esa diferencia de UN token es
-    lo que permite distinguirlas sin retroceder.
-
-    Sin flecha el retorno es ``void``, igual que en una declaracion. Los
-    sufijos que siguen a la flecha son del RETORNO (``fn(int) -> int?``
-    devuelve un ``int?``); una funcion que puede faltar se escribe entre
-    parentesis: ``(fn(int) -> int)?``.
+    Sin flecha el retorno es ``void``; los sufijos tras la flecha son del
+    retorno, así que una función que puede faltar es ``(fn(int) -> int)?``.
     """
     params: List[TypeExpr] = field(default_factory=list)
     ret: Optional[TypeExpr] = None

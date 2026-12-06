@@ -1,10 +1,4 @@
-"""Consultas sobre enums: sus variantes, sus instancias genéricas y la
- conversión de un entero a enum.
-
-Parte de la resolución de scopes: un mixin de
-``resolver.ScopeResolver``, que comparte su estado (``self.ctx``,
-``self.locals``...). Movido sin cambios desde ``scope_resolver.py``.
-"""
+"""Consultas sobre enums: variantes, instancias genéricas y conversión de un entero a enum."""
 
 from __future__ import annotations
 
@@ -22,18 +16,11 @@ class EnumsMixin:
     __slots__ = ()
 
     def _enum_of(self, t: Optional[Type]) -> Optional[Symbol]:
-        """El ``Symbol`` del enum que nombra ``t``, o ``None`` si no lo es.
-
-        El tipo llega de la tabla de simbolos, asi que NO esta canonicalizado:
-        pasa por ``type_service.canonical`` antes de buscar en ninguna tabla.
-        """
+        """El ``Symbol`` del enum que nombra ``t`` (canonicalizándolo antes), o ``None``."""
         if t is None or t.kind is not TypeKind.NOMINAL or not t.name:
             return None
         canonico = type_service.canonical(t, self.ctx.scope)
-        # 'resolve_canonical' y no 'resolve_type': un enum de libreria
-        # importado con otro alias ('geo.figura as fig') viaja como
-        # 'figura.Figura', que el scope del consumidor no tiene registrado.
-        # Sin encontrarlo, el aviso de 'match' no exhaustivo (SEM030) callaba.
+        # un enum importado con otro alias viaja con el nombre de su export
         simbolo = type_service.resolve_canonical(canonico.name, self.ctx.scope)
         if simbolo is None or simbolo.kind is not SymbolKind.ENUM \
                 or not simbolo.members:
@@ -41,14 +28,7 @@ class EnumsMixin:
         return simbolo
 
     def _enum_by_path(self, obj) -> Optional[Symbol]:
-        """El ``enum`` que nombra ``obj``: ``Figura`` (local) o ``fig.Figura``
-        (de una libreria, por la ruta de su import). ``None`` si no es uno.
-
-        Las variantes se nombraban solo con un identificador delante, asi
-        que con un enum de libreria nada funcionaba por su ruta: construir o
-        desestructurar ``fig.Figura.Circulo(r)`` no ligaba ``r`` (SEM001) y el
-        ``match`` no se comprobaba.
-        """
+        """El ``enum`` que nombra ``obj``: ``Figura`` o ``fig.Figura``; ``None`` si no es uno."""
         if isinstance(obj, ast.Identifier):
             simbolo = self.ctx.scope.resolve_type(obj.name)
         elif isinstance(obj, ast.MemberAccess):
@@ -62,12 +42,12 @@ class EnumsMixin:
 
     def _variant_instance(self, variant: Symbol, enum: Optional[Symbol],
                           callee) -> Symbol:
-        """La variante ``variant`` VISTA desde la instancia que escribe
-        ``callee``: ``Res<int, str>.Ok`` construye un ``Res<int, str>`` con un
-        payload ``int``. Para un enum que no es generico es la variante tal
-        cual. Si faltan los argumentos (o la variante se escribe pelada,
-        ``Ok(5)``), SEM027 y una variante de payload desconocido, para no
-        encadenar errores en los argumentos."""
+        """La variante vista desde la instancia que escribe ``callee``
+        (``Res<int, str>.Ok`` tiene payload ``int``).
+
+        Sin argumentos de tipo, SEM027 y payload desconocido, para no
+        encadenar errores.
+        """
         if enum is None:
             enum = self._enum_of_item(variant)
             if enum is None or not enum.type_params:
@@ -96,9 +76,8 @@ class EnumsMixin:
     def _enum_instance(self, enum: Symbol, written,
                        member: str) -> Tuple[Optional[Type], dict]:
         """El tipo que nombra ``written`` (``Res<int, str>``) y su mapa
-        ``parametro -> argumento``. Un enum generico exige sus argumentos
-        escritos (SEM027 si faltan o sobran: sin ellos no se sabe de que
-        ``Res`` se trata, y no se deducen). ``(None, {})`` tras un error."""
+        ``parámetro -> argumento``; los argumentos no se deducen (SEM027).
+        ``(None, {})`` tras un error."""
         written_args = getattr(written, "type_args", None) or []
         if enum.type_params and not written_args:
             self.ctx.error(SemanticError.TypeArityError(
@@ -125,20 +104,10 @@ class EnumsMixin:
 
     def _enum_cast(self, origen: Optional[Type], destino: Optional[Type],
                       node: ast.CastExpr) -> bool:
-        """``cast<int>(TType.PLUS)`` y ``cast<TType>(10)``.
+        """``cast<int>(TType.PLUS)`` y ``cast<TType>(10)`` entre un enum sin
+        payload e ``int``; ``True`` si la conversión es de este tipo.
 
-        Un enum SIN payload es un entero con nombre —lo es en el HIR, en el
-        interprete y en el target web—, asi que convertirlo no cambia el
-        valor: solo se gana o se pierde el nombre. No entra en
-        ``_NATIVE_CASTS`` porque esa tabla va por ``TypeKind`` y un enum es
-        NOMINAL: aceptarlo ahi habria abierto la conversion a cualquier
-        struct.
-
-        De ``int`` a enum se comprueba que el literal SEA uno de los valores
-        declarados. Es la mitad que hace la conversion segura: sin ella,
-        ``cast<TType>(999)`` produciria un valor de un tipo que no tiene ese
-        valor, y el ``match`` exhaustivo que el compilador verifica dejaria de
-        cubrirlo. Un valor calculado no se puede comprobar y pasa.
+        Un literal hacia el enum tiene que ser uno de sus valores declarados.
         """
         hacia_int = self._enum_items(origen) is not None and \
             destino is not None and destino.kind is TypeKind.INT
@@ -160,21 +129,14 @@ class EnumsMixin:
                     "valores que declara",
                     line=node.ln, column=node.col,
                 ))
-                return True   # ya se reporto: no encadenar un SEM016 encima
+                return True   # ya reportado: no encadenar un SEM016
         return True
 
     def _enum_items(self, t: Optional[Type]) -> Optional[dict]:
-        """Los items de ``t`` si es un enum SIN payload; ``None`` si no lo es.
-
-        Con payload el enum es un tipo suma y sus valores dejan de ser
-        enteros, asi que la conversion no significa nada.
-        """
+        """Los items de ``t`` si es un enum sin payload; ``None`` si no."""
         if t is None or t.kind is not TypeKind.NOMINAL or not t.name:
             return None
-        # Primero por el nombre CANONICO (como '_enum_of'): dentro de la
-        # propia libreria el tipo se llama 'frontend.TType', y buscarlo como
-        # RUTA tomaba 'frontend' por un alias de import que ahi no existe
-        # -> SEM016 sobre un 'cast<int>(t)' valido.
+        # primero por el canónico: dentro de la librería no hay alias que seguir
         simbolo = self._enum_of(t)
         if simbolo is None:
             simbolo = type_service.lookup_type_path(t.name, self.ctx.scope).symbol
@@ -186,13 +148,8 @@ class EnumsMixin:
         return simbolo.members
 
     def _enum_item(self, obj) -> Optional[Symbol]:
-        """El ITEM que nombra ``obj`` (``TType.PLUS`` o ``PLUS``), o ``None``.
-
-        Solo la forma ESCRITA: una variable de tipo enum no vale, porque su
-        item no se sabe hasta ejecutar y este atributo se resuelve al
-        compilar. El diagnostico de ese caso lo da el camino normal ('no
-        tiene un campo name'), que ya dice donde mirar.
-        """
+        """El item que nombra ``obj`` escrito (``TType.PLUS`` o ``PLUS``), o
+        ``None``; una variable de tipo enum no cuenta."""
         if isinstance(obj, ast.Identifier):
             simbolo = self.ctx.scope.resolve_value(obj.name)
         elif isinstance(obj, ast.MemberAccess):
@@ -207,8 +164,7 @@ class EnumsMixin:
         return None
 
     def _is_enum_type(self, t: Optional[Type]) -> bool:
-        """¿``t`` es un tipo nominal que resuelve a un ``enum`` (simple o
-        cualificado, ``Estado`` o ``col.hue.Color``)?"""
+        """¿``t`` es un nominal que resuelve a un ``enum``?"""
         if t is None or t.kind is not TypeKind.NOMINAL or t.name is None:
             return False
         result = type_service.lookup_type_path(t.name, self.ctx.scope)

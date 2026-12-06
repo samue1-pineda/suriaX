@@ -5,25 +5,23 @@ namespace suriax::mir::lowering {
 
 bool Lowering::lower_block(const pb::Block& b) {
     ambitos_.push_back(&b);
-    // lo que el bloque recibe ya vivo (el binding de un 'catch') es suyo
-    // y muere con el, tambien por 'return' o 'break'
+    // Lo que el bloque recibe ya vivo (el binding de un 'catch') es suyo y
+    // muere con el, tambien por 'return' o 'break'.
     propios_.push_back(std::move(propios_al_entrar_));
     propios_al_entrar_.clear();
     restauraciones_.emplace_back();
     for (const pb::Stmt& s : b.statements()) {
         if (!lower_statement(s)) return false;
     }
-    // La salida NORMAL del bloque. Las otras (return, break, continue)
-    // destruyen por su cuenta antes de saltar: en un CFG cada arista que
-    // abandona el ambito tiene que pasar por sus destructores, y un drop
-    // que solo corriera al caer por el final seria una fuga en cuanto
-    // hubiera un 'return' temprano.
+    // La salida normal del bloque. Las otras (return, break, continue)
+    // destruyen por su cuenta antes de saltar: cada arista que abandona el
+    // ambito pasa por sus destructores.
     const bool ok = destroy(b);
     if (!closed()) release_owned(propios_.size() - 1);
     ambitos_.pop_back();
     propios_.pop_back();
-    // lo declarado aqui deja de verse: si tapaba un nombre de afuera, ese
-    // nombre vuelve (en orden inverso, por si se declaro dos veces)
+    // Lo declarado aqui deja de verse: si tapaba un nombre de afuera, ese
+    // nombre vuelve (en orden inverso, por si se declaro dos veces).
     std::vector<Restoration> deshacer = std::move(restauraciones_.back());
     restauraciones_.pop_back();
     for (auto it = deshacer.rbegin(); it != deshacer.rend(); ++it) {

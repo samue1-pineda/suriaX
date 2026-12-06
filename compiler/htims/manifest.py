@@ -1,26 +1,10 @@
-"""Lectura de ``extends.srcx`` — el manifiesto de extensiones del proyecto.
+"""Lectura de ``extends.srcx``, el manifiesto de extensiones del proyecto.
 
-Formato (una clave por línea, ``#`` comenta hasta el fin de línea)::
-
-    # extends.srcx
-    project:   MiJuego
-    logic_dir: extensions/logic     # C++: la LÓGICA (llega con la VM+JIT)
-    calls_dir: extensions/calls     # Python: las DECLARACIONES
-
-**Por qué un parser propio y no el lexer del lenguaje.** Esta capa corre
-ANTES del análisis léxico: usar ``Lexer``/``Parser`` para leer el manifiesto
-crearía una dependencia circular (el manifiesto configura al compilador que
-lo leería) y metería en la gramática de suriaX unas directivas que no son
-código del lenguaje. La extensión ``.srcx`` es cosmética — el contenido es un
-formato de configuración, y este módulo es su única definición.
-
-Son ~100 líneas porque el formato es deliberadamente diminuto, y a cambio
-cada diagnóstico sale con **línea y columna reales** del manifiesto, que es
-lo que un editor necesita para subrayar.
-
-Las rutas del manifiesto son relativas a la RAÍZ DEL PROYECTO (el directorio
-donde vive, que es también donde vive ``.suriaX_config.yaml``), nunca al CWD
-del proceso — misma regla que ``compiler/config/yaml_config.resolve_path``.
+Formato: una ``clave: valor`` por línea, ``#`` comenta hasta el fin de
+línea; claves ``project``, ``logic_dir`` y ``calls_dir`` (obligatoria).
+Las rutas son relativas a la raíz del proyecto. Es un formato de
+configuración con su propio parser (corre antes del léxico): ver
+``docs/source/internals/linker.md``.
 """
 
 from __future__ import annotations
@@ -35,10 +19,8 @@ from .errors import (EXT001, EXT002, EXT003, EXT004, EXT005, EXT006, EXT007,
 #: nombre fijo del manifiesto; se busca en la raíz del proyecto.
 MANIFEST_FNAME = "extends.srcx"
 
-#: claves aceptadas. ``calls_dir`` es la única obligatoria: sin declaraciones
-#: no hay extensión que registrar. ``logic_dir`` es opcional a propósito — la
-#: lógica C++ solo puede existir cuando exista la VM+JIT, y un proyecto que
-#: aún declara sin implementar tiene que poder compilar.
+#: claves aceptadas; ``logic_dir`` es opcional para que un proyecto pueda
+#: declarar hooks sin implementar aún su lógica C++.
 _KEYS = ("project", "logic_dir", "calls_dir")
 _REQUIRED = ("calls_dir",)
 _DIR_KEYS = ("logic_dir", "calls_dir")
@@ -67,11 +49,8 @@ def exists(root: str) -> bool:
 
 
 def _split_line(raw: str) -> str:
-    """Quita el comentario ``#`` de una línea.
-
-    No hay escapes: una ruta con ``#`` no es representable, y es preferible a
-    inventar un mecanismo de escapado para un formato de tres claves.
-    """
+    """Quita el comentario ``#`` de una línea (sin escapes: una ruta con
+    ``#`` no es representable)."""
     head, _, _ = raw.partition("#")
     return head
 
@@ -87,11 +66,8 @@ def _unquote(value: str) -> str:
 def parse(root: str) -> Tuple[Optional[Manifest], List[ExtensionError]]:
     """Lee y valida el manifiesto de ``root``.
 
-    Devuelve ``(None, [])`` si el proyecto no tiene manifiesto — el caso
-    normal: un proyecto sin extensiones no produce ni un byte de diagnóstico.
-
-    Acumula TODOS los errores antes de rendirse (un manifiesto con tres
-    problemas los reporta los tres); con errores devuelve ``(None, errores)``.
+    ``(None, [])`` si no hay manifiesto; ``(None, errores)`` con todos los
+    errores encontrados; ``(Manifest, [])`` si es válido.
     """
     path = manifest_path(root)
     if not os.path.isfile(path):
@@ -107,9 +83,8 @@ def parse(root: str) -> Tuple[Optional[Manifest], List[ExtensionError]]:
 
     errors: List[ExtensionError] = []
     values: dict[str, str] = {}
-    #: clave -> (línea, columna de la CLAVE, columna del VALOR). El editor
-    #: subraya el valor cuando el problema es el valor (una ruta que no
-    #: existe), no la clave: por eso se guardan las dos posiciones.
+    # clave -> (línea, columna de la clave, columna del valor): un error del
+    # valor (una ruta que no existe) se subraya en el valor
     seen_at: dict[str, Tuple[int, int, int]] = {}
     entries: List[Tuple[str, str, int]] = []
 
@@ -126,8 +101,7 @@ def parse(root: str) -> Tuple[Optional[Manifest], List[ExtensionError]]:
             continue
 
         column = len(key) - len(key.lstrip()) + 1
-        # columna real del valor: tras los ':' y los espacios que el usuario
-        # haya puesto para alinear las claves.
+        # tras ':' y los espacios de alineación
         value_column = len(key) + 2 + (len(value) - len(value.lstrip()))
         key = key.strip()
         value = _unquote(value.strip())
@@ -160,8 +134,6 @@ def parse(root: str) -> Tuple[Optional[Manifest], List[ExtensionError]]:
                 EXT007, f"el manifiesto no declara '{key}' (obligatoria)",
                 file=path))
 
-    # Un directorio declarado que no existe es un error del PROYECTO, no una
-    # ausencia benigna: el usuario escribió una ruta y esa ruta miente.
     resolved: dict[str, str] = {}
     for key in _DIR_KEYS:
         value = values.get(key)

@@ -1,16 +1,9 @@
-"""e2e/text — la librería 'text' para herramientas que analizan texto.
+"""La librería 'text' de punta a punta en el intérprete, con la salida exacta.
 
-Partir ('split', 'split_whitespace', 'lines'), recortar ('trim*'), buscar
-('contains', 'count', 'rfind'), armar ('replace', 'repeat', 'pad_*') y
-Unicode ('lower', 'upper', 'is_*'), ejecutados de punta a punta en el
-intérprete con la salida EXACTA que se espera.
-
-Cada caso fija una decisión de la librería (separadores en los extremos,
-qué es un fin de línea, qué cuenta como dígito) y no solo el caso feliz: si
-alguien cambia la decisión, una de estas pruebas tiene que fallar. Los
-caracteres invisibles o raros (U+00A0, U+2028, un acento combinante) se
-arman con 'cast<char>(codigo)' en vez de escribirlos en la fuente, para que
-se vea cuál es cada uno.
+Cada caso fija una decisión de la librería (separadores en los extremos, qué
+es un fin de línea, qué cuenta como dígito), no solo el caso feliz. Los
+caracteres invisibles o raros se arman con 'cast<char>(codigo)' para que se
+vea cuál es cada uno.
 """
 
 from __future__ import annotations

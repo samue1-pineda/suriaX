@@ -1,8 +1,4 @@
-"""backend/backend_cpp: los bloques #extern cpp.
-
-Parte de ``test_backend_cpp.py`` (partido por tema); lo compartido esta en
-``backend_cpp_support.py``.
-"""
+"""Los bloques ``#extern cpp`` en el backend C++."""
 
 import os
 import shutil
@@ -44,10 +40,8 @@ def _compilador_cpp() -> str | None:
 
 
 def test_los_bloques_extern_aterrizan_como_cpp_compilable():
-    """El lexer lo captura crudo, la Semántica no lo mira y el HIR lo
-    transporta intacto. Aquí se convierte en un archivo que un compilador de
-    C++ acepta — que es lo único que demuestra que el viaje sirvió: si nunca
-    se compiló el código generado, no se probó."""
+    """Compilar el C++ generado es lo único que demuestra que el bloque
+    viajó intacto del lexer al backend."""
     def comprobar(binario, phir, tmp):
         salida = os.path.join(tmp, "extern.cpp")
         resultado = _cpp(binario, phir, "--emit-cpp", salida)

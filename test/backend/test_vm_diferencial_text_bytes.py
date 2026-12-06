@@ -1,8 +1,4 @@
-"""backend/vm_diferencial: enums que poseen, byte, archivos binarios, text y formatos.
-
-Parte de ``test_vm_diferencial.py`` (partido por tema); lo compartido esta en
-``vm_diferencial_support.py``.
-"""
+"""Diferencial VM contra intérprete: enums que poseen, byte, archivos binarios, text y formatos."""
 
 import os
 import sys
@@ -18,13 +14,12 @@ from vm_diferencial_support import (  # noqa: E402
 )
 
 # --------------------------------------------------------------------------- #
-# lote 10: enums que poseen, literales, byte, archivos binarios, text, formatos
+# enums que poseen, literales, byte, archivos binarios, text, formatos
 # --------------------------------------------------------------------------- #
 
 def test_una_variante_con_destructor_y_los_temporales_por_tipo():
-    """Un payload con destructor se destruye con su variante (era SEM029), y
-    un temporal que posee solo por sus campos o su payload (o un 'T'
-    descartado dentro de un generico) muere al cerrar la sentencia."""
+    """Un payload con destructor se destruye con su variante, y un temporal
+    que posee solo por sus campos o su payload muere al cerrar la sentencia."""
     _comparar(_en_linea("""\
 #from io #import stdp
 #import array.vector as vec
@@ -207,11 +202,8 @@ fn main() -> int {
 
 
 def test_parse_float_y_los_bits_de_un_float_en_los_dos_motores():
-    """'text.parse_float' con redondeo CORRECTO (los empates que van al par,
-    el subnormal mas chico, 2^53+1) y 'mem.float_bits' / 'float_from_bits':
-    los MISMOS 64 bits en el interprete ('float()' de Python) y en la VM
-    ('strtod'). Es lo que necesita el compilador escrito en suriaX para
-    escribir un literal 'float' en el '.phir'."""
+    """'text.parse_float' con redondeo correcto y 'mem.float_bits': los mismos
+    64 bits en el intérprete (``float()``) y en la VM (``strtod``)."""
     _comparar(_en_linea("""\
 #from io #import stdp
 #import array.vector as vec

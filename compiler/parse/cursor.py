@@ -1,9 +1,4 @@
-"""Cursor sobre ``list[Token]``: unico punto de acceso a la secuencia de tokens.
-
-Aislar el cursor del resto del parser permite que tanto la capa LL(k)
-(``grammar/``) como el motor Pratt (``pratt.py``) compartan un unico recorrido
-lineal, sin copias del arreglo de tokens ni estados divergentes.
-"""
+"""Cursor sobre ``list[Token]``: el único punto de acceso a la secuencia de tokens."""
 
 from __future__ import annotations
 
@@ -18,6 +13,8 @@ except ImportError:  # pragma: no cover - ejecucion directa
 
 
 class Cursor:
+    """Recorrido lineal compartido por la gramática LL(k) y el motor Pratt."""
+
     __slots__ = ("tokens", "pos", "length")
 
     def __init__(self, tokens: List[Token]):
@@ -44,7 +41,7 @@ class Cursor:
         return self.peek().type is ttype
 
     def check_any(self, ttypes: Collection[TokenType]) -> bool:
-        """¿El token actual pertenece al conjunto dado? (uso con FIRST/SYNC sets)."""
+        """¿El token actual pertenece al conjunto dado?"""
         return self.peek().type in ttypes
 
     def match(self, ttype: TokenType) -> bool:
@@ -68,17 +65,10 @@ class Cursor:
         return self.advance()
 
     def expect_name(self) -> Token:
-        """Consume un "nombre": ``IDENTIFIER`` o ``DUNDER``.
+        """Consume un nombre: ``IDENTIFIER`` o ``DUNDER``.
 
-        ``DUNDER`` es gramaticalmente un ``IDENTIFIER`` (la forma ``__x__``
-        solo importa para la fase Semantica, ver ``semantic/hooks/``): debe
-        aceptarse en TODA posicion donde el usuario declara o referencia un
-        nombre (struct, campo, enum/item, parametro, variable, region,
-        member access, alias de import...). Usar ``expect(IDENTIFIER)``
-        directamente en una posicion de nombre es un bug -- ver
-        ``parser/ARQUITECTURA.md`` (hallazgo de revision de calidad: DUNDER
-        solo se aceptaba en la posicion de nombre de funcion, rompiendo
-        ``fn __free__(T ptr __self__)`` o ``x.__free__()``).
+        Toda posición de nombre usa esto y no ``expect(IDENTIFIER)``: un
+        ``DUNDER`` es gramaticalmente un identificador.
         """
         tok = self.peek()
         if tok.type is TokenType.IDENTIFIER or tok.type is TokenType.DUNDER:
@@ -101,12 +91,7 @@ def is_reserved_word(tok: Token) -> bool:
 
 
 def reserved_word_error(tok: Token) -> ParseError.ParseError:
-    """Una palabra reservada donde va un NOMBRE: el mensaje lo dice.
-
-    Antes salia ``se esperaba un nombre ..., se encontro ERRORTYPE``: el
-    nombre interno del token, que no dice que ``error`` sea una palabra del
-    lenguaje (es el tipo de los valores que pueden fallar). El codigo sigue
-    siendo ``PAR003`` (falta un token concreto: el nombre)."""
+    """``PAR003`` para una palabra reservada donde va un nombre, dicho con la palabra y no con el nombre del token."""
     return ParseError.ExpectedTokenError(
         f"'{tok.lexeme}' es una palabra reservada del lenguaje y no puede "
         f"usarse como nombre; elige otro (p. ej. '{tok.lexeme}_' o "

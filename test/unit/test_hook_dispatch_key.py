@@ -1,13 +1,8 @@
 """La clave de despacho de un hook: ``(dueño, kind, nombre)``.
 
-El vocabulario de hooks dejó de ser cerrado (HTIMS): un hook declarado por el
-usuario viaja en el HIR con ``kind == EXTENDED`` y su identidad en
-``hook_name``. Este archivo fija las dos mitades del contrato:
-
-  1. dos hooks EXTENDED del MISMO dueño no colisionan (era imposible con la
-     clave de dos elementos: ambos serían ``(dueño, EXTENDED)``);
-  2. un ``.phir`` emitido ANTES del cambio se indexa exactamente igual —
-     ``hook_name`` ausente vale ``""``, que es la clave del vocabulario fijo.
+Un hook declarado por el usuario viaja con ``kind == EXTENDED`` y su identidad
+en ``hook_name``: dos hooks EXTENDED del mismo dueño no colisionan, y un
+``hook_name`` ausente vale ``""``, la clave del vocabulario fijo.
 """
 
 from __future__ import annotations
@@ -65,13 +60,8 @@ def test_el_hir_tiene_kind_extendido_y_nombre():
 
 
 def test_los_campos_del_hook_de_usuario_son_aditivos():
-    """Los campos que HTIMS añadió (``hook_name``, ``extension``) no tienen
-    presencia obligatoria: una entrada que no los escribe vale ``""``, que es
-    la clave del vocabulario fijo.
-
-    (El esquema sí subió a 2 después, pero por otra razón — el pool de tipos,
-    ver ``docs/source/internals/hir_schema_v2.md``. Estos campos no participaron de esa ruptura.)
-    """
+    """``hook_name`` y ``extension`` no tienen presencia obligatoria: una
+    entrada que no los escribe vale ``""``, la clave del vocabulario fijo."""
     pb = _pb()
     modulo = pb.Module(schema_version=2)
     modulo.symbols.hooks.append(_entry("Punto", pb.HookKind.Value("PRINT"),
@@ -96,8 +86,7 @@ def test_el_vocabulario_fijo_usa_nombre_vacio():
 
 
 def test_un_hook_ref_viejo_resuelve_contra_el_indice():
-    """Compatibilidad hacia atrás: el ``HookRef`` de un .phir anterior no
-    trae ``hook_name``, y su clave es la misma que antes."""
+    """Un ``HookRef`` sin ``hook_name`` tiene la clave del vocabulario fijo."""
     pb = _pb()
     print_kind = pb.HookKind.Value("PRINT")
     unit = _unit(_entry("Punto", print_kind, "__print__", ln=3))
@@ -107,7 +96,6 @@ def test_un_hook_ref_viejo_resuelve_contra_el_indice():
 
 
 def test_dos_hooks_de_usuario_del_mismo_dueño_no_colisionan():
-    """Lo que la clave de dos elementos hacía imposible."""
     pb = _pb()
     extended = pb.HookKind.Value("EXTENDED")
     unit = _unit(
@@ -157,10 +145,8 @@ def test_el_proyecto_no_viaja_en_el_hir():
 # --------------------------------------------------------------------------- #
 
 def test_dos_instanciaciones_de_un_generico_no_comparten_clave():
-    """Regresión: ``type_key`` ignoraba ``Type.args``, así que ``Vector<int>``
-    y ``Vector<str>`` producían la MISMA clave y compartían entrada en el
-    índice de conversiones — el genérico volvía a ser decorativo, esta vez en
-    runtime. Los argumentos participan de la identidad del tipo."""
+    """Los argumentos participan de la identidad del tipo: ``Vector<int>`` y
+    ``Vector<str>`` no comparten entrada en el índice de conversiones."""
     pb = _pb()
     def vector(arg_kind):
         return pb.Type(kind=pb.NOMINAL, name="Vector",

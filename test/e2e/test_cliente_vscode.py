@@ -1,14 +1,9 @@
-"""e2e/cliente_vscode — el cliente de la extensión, sin VS Code.
+"""El cliente de la extensión (``tooling/vscode/extension.js``), sin VS Code.
 
-``tooling/vscode/extension.js`` corre en node con un módulo ``vscode`` falso
-(``cliente_vscode/arnes.js``) y habla con el servidor de lenguaje DE VERDAD,
-lanzado como lo lanza en el editor (``lanzar.py --lsp`` con el Python y la
-raíz de los ajustes). Prueba la mitad que el resto de la suite no ve: que el
-cliente traduce el protocolo a la API del editor —diagnósticos, hover,
-definición, símbolos, completar—, que manda el texto sin guardar, que
-registra cómo lanzar el depurador y que al desactivarse apaga al servidor.
-
-No prueba la API de VS Code (el ``vscode`` es falso) ni una ventana real.
+Corre en node con un módulo ``vscode`` falso (``cliente_vscode/arnes.js``) y
+habla con el servidor de lenguaje de verdad: traduce el protocolo a la API del
+editor, manda el texto sin guardar, registra el depurador y apaga al servidor
+al desactivarse. No prueba la API de VS Code ni una ventana real.
 """
 
 from __future__ import annotations

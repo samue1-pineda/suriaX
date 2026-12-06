@@ -1,11 +1,8 @@
-"""e2e/compiler_output — lo que dice la CLI al compilar.
+"""Lo que dice la CLI al compilar.
 
-- ``frontend OK: ...`` solo sale si el frontend no encontró errores: antes
-  salía también con errores, justo encima de ellos.
-- Un programa que se llama como una librería que importa
-  (``excepciones.srcx`` con ``#import excepciones``) ya no se encuentra a sí
-  mismo: la búsqueda salta el archivo que importa. Si no hay otra librería
-  con ese nombre, el error lo dice.
+``frontend OK: ...`` solo sale si el frontend no encontró errores; y un
+programa que se llama como una librería que importa no se encuentra a sí
+mismo (la búsqueda salta el archivo que importa).
 """
 
 from __future__ import annotations

@@ -1,22 +1,10 @@
-"""backend/backend_cpp: desenvolver un ``T?`` y los enums genéricos (paso 3).
+"""Desenvolver un ``T?`` y los enums genéricos en el backend C++.
 
-Hoy solo los ejecuta el intérprete. La VM los RECHAZA con ``VM002`` al bajar
-a MIR, con su posición, y nunca ejecuta otra cosa:
-
-- ``case v`` sobre un ``T?`` (``CaseArm.binds``): leído sin el campo sería
-  comparar con un slot ``v`` sin valor, y la rama no entraría nunca;
-- una variante (``case E.A(x)``, ``case E.Nada`` de un enum suma) sobre un
-  sujeto ``E?``: tendría que saltarse el null antes de leer la etiqueta;
-- ``x ?? d`` (``BinaryOp`` con ``op == "??"``);
-- un enum GENÉRICO (``EnumDecl.type_params``): su payload ``T`` se bajaría
-  sin sustituir. Se rechaza donde se declara, en cualquier unidad cargada.
-
-``suri --run compiler`` consulta ``--check-mir`` y entonces lo ejecuta el
-intérprete (con un aviso), que es el oráculo de estas pruebas.
-
-NOTA: estas pruebas se escribieron SIN compilar la VM (carril S3: "no
-compiles la VM"); el código C++ del rechazo (``backend/src/mir/``) no se
-ejecutó nunca. Lo compartido está en ``backend_cpp_support.py``.
+La VM los rechaza con ``VM002`` al bajar a MIR, con su posición: ``case v``
+sobre un ``T?``, una variante sobre un sujeto ``E?`` (habría que saltarse el
+null antes de leer la etiqueta), ``x ?? d`` y un enum genérico (su payload se
+bajaría sin sustituir). ``suri --run compiler`` consulta ``--check-mir`` y lo
+ejecuta en el intérprete, que es el oráculo.
 """
 
 import os

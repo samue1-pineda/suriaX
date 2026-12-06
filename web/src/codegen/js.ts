@@ -228,10 +228,10 @@ function emitExpr(expr: WirExpr, fn: WirFunc, module: WirModule): string {
     case "call": {
       const target = module.funcs[expr.func];
       const args = expr.args.map((a) => emitExpr(a, fn, module)).join(", ");
-      if (target !== undefined) {
-        return `${funcName(expr.func, target)}(${args})`;
+      if (target === undefined) {
+        throw new Error(`WIR inválido: la llamada apunta a la función ${expr.func}, que no existe`);
       }
-      return `${jsName(target?.name ?? "desconocida")}(${args})`;
+      return `${funcName(expr.func, target)}(${args})`;
     }
 
     case "call.host": {

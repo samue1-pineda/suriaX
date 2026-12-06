@@ -27,6 +27,7 @@ from .types import TypesMixin
 
 
 class Evaluator(CallsMixin, DestructionMixin, CellsMixin, StatementsMixin, MatchingMixin, MemoryOpsMixin, ExceptionsMixin, ExpressionsMixin, TextMixin, ArithmeticMixin, EqualityMixin, AssignmentMixin, CallExpressionsMixin, AccessMixin, TypesMixin):
+    """Ejecuta una :class:`~..loader.Image`; un mixin por área del lenguaje."""
     __slots__ = ("image", "trace", "trace_exec", "max_steps", "steps",
                  "events", "depth", "unit", "_stmt_dispatch", "_expr_dispatch",
                  "_index_kind", "_index_set_kind", "_eq_kind", "_free_kind", "_structs", "_len_kind",
@@ -39,43 +40,32 @@ class Evaluator(CallsMixin, DestructionMixin, CellsMixin, StatementsMixin, Match
                  events: Optional[List[str]] = None,
                  depurador=None) -> None:
         self.image = image
-        # quien decide cuando parar (ver 'depurador.py'). None = nadie mira:
-        # el unico coste es la comparacion de 'exec_stmt'.
+        # el depurador; None = nadie mira, y solo cuesta una comparación en 'exec_stmt'
         self.depurador = depurador
         self.trace = trace          # traza de MEMORIA (&, move, free, catch)
         self.trace_exec = trace_exec  # traza de EJECUCION (llamadas/sentencias)
         self.max_steps = max_steps
         self.steps = 0
-        # sumidero de eventos: si el llamador pasa una lista, la traza se
-        # ACUMULA ahi (para volcarla a dumps/<f>.debug.txt) en vez de -- o
-        # ademas de -- imprimirse. None = solo consola.
+        # si es una lista, la traza se acumula ahí; None = solo consola
         self.events: Optional[List[str]] = events
         self.depth = 0
-        # la condicion del 'expect' en curso y, si es una comparacion, sus
-        # dos lados ya evaluados (para citarlos si falla sin evaluar dos veces)
+        # la condición del 'expect' en curso y, si es una comparación, sus
+        # dos lados ya evaluados (para citarlos sin evaluar dos veces)
         self._expect_expr = None
         self._expect_valores = None
-        # temporales de la sentencia en curso: (valor, HookRef). Ver
-        # 'exec_stmt' y '_register_temporary'.
+        # temporales de la sentencia en curso: (valor, HookRef)
         self._temporales: List[Any] = []
-        # (unidad, ln, col) de la llamada MAS INTERNA del codigo del usuario
-        # a la stdlib, o None fuera de la stdlib. Es la posicion que lleva una
-        # excepcion que la stdlib lanza (H03): ver 'call_function',
-        # 'set_error_unit' y '_thrown_at_user_call'.
+        # (unidad, ln, col) de la llamada más interna del usuario a la stdlib,
+        # o None fuera de ella: la posición de una excepción que lanza la stdlib
         self._user_call = None
         # id(unidad) -> ¿es de la stdlib? (se pregunta en cada llamada)
         self._stdlib_units: dict = {}
-        # unidad cuyo codigo se esta ejecutando. Hace falta porque los tipos
-        # de las expresiones viajan como INDICE en el pool de SU unidad
-        # (Expr.type_id, esquema v2): resolverlos exige saber de que modulo
-        # salio la expresion. La monta 'call_function' y la restaura al salir.
+        # unidad cuyo código se ejecuta: los Expr.type_id son índices en su pool
         self.unit = image.main
-        # (unidad, nombre) -> (Unit, EnumDecl), para escribir un enum por su
-        # NOMBRE en un f-string. Se arma la primera vez que hace falta.
+        # (unidad, nombre) -> (Unit, EnumDecl); se arma la primera vez que hace falta
         self._enums: Optional[dict] = None
         self._structs: Optional[dict] = None
-        # valores enteros de los kinds de hook despachados por sintaxis ('v[i]',
-        # 'v[i]=x', 'a==b') contra image.hooks — sin cablear el número del enum.
+        # los HookKind que despacha la sintaxis ('v[i]', 'v[i]=x', 'a==b'), leídos del esquema
         from compiler.hir.stubs import load_hir_pb2
         _hk = load_hir_pb2().HookKind
         self._index_kind = _hk.Value("INDEX")
@@ -123,9 +113,6 @@ class Evaluator(CallsMixin, DestructionMixin, CellsMixin, StatementsMixin, Match
             "lambda_expr": self._expr_lambda,
         }
 
-    # ------------------------------------------------------------------ #
-    # traza (un solo punto de emisión: consola y/o sumidero de eventos)
-    # ------------------------------------------------------------------ #
     def emit(self, text: str) -> None:
         line = f"{'  ' * self.depth}{text}"
         if self.events is not None:
@@ -134,13 +121,11 @@ class Evaluator(CallsMixin, DestructionMixin, CellsMixin, StatementsMixin, Match
             print(line)
 
     def set_error_unit(self, fallo, unit=None) -> None:
-        """Situa ``fallo`` en ``unit`` (por defecto, la unidad activa): su
-        ``ln``/``col`` son de ESE archivo.
+        """Sitúa ``fallo`` en ``unit`` (por defecto, la activa): su ``ln``/``col`` son de ese archivo.
 
-        Solo la primera vez, y a un error de ejecucion solo si ya tiene
-        posicion: uno que nace sin ella (un intrinseco) la recibe despues con
-        ``ubicar`` en la sentencia que lo llamo, que es la que lo situa. Un
-        ``expect`` no se situa: solo existe en el programa principal."""
+        Solo la primera vez, y a un error de ejecución solo si ya tiene
+        posición (uno de un intrínseco la recibe después con ``ubicar``).
+        """
         unit = unit if unit is not None else self.unit
         if unit is None:
             return
@@ -150,11 +135,8 @@ class Evaluator(CallsMixin, DestructionMixin, CellsMixin, StatementsMixin, Match
         elif isinstance(fallo, SuriaXRuntimeError):
             if fallo.unit is None and isinstance(fallo, ExcepcionDelPrograma) \
                     and self._user_call is not None and self._is_stdlib(unit):
-                # una excepcion que nace DENTRO de la stdlib (un intrinseco de
-                # 'sistema.archivos', 'text.parse_int', un indice de 'mem')
-                # lleva la posicion de la llamada del programa, como promete
-                # 'excepciones' (H03). Un error RT (no atrapable) conserva la
-                # de la libreria: ese es un fallo de ella, no del llamador.
+                # una excepción nacida en la stdlib lleva la posición de la
+                # llamada del programa; un RT conserva la de la librería
                 caller, ln, col = self._user_call
                 fallo.ln, fallo.col = ln, col
                 fallo.set_file(caller, self.unit_file(caller))
@@ -162,8 +144,7 @@ class Evaluator(CallsMixin, DestructionMixin, CellsMixin, StatementsMixin, Match
                 fallo.set_file(unit, self.unit_file(unit))
 
     def _is_stdlib(self, unit) -> bool:
-        """¿``unit`` es de la stdlib (``<stdlib>/...``)? El programa y las
-        librerias del proyecto no: su posicion si le dice algo al usuario."""
+        """¿``unit`` es de la stdlib (``<stdlib>/...``)?"""
         if unit is None:
             return False
         key = id(unit)
@@ -175,14 +156,11 @@ class Evaluator(CallsMixin, DestructionMixin, CellsMixin, StatementsMixin, Match
         return known
 
     def unit_file(self, unit) -> Optional[str]:
-        """El archivo de ``unit`` para un mensaje de error: ``None`` si es el
-        programa principal (su posicion sale sin archivo, como al compilar).
+        """El archivo de ``unit`` para un mensaje de error, o ``None`` si es el programa principal.
 
-        De una libreria, su ruta PUBLICA (``Module.source_file``):
-        ``<stdlib>/array/vector.libsrx`` o relativa a la raiz del proyecto
-        (``lib/util.libsrx``). Es la que viaja en el ``.phir``: corta, dice si
-        es de la stdlib o del proyecto, y es la misma en cualquier maquina
-        que ejecute ese ``.phir``."""
+        De una librería, su ruta pública (``Module.source_file``), como
+        ``<stdlib>/array/vector.libsrx``.
+        """
         if unit is None or unit is self.image.main:
             return None
         return unit.module.source_file or os.path.basename(unit.path)

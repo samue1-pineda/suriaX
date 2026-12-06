@@ -1,19 +1,6 @@
 """El runner de la suite (``test/main.py``) no puede mentir sobre lo que corrió.
 
-Lo que se protege:
-
-- una prueba OMITIDA no cuenta como pasada (antes una prueba se saltaba con
-  ``return`` y el resumen la sumaba al verde);
-- un fallo dice dónde (archivo:línea de la prueba), qué (la aserción) y por
-  qué (los valores, si la aserción no trae mensaje);
-- un módulo que no se puede importar es un fallo reportado, no un runner
-  caído que oculta el resultado de todos los demás;
-- un FALLO CONOCIDO (``helpers.known_issue``) no cuenta como pasado, y si
-  pasa con la marca puesta, o la marca apunta a un id que no existe, es un
-  fallo;
-- el resumen JSON (el que convierte la CI en medalla) separa las cuatro cosas.
-
-Cada caso escribe un módulo de prueba FALSO en un temporal y se lo da al
+Cada caso escribe un módulo de prueba falso en un temporal y se lo da al
 runner real.
 """
 
@@ -140,10 +127,8 @@ def test_una_excepcion_cualquiera_tambien_es_un_fallo():
 
 
 def test_una_prueba_que_termina_el_proceso_es_un_fallo_y_no_corta_la_corrida():
-    """Una prueba que llama a algo que hace ``SystemExit`` (el ``main`` de
-    una herramienta) mataba el runner: la corrida terminaba sin resumen y
-    las categorías siguientes no corrían. Ahora es un fallo más, y las
-    pruebas de después corren. Lo mismo al importar el módulo."""
+    """Un ``SystemExit`` dentro de una prueba (o al importar su módulo) es un
+    fallo más, y la corrida sigue con su resumen."""
     p, f, s, fallos, _o = _correr(
         "def test_a():\n    raise SystemExit(3)\n"
         "def test_b():\n    pass\n")
@@ -157,7 +142,7 @@ def test_una_prueba_que_termina_el_proceso_es_un_fallo_y_no_corta_la_corrida():
 
 
 def test_un_modulo_que_no_importa_es_un_fallo_reportado():
-    """Antes tumbaba el runner entero y se perdía el resultado del resto."""
+    """Un módulo que no importa no tumba al runner ni oculta el resto."""
     p, f, s, fallos, _o = _correr("def test_a(:\n    pass\n")
     assert (p, f, s) == (0, 1, 0), (p, f, s)
     assert fallos[0]["test"] == "<importación del módulo>"
@@ -187,8 +172,7 @@ def test_el_json_separa_pasadas_fallidas_omitidas_y_conocidas():
 
 
 def test_una_categoria_desconocida_es_un_error():
-    """Antes se avisaba y se seguía: 'python test/main.py unti' corría cero
-    pruebas y salía con 0."""
+    """'python test/main.py unti' no puede correr cero pruebas y salir con 0."""
     runner = _runner()
     import contextlib
     import io

@@ -8,17 +8,12 @@ from typing import Optional
 
 def emit_index(path: str, *, from_stdin: bool = False,
                source: Optional[str] = None) -> dict:
-    """Canal del LSP para hover, ir a la definicion y completar: los
-    diagnosticos (lo mismo que ``--emit-diagnostics``) MAS el indice del
-    archivo —sus simbolos con tipo, firma, posicion y comentario, donde se usa
-    cada uno y que va despues de un ``.``— en UNA sola pasada del frontend
-    (ver ``selfhost/frontend/semantic/index.py``). Sin indice si el parseo no fue
-    limpio: un arbol recuperado en modo panico no es de fiar.
+    """Canal del editor para hover, ir a la definición y completar: los
+    diagnósticos de ``--emit-diagnostics`` más el índice del archivo (símbolos
+    con tipo, firma, posición y comentario, usos y miembros), en una pasada.
 
-    Construir el indice tambien puede fallar, y el canal tiene la misma regla
-    que el de diagnosticos: nunca un traceback. Un fallo aqui sale como
-    ``ICE000`` entre los diagnosticos, con el indice vacio; antes escapaba
-    como excepcion (el primer consumidor en atraparlo fue el LSP)."""
+    Sin índice si el parseo no fue limpio. Un fallo al construirlo sale como
+    ``ICE000`` entre los diagnósticos, nunca como excepción."""
     from compiler.sema.index import INDEX_VERSION
     vacio = {"index_version": INDEX_VERSION, "symbols": [],
              "references": [], "members": {}}

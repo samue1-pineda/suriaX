@@ -1,36 +1,21 @@
-/- classlib — una CLASE de OOP (sin la P), escrita solo con lo que ya hay.
+// cuenta: una clase (estado, constructor, métodos, destructor, toString) escrita sin sintaxis nueva.
 
- No usa ninguna sintaxis nueva: lo que en otro lenguaje serian palabras
- reservadas ('class', 'private', 'constructor', 'toString') aqui
- son piezas que el lenguaje ya tenia por otros motivos.
-
-   estado          -> los campos del struct
-   constructor     -> una fn que devuelve el valor ya VALIDO (y lanza si no)
-   metodos         -> un bloque '@impl' con receptor explicito
-   destructor      -> el hook '__free__'; corre solo, en toda salida del ambito
-   toString        -> el hook '__print__'
-   invariantes     -> 'throw' dentro del constructor y de los metodos
-
- Lo que NO hay, y es deliberado: herencia y polimorfismo. Para variar el
- comportamiento en ejecucion, un 'enum' y un 'match' (ver el 'match' de
- 'selfhost/aritmetica'), que se comprueba al compilar y no en una vtable.
--/
 fn __write__(str s) -> void;
 
-// --- estado + encapsulacion ---------------------------------------------
+// --- estado ----------------------------------------------------------------
 struct {
-    str nombre;      // "publico": se lee de fuera
-    int saldo;       // "privado" por convencion: solo los metodos lo tocan
+    str nombre;
+    int saldo;       // "privado" por convención: solo los métodos lo tocan
     int movimientos;
 } Cuenta;
 
-// --- "constructor": una fn que devuelve el valor ya valido ---------------
+// --- "constructor": una fn que devuelve el valor ya válido ---------------
 fn abrir(str nombre, int inicial) -> Cuenta {
     if (inicial < 0) { throw "no se abre una cuenta en negativo"; };
     return Cuenta{ nombre: nombre, saldo: inicial, movimientos: 0 };
 }
 
-// --- metodos (receptor explicito) ---------------------------------------
+// --- métodos ----------------------------------------------------------------
 @impl Cuenta {
     fn deposita(Cuenta ptr mutable self, int cuanto) -> void {
         if (cuanto <= 0) { throw "un deposito es positivo"; };

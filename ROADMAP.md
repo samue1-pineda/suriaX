@@ -246,7 +246,7 @@ sección no lleva fechas.
   (`suriax-hir --resolve`)
 - **MIR lowering**: registros virtuales + control de flujo explícito [x]
   (`backend/src/mir/`, `suriax-hir --mir`; sin SSA. Lo nuevo de la 0.4.1
-  se rechaza con `VM001`–`VM005`. Ver [docs/source/internals/mir.md](docs/source/internals/mir.md))
+  se rechaza con `VM001`–`VM005`. Ver [docs/source/internals/vm.md](docs/source/internals/vm.md))
 - Verificación de **propiedad** y **préstamos** sobre el MIR [ / ]
   (propiedad por todos los caminos del CFG [x]; préstamos solo dentro de un
   bloque)

@@ -1,13 +1,8 @@
-"""e2e/print variadico — ``print(a, b, c)`` (decision del mantenedor, H02).
+"""``print(a, b, c)``: cada argumento separado por UN espacio, sin salto de
+línea al final, evaluados y escritos en orden.
 
-Escribe cada argumento separado por UN espacio, sin salto de linea al final
-(como el ``print`` de un argumento). Cada argumento cumple ``Print``. La
-semantica lo descompone en ``print`` de un argumento: el HIR no cambia, el
-interprete lo ejecuta como siempre, la VM lo rechaza con ``VM005`` (un
-``print`` de primitivo) y el web lo traduce como antes.
-
-Los argumentos se evaluan y escriben EN ORDEN: si uno lanza, los anteriores
-ya se escribieron.
+La Semántica lo descompone en ``print`` de un argumento: el HIR no cambia, la
+VM lo rechaza con ``VM005`` y el web lo traduce como antes.
 """
 
 from __future__ import annotations

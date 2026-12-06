@@ -1,14 +1,13 @@
-"""e2e/interpreter_hunt2 — lo que la segunda caza de fallos encontró en el
-intérprete (c_errorstfix.md §3b), cada caso con su salida EXACTA.
+"""Casos del intérprete, cada uno con su salida exacta.
 
-- A09: un dueño ``R?`` que vale ``null`` no llama a ``__free__``.
-- A08: un f-string dentro de un genérico escribe igual que fuera: lo decide
-  el VALOR, no el tipo estático ``T``.
-- A10, A10b, A02: la variante SIN datos de un enum suma es un valor del enum
-  (no un entero): sus ``__eq__``/``__hash__``/``__cmp__`` se llaman y
-  ``Vector.at``/``Dictionary.at`` la prestan.
-- H03: una excepción lanzada por la stdlib lleva la posición de la LLAMADA
-  del programa (``e.linea``/``e.columna``, y el mensaje si nadie la atrapa).
+- Un dueño ``R?`` que vale ``null`` no llama a ``__free__``.
+- Un f-string dentro de un genérico escribe igual que fuera: lo decide el
+  VALOR, no el tipo estático ``T``.
+- La variante SIN datos de un enum suma es un valor del enum (no un entero):
+  sus ``__eq__``/``__hash__``/``__cmp__`` se llaman y ``Vector.at``/
+  ``Dictionary.at`` la prestan.
+- Una excepción lanzada por la stdlib lleva la posición de la LLAMADA del
+  programa.
 """
 
 from __future__ import annotations
@@ -41,7 +40,7 @@ def _output(source: str, expected: str, *, exit_code: int = 0) -> str:
 
 
 # --------------------------------------------------------------------------- #
-# A09: un 'R?' que vale null no tiene nada que destruir
+# un 'R?' que vale null no tiene nada que destruir
 # --------------------------------------------------------------------------- #
 
 _COUNTED = (
@@ -53,8 +52,7 @@ _COUNTED = (
 
 
 def test_null_optional_owner_does_not_call_free():
-    """El caso de la caza: local, parámetro y argumento 'null'. El
-    destructor LEE un campo: con null era RT004 al cerrar el ámbito."""
+    """Local, parámetro y argumento 'null': el destructor LEE un campo."""
     _output(_COUNTED + (
         "fn take(R? r) -> int { return 0; }\n"
         "fn scope() -> void {\n"
@@ -120,7 +118,7 @@ def test_uncaught_struct_is_written_like_the_language():
 
 
 # --------------------------------------------------------------------------- #
-# A08: un f-string en un genérico escribe como con el tipo concreto
+# un f-string en un genérico escribe como con el tipo concreto
 # --------------------------------------------------------------------------- #
 
 _SHAPES = (
@@ -175,7 +173,7 @@ def test_fstring_in_generic_optional_and_cast_enum():
 
 
 # --------------------------------------------------------------------------- #
-# A10, A10b, A02: la variante sin datos de un enum suma es un valor del enum
+# la variante sin datos de un enum suma es un valor del enum
 # --------------------------------------------------------------------------- #
 
 def test_unit_variant_calls_eq_and_hash_hooks():
@@ -232,7 +230,7 @@ def test_unit_variant_calls_cmp_hook_and_sorts():
 
 def test_at_borrows_a_unit_variant():
     """``Vector.at`` y ``Dictionary.at`` prestan la variante sin datos igual
-    que la que lleva datos (antes: RT011 desde ``vector.libsrx``)."""
+    que la que lleva datos."""
     _output(
         "#from io #import stdp\n"
         "#import array.vector as vec\n"
@@ -259,7 +257,7 @@ def test_at_borrows_a_unit_variant():
 
 
 # --------------------------------------------------------------------------- #
-# H03: la posición de una excepción de la stdlib es la de la llamada
+# la posición de una excepción de la stdlib es la de la llamada
 # --------------------------------------------------------------------------- #
 
 _H03_HEAD = (
@@ -290,8 +288,7 @@ def test_library_exception_has_the_position_of_the_call():
 
 def test_uncaught_library_exceptions_name_the_program_line():
     """Sin atrapar: el ``IndiceFueraDeRango`` de ``Vector`` sale como el
-    EXC002 del runtime (antes ``RT020: throw ...`` con 0:0), y el
-    ``ErrorDeArchivo`` con la línea del programa, no ``<stdlib>``."""
+    EXC002 del runtime, y el ``ErrorDeArchivo`` con la línea del programa."""
     err = _output(_H03_HEAD + (
         "fn main() -> int {\n"
         "    var vec.Vector<int> v = vec.dynamic<int>(2);\n"

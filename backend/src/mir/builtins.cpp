@@ -7,9 +7,8 @@ bool Lowering::lower_sizeof(const pb::Expr& e, Reg& dst) {
     int destino = -1;
     if (e.sizeof_().hook().owner_type().empty() ||
         !hook_function(e.sizeof_().hook(), destino)) {
-        // lo mismo que el interprete: un error al EJECUTARLO (RT011), no
-        // un programa que no compila. La VM tampoco tiene un layout
-        // nativo que contestar: un struct es un handle.
+        // Como el interprete: un error al ejecutarlo (RT011). La VM no tiene
+        // un layout nativo que contestar: un struct es un handle.
         Inst fallar;
         fallar.op = Op::Fallar;
         fallar.imm = intern("RT011: sizeof sin '__sizeof__' declarado: el "
@@ -20,8 +19,8 @@ bool Lowering::lower_sizeof(const pb::Expr& e, Reg& dst) {
         dst = const_int(0, e.ln(), e.col());
         return true;
     }
-    // el hook recibe un valor del tipo y no lo mira: le basta con su
-    // firma. Se le pasa cero, igual que el interprete le pasa 'None'.
+    // El hook recibe un valor del tipo y no lo mira: se le pasa cero (el
+    // interprete le pasa 'None').
     Reg falso = new_reg();
     Inst cero;
     cero.op = Op::ConstI;
@@ -117,7 +116,7 @@ bool Lowering::hash_of(const pb::Expr& e, Reg& dst) {
         }
         sin_hash = "'" + t.name() + "' no define '__hash__'";
     }
-    // lo mismo que el interprete: un error al EJECUTARLO (RT011)
+    // Como el interprete: un error al ejecutarlo (RT011).
     Inst fallar;
     fallar.op = Op::Fallar;
     fallar.imm = intern("RT011: " + sin_hash);

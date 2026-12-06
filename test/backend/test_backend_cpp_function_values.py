@@ -1,24 +1,9 @@
-"""backend/backend_cpp: funciones como valores (``TypeKind.FUNCTION_TYPE`` = 13).
+"""Funciones como valores (``TypeKind.FUNCTION_TYPE`` = 13) en el backend C++.
 
-Hoy solo las ejecuta el intérprete. La VM las RECHAZA con ``VM001`` y un
-mensaje estable —decisión del mantenedor: rechazar de forma explícita, no
-implementarlas todavía—, y las VISTAS (``--pretty``, ``--summary``) las
-siguen leyendo, byte-idénticas a las de Python, que es lo que exige el
-diferencial entre consumidores.
-
-El rechazo es del lowering a MIR, función por función, y no de la carga: en
-el PROGRAMA, una función que recibe, devuelve o usa un valor función es una
-construcción que el MIR no cubre (``--check-mir`` falla y ``suri --run
-compiler`` lo ejecuta en el intérprete); en una LIBRERÍA se baja a un cuerpo
-que falla con ``VM001`` si alguien la llama. Rechazar al cargar dejaba fuera
-de la VM a todo programa con un ``Vector``: ``array.vector`` declara
-``sort_by(fn(T ptr, T ptr) -> int cmp)``.
-
-También vive aquí la colisión "un método de ``@impl`` con nombre llano pisa a
-una ``fn`` homónima del módulo": en la VM dependía del ORDEN de declaración
-(``emplace`` se queda con la primera), así que se prueban los dos órdenes.
-
-Lo compartido está en ``backend_cpp_support.py``.
+La VM las rechaza con ``VM001`` al bajar a MIR, función por función (no al
+cargar: ``array.vector`` declara ``sort_by`` con un parámetro función, y
+rechazar la unidad dejaría fuera a todo programa con un ``Vector``). Las
+vistas las leen, idénticas a las de Python.
 """
 
 import os
@@ -215,9 +200,8 @@ _MAIN = ("fn main() -> int {\n"
 
 
 def test_un_metodo_homonimo_no_pisa_a_la_funcion_del_modulo():
-    """``distancia(5)`` es la función (105) y ``p.distancia()`` el método
-    (7), declare quien declare primero. Antes, con el método primero, la VM
-    llamaba al método con 5 como receptor: error de ejecución."""
+    """``distancia(5)`` es la función (105) y ``p.distancia()`` el método (7),
+    declare quien declare primero (en la VM dependía del orden)."""
     for orden, fuente in (("fn primero", _FN + _METHOD + _MAIN),
                           ("metodo primero", _METHOD + _FN + _MAIN)):
         def comprobar(binario, phir, corrida, orden=orden):

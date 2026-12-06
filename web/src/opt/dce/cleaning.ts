@@ -1,14 +1,9 @@
-/**
- * LIMPIEZA de bloques: quitar lo que no se lee y lo que sigue a un terminador.
- */
+// Limpieza de bloques del DCE: quitar lo que no se lee y lo que sigue a un terminador.
 import type { Block, IfStmt, Stmt } from "../../hir/schema.ts";
 import type { Counters } from "./options.ts";
 import { isPure, isTerminator } from "./purity.ts";
 import { type NameUse, collectUses } from "./uses.ts";
 
-// --------------------------------------------------------------------------- //
-// limpieza de bloques
-// --------------------------------------------------------------------------- //
 
 interface CleanCtx {
   readonly uses: NameUse;

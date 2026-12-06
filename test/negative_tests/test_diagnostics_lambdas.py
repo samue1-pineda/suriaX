@@ -1,5 +1,4 @@
-"""negative_tests/diagnostics: lambdas que no escapan (paso 6 del análisis de
-paradigmas).
+"""Lambdas que no escapan.
 
 ``lambda (int ptr x) -> bool: x[0] > 3`` (forma corta) y
 ``lambda (int ptr x) -> bool { ...; return ...; }`` (forma de bloque), con los
@@ -21,9 +20,9 @@ tipos SIEMPRE escritos.
 - ``return`` devuelve de la lambda (``AST012`` contra SU retorno) y
   ``break``/``continue`` no la cruzan (``PAR013``).
 
-Todo va por ``analyze`` y no por ``helpers.error_codes``/``assert_ok``: lo
-que pasa por ``error_codes`` entra en el corpus del diferencial compiler/V1
-(``bootstrap/test_diagnosticos_v1``), y la V1 todavía no conoce esta sintaxis.
+Va por ``analyze`` y no por ``helpers.error_codes``: lo que pasa por
+``error_codes`` entra en el corpus del diferencial con la V1
+(``bootstrap/test_diagnosticos_v1``), que no conoce esta sintaxis.
 
 Se comprueban el CÓDIGO, la POSICIÓN y que no salga NADA más.
 """

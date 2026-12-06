@@ -1,10 +1,4 @@
-# =============================================================================
-# SuriaXNativeModule — el patrón "módulo nativo de suriaX", una sola vez.
-#
-# `suriax_add_native_module()` es lo que antes era un CMakeLists.txt entero
-# por carpeta: el target de pybind11, el estándar de C++, el `include/` local
-# y el directorio de salida que espera `runtime/cxx_api.py`.
-# =============================================================================
+# suriax_add_native_module(): el patron de un modulo pybind11 de runtime/.
 
 include_guard(GLOBAL)
 
@@ -17,9 +11,7 @@ include_guard(GLOBAL)
       [OUTPUT_DIR <ruta>]                  # por defecto: <DIR>/build
   )
 
-  El .so va a `<DIR>/build/` porque es donde `cxx_api.py` busca
-  (`runtime/<modulo>/build`). Cambiar eso exigiría tocar el runtime, el
-  intérprete y sus tests para no ganar nada: la convención se respeta.
+  El .so va a `<DIR>/build/` porque es donde lo busca `runtime/cxx_api.py`.
 ]]
 function(suriax_add_native_module)
     cmake_parse_arguments(ARG "" "NAME;DIR;OUTPUT_DIR" "SOURCES;INCLUDE_DIRS" ${ARGN})
@@ -33,8 +25,8 @@ function(suriax_add_native_module)
 
     set(sources ${ARG_SOURCES})
     if(NOT sources)
-        # solo el nivel superior del módulo: los .cpp de 'build/' son basura
-        # generada y los de subcarpetas los declara el propio módulo.
+        # Solo el nivel superior del modulo: los .cpp de 'build/' son
+        # generados y los de subcarpetas los declara el propio modulo.
         file(GLOB sources CONFIGURE_DEPENDS "${ARG_DIR}/*.cpp" "${ARG_DIR}/*.cc")
     endif()
     if(NOT sources)
@@ -69,8 +61,8 @@ function(suriax_add_native_module)
     endif()
     file(MAKE_DIRECTORY "${output_dir}")
     set_target_properties(${ARG_NAME} PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${output_dir}")
-    # generadores multi-config (MSVC, Xcode) meten un subdirectorio por
-    # configuración si no se fija también la variante por config.
+    # Los generadores multi-config (MSVC, Xcode) meten un subdirectorio por
+    # configuracion si no se fija tambien la variante por config.
     foreach(config IN LISTS CMAKE_CONFIGURATION_TYPES)
         string(TOUPPER "${config}" config_upper)
         set_target_properties(${ARG_NAME} PROPERTIES

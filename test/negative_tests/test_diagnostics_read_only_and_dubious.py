@@ -1,5 +1,4 @@
-"""negative_tests/diagnostics: lo que compilaba y fallaba (o no hacía nada)
-al ejecutar, y ahora se dice al compilar.
+"""Lo que compilaría y fallaría (o no haría nada) al ejecutar, dicho al compilar.
 
 - ``const`` y ``T ptr`` protegen también de los MÉTODOS que modifican su
   receptor y de los campos ANIDADOS (``SEM003`` / ``SEM015``), y ``&c.n``
@@ -206,8 +205,8 @@ def test_the_address_of_a_char_of_a_str_is_sem013():
 
 
 def test_vector_at_on_a_scalar_vector_is_sem013_in_the_call():
-    """'Vector.at' presta con '&self.datos[i]': con 'int' era RT011 al
-    ejecutar en los dos motores. Ahora lo decide la instancia."""
+    """'Vector.at' presta con '&self.datos[i]': con 'int' lo decide la
+    instancia."""
     _expect(_MEM + "fn main() -> int {\n"                                 # 4
                    "    var vec.Vector<int> v = vec.dynamic<int>(2);\n"   # 5
                    "    v.push(1);\n"                                     # 6
@@ -371,10 +370,9 @@ def test_an_exit_at_the_end_of_its_block_does_not_warn():
 # --------------------------------------------------------------------------- #
 
 def test_len_of_a_primitive_and_print_of_a_pointer_are_sem001():
-    """``print(5)`` y ``print("hola")`` ya compilan (decision del
-    mantenedor: ``print`` escribe un primitivo en todas partes, como un
-    f-string; ver ``e2e/test_print_of_primitives.py``). ``len`` no cambia,
-    y un puntero a un primitivo no es un primitivo."""
+    """``print`` escribe un primitivo en todas partes, como un f-string (ver
+    ``e2e/test_print_of_primitives.py``); ``len`` no, y un puntero a un
+    primitivo no es un primitivo."""
     _expect("fn main() -> int {\n"
             "    print(5);\n"
             "    print(\"hola\");\n"
@@ -441,8 +439,7 @@ def test_hash_in_a_generic_with_hashable_types_compiles():
 # --------------------------------------------------------------------------- #
 
 def test_func_map_deduces_its_type_arguments():
-    """Paso 4: ``T`` sale de ``Vector<T> ptr`` y ``U`` de ``fn(T ptr) -> U``.
-    Antes era AST007 (y antes aún, tres AST006)."""
+    """``T`` sale de ``Vector<T> ptr`` y ``U`` de ``fn(T ptr) -> U``."""
     _expect("#import array.vector as vec\n"
             "#import func\n"
             "fn label(int ptr x) -> str { return \"x\"; }\n"
@@ -500,8 +497,8 @@ def test_matching_visibility_or_a_program_does_not_warn():
               "fn ok() -> R { return R{ n: 1 }; }\n")
     assert_ok(source + "#export as geo\n",
               source_path=os.path.join("lib_dir", "geo.libsrx"))
-    # un parametro de tipo se registra como tipo 'internal' de la libreria:
-    # no es un tipo de la firma (era un falso positivo en vector, mem, func)
+    # un parámetro de tipo se registra como tipo 'internal' de la librería:
+    # no es un tipo de la firma
     assert_ok("struct { int n; } Caja<T>;\n"
               "fn id<T>(T x) -> T { return x; }\n"
               "fn wrap<V>(V x) -> Caja<V> { return Caja<V>{ n: 1 }; }\n"

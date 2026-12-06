@@ -6,9 +6,8 @@ namespace suriax::mir::lowering {
 bool Lowering::lower_assignment(const pb::Expr& e, Reg& dst) {
     const pb::Assignment& nodo = e.assignment();
 
-    // 'p.x = v': escritura de campo. El indice del campo lo da el struct
-    // que declara el tipo del objeto, no el nombre — los nombres no
-    // llegan al MIR.
+    // 'p.x = v': el indice del campo lo da el struct que declara el tipo del
+    // objeto.
     if (nodo.target().node_case() == pb::Expr::kMember) {
         Reg object = kNoReg;
         if (!lower_expression(nodo.target().member().obj(), object, false)) {
@@ -23,7 +22,7 @@ bool Lowering::lower_assignment(const pb::Expr& e, Reg& dst) {
         if (concrete_type_of(nodo.target(), destino)) box_scalar(destino, nodo.value(), valor);
         consume(valor);
         if (is_cell_field(nodo.target(), indice)) {
-            // la celda del campo sigue: cambia lo que guarda
+            // La celda del campo sigue: cambia lo que guarda.
             Reg celda = new_reg();
             Inst get;
             get.op = Op::GetField;
@@ -38,8 +37,8 @@ bool Lowering::lower_assignment(const pb::Expr& e, Reg& dst) {
             return true;
         }
         if (is_owned_value(nodo.target())) {
-            // el objeto que habia en el campo era del struct: muere (por
-            // su tipo, si el frontend lo pide: su '__free__' tambien)
+            // El objeto que habia en el campo era del struct: muere (por su
+            // tipo si el frontend lo pide).
             Reg viejo = new_reg();
             Inst get;
             get.op = Op::GetField;
@@ -83,7 +82,7 @@ bool Lowering::lower_assignment(const pb::Expr& e, Reg& dst) {
         if (con_destino) box_scalar(destino, nodo.value(), valor);
         consume(valor);
         if (is_cell(slot->second)) {
-            // la celda sigue: cambia lo que guarda
+            // La celda sigue: cambia lo que guarda.
             Reg celda = load_slot(slot->second, e.ln(), e.col());
             write_cell(celda, valor, e.ln(), e.col());
             dst = valor;
@@ -91,9 +90,8 @@ bool Lowering::lower_assignment(const pb::Expr& e, Reg& dst) {
         }
         release_if_alive(slot->second, nodo.drops_old());   // el valor viejo muere
         emit_store(slot->second, valor, e);
-        // ...y el local vuelve a ser dueño de algo (tambien despues de un
-        // 'move': antes la bandera quedaba apagada y su destructor ya no
-        // corria)
+        // ...y el local vuelve a ser dueño de algo, tambien despues de un
+        // 'move'.
         const auto bandera = banderas_.find(slot->second);
         if (bandera != banderas_.end()) set_flag(bandera->second);
         dst = valor;

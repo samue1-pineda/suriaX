@@ -1,8 +1,4 @@
-"""backend/backend_cpp: el lector C++ del HIR contra las vistas de Python.
-
-Parte de ``test_backend_cpp.py`` (partido por tema); lo compartido esta en
-``backend_cpp_support.py``.
-"""
+"""El lector C++ del HIR contra las vistas de Python."""
 
 import os
 import sys
@@ -56,8 +52,8 @@ def test_el_resumen_de_simbolos_es_identico_al_de_python():
 
 
 def test_ningun_nodo_del_programa_de_referencia_queda_sin_handler():
-    """El fail-fast del despacho: un nodo sin rama se ANOTA con su posición,
-    nunca se salta. Es el equivalente C++ de ``_error_unsupported``."""
+    """Un nodo sin rama se ANOTA con su posición, nunca se salta (el
+    equivalente C++ de ``_error_unsupported``)."""
     def comprobar(binario, phir, _tmp):
         resultado = _cpp(binario, phir, "--verify")
         assert resultado.returncode == 0, (
@@ -81,8 +77,7 @@ def test_liga_las_unidades_referenciadas():
 
 
 def test_rechaza_una_schema_version_que_no_conoce():
-    """Fail-fast de esquema: un .phir de otra versión no es 'casi correcto',
-    es un artefacto cuyo significado cambió. Se rechaza ANTES de leer nada."""
+    """Un .phir de otra versión se rechaza ANTES de leer nada."""
     def comprobar(binario, phir, tmp):
         module = _cargar(phir)
         module.schema_version = 99

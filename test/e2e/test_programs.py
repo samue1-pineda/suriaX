@@ -1,13 +1,8 @@
-"""e2e — programas reales: compilan, EJECUTAN y su salida se compara.
+"""Programas reales: compilan, ejecutan y su salida se compara.
 
-Estos son los que demuestran capacidad: cada uno pasa por el pipeline
-completo (lexer -> parser -> AST-tipado -> Semántica -> HIR protobuf ->
-module linker -> tree-walk) en un subproceso aislado, como lo haría un
-usuario. Si alguno falla, algo se rompió de punta a punta.
-
-Todos son AUTOCONTENIDOS: declaran el prototipo del host ``__write__`` (que
-el intérprete liga a un intrínseco) en vez de depender de una librería, así
-la suite no depende del estado de ``lib/``.
+Cada uno pasa por el pipeline completo en un subproceso, como lo haría un
+usuario. Son autocontenidos (declaran el prototipo ``__write__`` del host), así
+que no dependen de ``lib/``.
 """
 
 from __future__ import annotations
@@ -285,12 +280,9 @@ test "doble de 21" {
 
 
 def test_arbol_binario_completo():
-    """La prueba de fuego: BST con inserción, recorrido y búsqueda.
-
-    Los nodos viven en una ARENA (un vector) y se enlazan por índice (-1 =
-    ninguno), que es como suriaX guarda un árbol: no hay tipos recursivos por
-    valor, y devolver '&n' de un local era un puntero a algo que muere al
-    salir de la función (ahora es SEM037, ver el test de abajo)."""
+    """La prueba de fuego: BST con inserción, recorrido y búsqueda. Los nodos
+    viven en una ARENA (un vector) y se enlazan por índice (-1 = ninguno):
+    suriaX no tiene tipos recursivos por valor."""
     src = WRITE + """
 #import array.vector as vec
 struct { int value; int left; int right; } Node;
@@ -347,10 +339,8 @@ def test_devolver_la_direccion_de_un_local_es_SEM037():
 
 
 def test_metodos_dunder_se_ejecutan_y_mutan():
-    """Un 'dunder fn __m__(T ptr mutable self, ...)' se EJECUTA como método
-    'x.__m__(...)' en el intérprete, con el receptor por referencia (mutar el
-    receptor se propaga al llamante). Foundational de V.0.0.3 (dunders/traits).
-    """
+    """Un 'dunder fn __m__(T ptr mutable self, ...)' se ejecuta como método
+    'x.__m__(...)' con el receptor por referencia."""
     src = WRITE + """
 struct { int cur; int max; } Counter;
 dunder fn __next__(Counter ptr mutable c) -> int  { c.cur = c.cur + 1; return c.cur; }
@@ -385,9 +375,8 @@ fn main() -> int {
 
 
 def test_metodo_impl_sobre_un_campo():
-    """Un método '@impl' llamado sobre un CAMPO ('self.buf.push(x)'), no solo
-    sobre una variable. Regresión: el owner del receptor (tipo del campo) debe
-    canonicalizarse igual que el de una variable para hallar el método."""
+    """Un método '@impl' llamado sobre un CAMPO ('self.buf.push(x)'): el
+    owner del receptor se canonicaliza igual que el de una variable."""
     src = WRITE + """
 struct { int cur; } Inner;
 @impl Inner {
@@ -446,15 +435,9 @@ fn main() -> int {
 
 
 def test_emit_hir_con_ruta_explicita_crea_su_carpeta():
-    """``--emit-hir <ruta>`` escribe aunque el destino no exista todavía.
-
-    Regresión: el volcado con ruta EXPLÍCITA no creaba su directorio (solo lo
-    hacía el implícito, ``<dumps_dir>/...``). Como ``dumps/`` no se versiona,
-    un clon recién hecho no lo tiene, y compilar así un programa que importa
-    una librería reventaba con un ``FileNotFoundError`` sin diagnóstico: el
-    emisor de unidades escribe cada ``.libsrx`` en ``<dumps_dir>/<alias>.phir``,
-    una ruta explícita, dentro de una carpeta que nadie había creado.
-    """
+    """``--emit-hir <ruta>`` crea las carpetas del destino: en un clon recién
+    hecho ``dumps/`` no existe, y el emisor de unidades escribe ahí cada
+    librería."""
     import subprocess
     import tempfile
     repo = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))

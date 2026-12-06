@@ -1,7 +1,4 @@
-/**
- * Pruebas del deserializador contra `.phir` REALES (emitidos por el
- * compilador Python) y contra casos que solo se pueden construir a mano.
- */
+// Pruebas del deserializador contra `.phir` reales y contra casos construidos a mano.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -182,9 +179,7 @@ test("typeKey distingue lo que el sistema de tipos distingue", () => {
   assert.notEqual(typeKey(ptr), typeKey(ptrMut), "'ptr T' y 'ptr mutable T' difieren");
   assert.equal(typeKey(null), "");
 
-  // Regresión: los argumentos de un genérico participan de la identidad del
-  // tipo. Sin ellos en la clave, 'Vector<int>' y 'Vector<str>' compartían
-  // entrada en el índice de conversiones y el genérico era decorativo.
+  // los argumentos de un genérico participan de la identidad del tipo
   const str = { kind: TypeKind.STR, name: "", inner: null, mut: false, args: [] };
   const vecInt = { kind: TypeKind.NOMINAL, name: "Vector", inner: null,
                    mut: false, args: [int] };
@@ -228,7 +223,7 @@ test("formatType: un tipo función envuelto va entre paréntesis (espejo de pret
 
 test("un método de '@impl' de nombre llano no pisa a la 'fn' homónima del módulo", () => {
   // el método va DESPUÉS de la función en el fuente: con 'Map.set' a secas
-  // quedaba el último declarado, que es el método
+  // quedaría el método
   const unit = new Unit("", "metodo_homonimo.phir",
                         loadModule(fixture("metodo_homonimo.phir"), "metodo_homonimo.phir"));
   const fn = unit.functions.get("distancia");

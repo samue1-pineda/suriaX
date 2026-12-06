@@ -1,33 +1,9 @@
-"""Generador de logs del compilador (``./log``).
+"""Logs del compilador en ``./log``: uno legible por fuente y los JSONL globales.
 
-Módulo del paquete ``config/``. suriaX no es solo educativo: los logs son
-la base de un segundo objetivo (WIP), así que se emiten en DOS formatos a
-la vez:
-
- - **legible por humanos, UN LOG POR ARCHIVO**: ``log/<fuente>.log``. La
-   unidad de compilación es el archivo que se compila, y su log lleva TODO
-   lo que produjo esa compilación — incluidos los errores de las ``.libsrx``
-   que importe, cada uno con la ruta del archivo que lo contiene. Se
-   **sobrescribe en cada ejecución**: el log refleja la compilación actual y
-   nada más. (Antes había un único ``suriax.log`` en modo *append*, con los
-   eventos de todos los archivos y de todas las corridas mezclados: ilegible
-   en cuanto el proyecto tenía más de un fuente.)
- - **JSONL estructurado** (una línea JSON por evento, consumible por
-   tooling): ``log/notes.jsonl`` y ``log/errors.jsonl``, globales y en
-   *append* — ahí sí interesa el histórico completo. Cada evento lleva su
-   ``unit`` (el fuente que se estaba compilando) para poder filtrarlo.
-
-Categorías:
-
- - **NOTA** (``note``): avisos no-error con recomendación, p. ej.
-   *"se está usando un .srcx como librería, se recomienda usar .libsrx"*.
- - **ERROR** (``error``): cualquier ``CompilerError`` de cualquier fase
-   (léxico/sintaxis/semántica), con su código estable, ubicación y fase.
-
-Diseño de rendimiento: los eventos se ACUMULAN en memoria y se escriben en
-UN solo flush por compilación (``flush()``) — cero I/O por evento. El
-frontend no conoce este módulo (se mantiene independiente de ``config/``):
-``compiler/main.py`` es quien puentea errores/notas hacia aquí.
+``log/<fuente>.log`` se sobrescribe en cada compilación y lleva todo lo que
+produjo (también los errores de sus ``.libsrx``). ``notes.jsonl`` y
+``errors.jsonl`` se acumulan, con la ``unit`` de cada evento. Un solo
+flush por compilación.
 """
 
 from __future__ import annotations
@@ -42,10 +18,8 @@ from .yaml_config import resolve_path
 NOTES_FILE = "notes.jsonl"
 ERRORS_FILE = "errors.jsonl"
 
-#: Sufijo del log legible por unidad de compilación (``test.srcx`` ->
-#: ``test.srcx.log``). Se conserva la extensión del fuente, igual que en
-#: ``dumps.py`` (``<fuente>.ast.json``): así ``a.srcx`` y ``a.libsrx`` no
-#: compiten por el mismo log.
+#: Sufijo del log legible (``test.srcx`` -> ``test.srcx.log``): conserva la
+#: extensión para que ``a.srcx`` y ``a.libsrx`` no compartan log.
 HUMAN_SUFFIX = ".log"
 
 
@@ -57,11 +31,10 @@ def human_log_path(config: Optional[dict], source_path: str) -> str:
 
 
 class CompilerLog:
-    """Acumulador de eventos de UNA compilación; un flush al final.
+    """Acumulador de eventos de una compilación; un flush al final.
 
-    ``source_path`` es la **unidad de compilación**: da nombre al log legible
-    y etiqueta los eventos del JSONL global. Sin él solo se emite el JSONL
-    (no hay a qué archivo llamar al log).
+    ``source_path`` da nombre al log legible y etiqueta los eventos del JSONL;
+    sin él solo se emite el JSONL.
     """
 
     __slots__ = ("log_dir", "enabled", "unit", "_notes", "_errors", "_human")
@@ -110,11 +83,10 @@ class CompilerLog:
     # volcado (un solo flush por compilación)
     # ------------------------------------------------------------------ #
     def flush(self) -> Optional[str]:
-        """Escribe lo acumulado. Devuelve la ruta del log legible de esta
-        unidad (o el directorio, si no hay unidad), o ``None`` si el logging
-        está deshabilitado o no hay nada que escribir.
+        """Escribe lo acumulado: sobrescribe el log legible y añade a los JSONL.
 
-        El log legible se **sobrescribe**; los JSONL globales se *appendean*.
+        Devuelve la ruta del log legible (o el directorio, si no hay unidad), o
+        ``None`` si el logging está deshabilitado o no hay nada que escribir.
         """
         if not self.enabled or not (self._notes or self._errors):
             return None
@@ -128,8 +100,7 @@ class CompilerLog:
         written = self.log_dir
         if self.unit is not None:
             written = os.path.join(self.log_dir, self.unit + HUMAN_SUFFIX)
-            # 'w': este log es el de ESTA compilacion de ESTE archivo. En
-            # append acababa mezclando corridas viejas y era ilegible.
+            # 'w': el log es el de esta compilación
             with open(written, "w", encoding="utf-8") as fh:
                 fh.write(self._header())
                 fh.write("\n".join(self._human))
@@ -152,9 +123,7 @@ class CompilerLog:
                extra) -> dict:
         event = {
             "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            # unidad de compilacion: los JSONL son globales, asi que sin esto
-            # no se puede saber que compilacion produjo cada evento (el campo
-            # 'file' es el del archivo con el error, que puede ser una lib).
+            # la compilación que produjo el evento ('file' puede ser una librería)
             "unit": self.unit,
             "kind": kind,
             "code": code,

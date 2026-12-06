@@ -11,8 +11,7 @@ from .struct_literal import _struct_literals_allowed
 
 
 def _parse_call_args(cursor: Cursor, ctx: ParserContext):
-    """Los argumentos de una llamada y la explicacion de una lectura generica
-    ambigua entre ellos (``""`` si no la hubo; ver _comparison_reading)."""
+    """Los argumentos de una llamada y la explicación de una lectura genérica ambigua entre ellos (o ``""``)."""
     outer = ctx.args_hint
     ctx.args_hint = ""
     try:

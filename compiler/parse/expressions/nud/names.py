@@ -9,9 +9,6 @@ from ...cursor import Cursor
 from .struct_literal import _struct_literals_allowed
 
 
-# ----------------------------------------------------------------------------
-# handlers 'primary' individuales
-# ----------------------------------------------------------------------------
 
 def _receiver_member(cursor: Cursor, ctx: ParserContext) -> ast.Expression:
     from ...grammar.with_stmt import parse_receiver_member  # import diferido (ciclo)

@@ -1,10 +1,8 @@
-"""Paquete ``config/``: configuración, dependencias y salidas del compilador.
+"""Configuración, dependencias y salidas del compilador (yaml, logs, volcados, caché).
 
-API pública = la del orquestador (``compilerconfig.py``); el resto del
-compilador importa desde aquí o desde el orquestador, nunca de los
-submódulos directamente (así la distribución interna puede cambiar sin
-tocar llamadores).
+La API pública es la de ``compilerconfig``; no se importan los submódulos
+directamente. Ver ``docs/source/internals/driver.md``.
 """
 
 from .compilerconfig import *  # noqa: F401,F403
-from .compilerconfig import _print_report  # noqa: F401  (uso interno de main.py)
+from .compilerconfig import _print_report  # noqa: F401  (lo usa la CLI: --check)

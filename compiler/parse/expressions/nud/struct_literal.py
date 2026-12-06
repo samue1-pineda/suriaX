@@ -13,11 +13,7 @@ from ...cursor import Cursor
 def _struct_literal(cursor: Cursor, ctx: ParserContext,
                     name_expr: ast.Expression, type_name: str,
                     type_args=None) -> ast.Expression:
-    """``IDENTIFIER { "." IDENTIFIER } [ type_args ] "{" [ IDENTIFIER ":" expression { "," ... } ] "}"``.
-
-    Instancia un struct nominal (``type_name`` es el tipo, ya sea desnudo o
-    cualificado por su modulo). Coma final tolerada; campos en el orden
-    escrito."""
+    """``IDENTIFIER { "." IDENTIFIER } [ type_args ] "{" [ IDENTIFIER ":" expression { "," ... } ] "}"``; coma final tolerada."""
     cursor.expect(TokenType.L_BRACE)
     from ... import pratt
     names: List[str] = []
@@ -38,11 +34,7 @@ def _struct_literal(cursor: Cursor, ctx: ParserContext,
 
 @contextmanager
 def _struct_literals_allowed(ctx: ParserContext, in_args: bool = False):
-    """Dentro de un DELIMITADOR (``(...)``, ``[...]``, ``{campo: ...}``) un
-    literal de struct vuelve a ser valido aunque el contexto exterior lo
-    haya suprimido: en ``case f(Nodo{ v: 1 })`` el '{' del argumento no es
-    el cuerpo de la rama. Sin esto, la marca de ``ctx.no_struct_literal``
-    se filtraria hacia dentro de las subexpresiones."""
+    """Dentro de un delimitador vuelve a admitir literales de struct, aunque fuera estén suprimidos (``case f(Nodo{ v: 1 })``)."""
     previous = ctx.no_struct_literal
     previous_args = ctx.in_call_args
     ctx.no_struct_literal = False

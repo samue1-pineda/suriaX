@@ -528,8 +528,6 @@ class RestrictionChecker {
       case "structLiteral":
         for (const value of node.values) this.#checkExpr(value);
         return;
-      case "lambdaExpr":
-        return;     // ya se denegó arriba (WEB104)
       case "none":
         this.#malformed("una expresión", expr);
         return;

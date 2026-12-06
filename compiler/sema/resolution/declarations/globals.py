@@ -11,15 +11,8 @@ class GlobalDeclMixin:
     __slots__ = ()
 
     def bind_global_type(self, node: ast.VarDecl) -> None:
-        """El tipo ESCRITO de una global, canonicalizado ANTES de resolver
-        ningun cuerpo, y llevado a su ``Symbol``.
-
-        El ``Symbol`` lo crea la pasada 1 con el tipo tal como se escribio
-        (``exc.ValorInvalido`` con ``#import excepciones as exc``), y un
-        cuerpo que la lee lo compara con tipos canonicos
-        (``excepciones.ValorInvalido``): un falso AST006 (A01). Sin alias
-        coincidian por casualidad. Se hace con las firmas, porque una funcion
-        puede usar una global declarada mas abajo."""
+        """Canonicaliza el tipo escrito de una global y lo lleva a su Symbol,
+        antes de resolver ningún cuerpo."""
         if node.inferido:
             return
         self.types.bind(node)
@@ -30,7 +23,6 @@ class GlobalDeclMixin:
             symbol.type = node.restype
 
     def _stmt_import_binding(self, node: ast.ImportBinding) -> None:
-        # import dentro de un cuerpo: mismo mecanismo que collect, sobre el
-        # scope actual (el simbolo muere con el bloque).
+        # import dentro de un cuerpo: muere con el bloque
         collect.define_import(node.name, node.source, self.ctx,
                               mutable=(node.qualifier != "const"))

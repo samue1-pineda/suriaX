@@ -14,19 +14,12 @@ class TypeDeclMixin:
     __slots__ = ()
 
     def bind_struct(self, node: ast.StructDecl) -> None:
-        """Valida los tipos de los campos de un ``struct``.
-
-        No hay cuerpo que recorrer, pero sus campos SI llevan anotaciones del
-        usuario; cuando esto era una pasada aparte las alcanzaba su recorrido
-        plano.
-        """
+        """Valida los tipos de los campos de un ``struct`` y que su tamaño sea finito."""
         previous = self._enter_type_bounds(node)
         for field in node.fields:
             self.types.bind(field)
         self._bound_env, self._env_params = previous
-        # TAMANO FINITO. Se comprueba aqui y no en 'collect' porque la
-        # recursion mutua ('A' contiene 'B', 'B' contiene 'A') exige que los
-        # dos esten ya declarados, y eso lo garantiza la pasada anterior.
+        # aquí y no en 'collect': con recursión mutua los dos ya están declarados
         ciclo = type_service.infinite_size_path(node.name, self.ctx.scope)
         if ciclo is not None:
             camino = f"{node.name}." + ".".join(ciclo)
@@ -39,25 +32,14 @@ class TypeDeclMixin:
             ))
 
     def bind_enum(self, node: ast.EnumDecl) -> None:
-        """Valida el PAYLOAD de las variantes de un ``enum``.
-
-        Un enum de solo variantes unidad no tiene nada que validar aqui —son
-        enteros— y por eso esta pasada no lo miraba. Con payload si: sus tipos
-        los escribe el usuario, y valen las mismas reglas que un campo de
-        struct.
-        """
+        """Valida el payload de las variantes de un ``enum`` (las reglas de un
+        campo) y guarda en cada variante el payload canónico."""
         previous = self._enter_type_bounds(node)
         for item in node.items:
             for indice, tipo in enumerate(item.payload_restypes):
                 self._bind_payload(node, item, indice, tipo)
         self._bound_env, self._env_params = previous
-        # el SIMBOLO de cada variante lleva el payload con el que se la
-        # construye y se la desestructura: tiene que ser el canonico, igual
-        # que el del arbol. 'collect' lo registro como estaba escrito ('P'),
-        # y dentro de una libreria el literal de struct ya es 'lib.P': los
-        # dos no unificaban y 'E.Uno(P{...})' era un AST006 falso en la
-        # misma libreria que declara 'E' y 'P'. En el programa (sin unidad)
-        # no pasaba porque los dos nombres coinciden.
+        # 'collect' lo registró tal como se escribió
         simbolo = self.ctx.scope.resolve_type(node.name)
         if simbolo is not None and simbolo.kind is SymbolKind.ENUM and simbolo.members:
             for item in node.items:
@@ -78,9 +60,7 @@ class TypeDeclMixin:
                 line=item.ln, column=item.col,
             ))
             return
-        # TAMANO FINITO: 'enum E { V(E) }' se contiene a si mismo por valor,
-        # igual que un campo de struct. La recursion legitima va por puntero
-        # ('V(E ptr)'), que es como se escribe un arbol.
+        # 'enum E { V(E) }' no tiene tamaño finito; 'V(E ptr)' sí
         if tipo is not None and tipo.kind is TypeKind.NOMINAL \
                 and _leaf_equal(tipo.name, node.name):
             self.ctx.error(SemanticError.InfiniteSizeTypeError(
@@ -93,26 +73,13 @@ class TypeDeclMixin:
             return
 
     def _stmt_type_decl(self, node: ast.TypeDecl) -> None:
-        """``[const] type T [= <expr>];`` — valida el INICIALIZADOR.
-
-        El NOMBRE lo registra ``collect`` (pasada 1) contra el scope global;
-        aquí solo se resuelve la expresión, igual que ``visit_top_level_stmt``
-        hace con un ``VarDecl`` global.
-
-        Sin esta entrada en el despacho el inicializador no lo visitaba nadie:
-        un nombre inexistente cruzaba el frontend entero sin un solo
-        diagnóstico y solo aparecía al ejecutar (``RT006``), con el
-        ``restype`` de la expresión sin anotar dentro del HIR — que promete
-        lo contrario a TODOS los backends, no solo al intérprete.
-        """
+        """``[const] type T [= <expr>];``: registra ``T`` si es local y valida
+        que el inicializador produzca un tipo."""
         if self.ctx.scope is not self.ctx.table.global_scope:
             self._define_local_type(node)
         if node.value is None:
             return
         value_type = self.visit_expr(node.value)
-        # 'type' es de primera clase: el inicializador tiene que PRODUCIR un
-        # tipo. Con 'value_type' desconocido (None) no se reporta nada — misma
-        # regla de cero falsos positivos que el resto de la pasada.
         if value_type is not None and not is_meta(value_type):
             self.ctx.error(ASTError.TypeMismatchError(
                 f"el inicializador de 'type {node.name}' debe producir un "
@@ -123,22 +90,9 @@ class TypeDeclMixin:
             ))
 
     def _define_local_type(self, node: ast.TypeDecl) -> None:
-        """``type T;`` dentro de una función: registra T en el scope ACTUAL.
-
-        En el nivel superior lo hace ``collect`` (pasada 1), que solo recorre
-        ``program.items``; aquí dentro no llegaba nadie y la declaración se
-        descartaba EN SILENCIO —el fallo salía lejos, como un ``AST005`` en el
-        primer uso—. Poder declararlo aquí es lo que hace de ``type`` un
-        constructo de primera clase y no solo una entrada de librería.
-
-        Se registra en los DOS namespaces por el mismo motivo que el global
-        (ver ``collect._collect_type_decl``): ``type`` es un tipo de primera
-        clase, así que el nombre vale como tipo (``const T x;``) y como valor
-        (``return T;`` en una ``fn ... -> type``).
-
-        La cache del binder se invalida porque este nombre puede SOMBREAR a un
-        tipo global homónimo: lo cacheado antes de esta línea ya no vale.
-        """
+        """``type T;`` dentro de una función: registra ``T`` en los dos
+        namespaces del scope actual e invalida la caché del binder (puede
+        sombrear un tipo global)."""
         mutable = node.qualifier != "const"
         symbol = Symbol(name=node.name, kind=SymbolKind.TYPE, ln=node.ln,
                         col=node.col, type=nominal(node.name), mutable=mutable)

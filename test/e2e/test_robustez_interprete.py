@@ -1,10 +1,4 @@
-"""e2e/robustez_interprete — programas que el intérprete atendía mal.
-
-Salieron de escribir programas grandes (cachés, colas de prioridad, almacenes
-clave-valor) y de mutar programas al azar: un hook que se aceptaba y no se
-llamaba, conversiones que acababan en un fallo interno, una reserva
-imposible que tardaba minutos en fallar.
-"""
+"""Programas grandes y mutados al azar que el intérprete tiene que atender bien."""
 
 from __future__ import annotations
 
@@ -59,9 +53,8 @@ fn main() -> int {
 
 
 def test_el_eq_de_un_enum_se_llama():
-    """Se aceptaba al compilar y '==' no lo llamaba nunca, mientras 'hash'
-    sí despachaba a su '__hash__': un diccionario con un enum de clave
-    guardaba la misma clave dos veces y no encontraba ninguna."""
+    """'==' llama al '__eq__' de un enum, como 'hash' a su '__hash__' (si no,
+    un diccionario con un enum de clave no encontraría ninguna)."""
     codigo, salida, error = _corre(_CLAVE)
     assert codigo == 0, error[-500:]
     assert salida.splitlines()[-2:] == ["2 20", "true false"], salida
@@ -72,9 +65,8 @@ def test_el_eq_de_un_enum_se_llama():
 # --------------------------------------------------------------------------- #
 
 def test_un_entero_que_no_es_un_caracter_no_se_convierte_en_char():
-    """Fuera de 0..0x10FFFF era un fallo interno; un sustituto UTF-16 se
-    convertía y reventaba al imprimirlo. Ahora es la excepción del programa
-    ``ConversionInvalida``, que se puede atrapar."""
+    """Fuera de 0..0x10FFFF, o un sustituto UTF-16, es la excepción del
+    programa ``ConversionInvalida``, que se puede atrapar."""
     for valor in ("1114112", "-1", "55296", "57343"):
         codigo, _, error = _corre(
             "fn main() -> int {\n"
@@ -105,8 +97,7 @@ def test_un_entero_que_no_es_un_caracter_no_se_convierte_en_char():
 # --------------------------------------------------------------------------- #
 
 def test_una_reserva_imposible_falla_en_el_acto():
-    """Creaba las celdas una a una durante minutos (medido: 94 s) y acababa
-    en un fallo interno por falta de memoria."""
+    """No crea las celdas una a una antes de fallar."""
     inicio = time.monotonic()
     codigo, _, error = _corre(
         "#import mem\n"

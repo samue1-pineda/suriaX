@@ -33,15 +33,12 @@ def build_language_info() -> dict:
         "directives": sorted(DIRECTIVES),
         "hooks": _hook_names(),
         "tokens": [{"name": t.name, "value": t.value} for t in TokenType],
-        # Categoría de CADA token, para que un editor no tenga que adivinarla:
-        # es la misma pregunta que 'categories' responde para los keywords,
-        # extendida a todo lo que el lexer emite.
+        # la categoría de cada token, no solo de los keywords
         "token_categories": _token_categories(),
         "severities": _severities(),
         "errors": _error_catalog(),
         "stages": _pipeline_stages(),
-        # v4: lo que necesita un resaltador (una gramatica TextMate) y los
-        # snippets, para que la extension no copie a mano la sintaxis
+        # lo que necesita un resaltador (gramática TextMate) y los snippets
         "syntax": _syntax(),
         "snippets": SNIPPETS,
     }

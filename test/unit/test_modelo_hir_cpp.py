@@ -1,15 +1,9 @@
-"""El modelo C++ del HIR está AL DÍA con el esquema.
+"""El modelo C++ del HIR (``hir_modelo.hpp``, generado por
+``utils/gen_hir_cpp.py`` y versionado) está al día con ``hir.proto``.
 
-``backend/include/hir/hir_modelo.hpp`` se genera desde
-``compiler/hir/proto/hir.proto`` con ``utils/gen_hir_cpp.py`` y se
-guarda en el repositorio, para que construir el backend no necesite ni
-``protoc`` ni Python. El precio es que puede quedarse atrás: un campo nuevo
-en el ``.proto`` que el modelo no conoce se SALTA al leer el ``.phir``
-(protobuf ignora lo desconocido), y la VM ejecutaría otro programa sin decir
-nada.
-
-Esta prueba no necesita el binario ni un compilador de C++: regenera el
-modelo en memoria y lo compara con el guardado, byte a byte.
+Un campo nuevo que el modelo no conoce se saltaría al leer el ``.phir`` y la
+VM ejecutaría otro programa sin decir nada. Se regenera en memoria y se
+compara byte a byte, sin binario ni compilador de C++.
 """
 
 from __future__ import annotations

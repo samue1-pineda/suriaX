@@ -9,11 +9,7 @@ from ...cursor import Cursor
 
 
 def _parse_mutable_misuse(cursor: Cursor, ctx: ParserContext) -> ast.Statement:
-    """'mutable' arrancando un statement: siempre es el mal uso historico como
-    qualifier de variable. Era valido como modificador de region
-    ('mutable region r'), pero las regiones se retiraron en v0.2.0; hoy
-    'mutable' solo califica punteros ('ptr mutable T'). Error dirigido con la
-    migracion."""
+    """``mutable`` al inicio de una sentencia: solo califica punteros; el error sugiere ``var``."""
     tok = cursor.peek()
     raise ParseError.ExpectedTokenError(
         "'mutable' ya no califica variables: usa 'var' para un binding "

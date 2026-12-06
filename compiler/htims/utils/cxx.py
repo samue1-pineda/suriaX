@@ -1,19 +1,8 @@
-"""El PROTOTIPO C++ que ``logic_dir`` tendrá que implementar.
+"""Genera el prototipo C++ (``extern "C"``) que ``logic_dir`` tiene que implementar para cada hook ``cxx=True``.
 
-Un hook declarado con ``@signature_extends(cxx=True, logic="win_open_cpp")``
-promete que existirá un símbolo nativo llamado ``win_open_cpp``. Este módulo
-escribe su declaración en C++ a partir de la firma del lenguaje, para que el
-contrato exista **en un solo sitio**: si la firma cambia, el prototipo se
-regenera y el compilador de C++ se queja donde toca — en la implementación —
-en vez de fallar al ligar.
-
-Alcance deliberado: **solo la declaración**. No genera marshalling, ni
-registro, ni glue de build. Ligar el símbolo al despacho pertenece a la
-VM+JIT, que todavía no existe (ver ``compiler/htims/readme.md``, *Qué falta*);
-adelantar esa infraestructura sería construir contra un consumidor imaginario.
-
-``extern "C"`` no es cosmético: quien busque el símbolo lo hará por su
-nombre, y el mangling de C++ lo cambia según la firma.
+Solo la declaración: ni marshalling ni registro. Un tipo sin representación
+decidida en C++ (``str``, nullables, ``error T``, genéricos) se reporta en
+vez de traducirse.
 
     python -m htims.utils.cxx extensions/calls/ > extensions/logic/hooks.h
 """
@@ -25,14 +14,9 @@ from typing import List, Optional, Sequence, Tuple
 
 from ..declarations import HookDecl
 
-#: Tipo del lenguaje -> tipo de C++.
-#:
-#: ``char`` es ``char32_t`` porque un ``char`` de suriaX es UN code point
-#: Unicode, no un byte; ``int`` es de 64 bits por definición del lenguaje.
-#: ``str`` NO está: su representación en C++ todavía no se ha decidido (el
-#: intérprete usa una cadena de Python, el target web un índice de constante)
-#: y elegirla aquí sería fijar por la puerta de atrás una decisión del
-#: lenguaje. Mientras no se decida, se reporta.
+#: Tipo del lenguaje -> tipo de C++. ``char`` es un code point (``char32_t``)
+#: e ``int`` es de 64 bits; ``str`` no está porque su representación en C++
+#: no está decidida.
 _PRIMITIVOS = {
     "int": "int64_t",
     "float": "double",
@@ -44,24 +28,18 @@ _PRIMITIVOS = {
 
 
 def cxx_type(tipo: str) -> Tuple[Optional[str], Optional[str]]:
-    """Un tipo del lenguaje -> ``(tipo C++, None)`` o ``(None, motivo)``.
-
-    Devuelve el motivo en vez de lanzar, y en vez de inventar: un tipo sin
-    representación decidida tiene que verse, no convertirse en algo plausible.
-    """
+    """Un tipo del lenguaje -> ``(tipo C++, None)`` o ``(None, motivo)``; no lanza."""
     texto = tipo.strip()
     if not texto:
         return None, "tipo vacío"
 
-    # POSTFIJO, como se escribe en el lenguaje: 'Body ptr mutable'.
+    # postfijo, como en el lenguaje: 'Body ptr mutable'
     if texto.endswith(" ptr mutable"):
         base, motivo = cxx_type(texto[: -len(" ptr mutable")])
         return (None, motivo) if base is None else (f"{base}*", None)
     if texto.endswith(" ptr"):
         base, motivo = cxx_type(texto[: -len(" ptr")])
-        # sin 'mutable' el hook solo puede LEER: el 'const' lo hace cumplir
-        # también del lado de C++, que es la mitad que el compilador de
-        # suriaX no puede vigilar.
+        # sin 'mutable' solo lee: el const lo hace cumplir también en C++
         return (None, motivo) if base is None else (f"const {base}*", None)
 
     if texto == "str":
@@ -81,7 +59,7 @@ def cxx_type(tipo: str) -> Tuple[Optional[str], Optional[str]]:
     if texto in _PRIMITIVOS:
         return _PRIMITIVOS[texto], None
     if texto.isidentifier():
-        # nominal del usuario: es SU tipo, y lo declara él en logic_dir.
+        # nominal del usuario: lo declara él en logic_dir
         return texto, None
     return None, f"'{texto}' no es un tipo del lenguaje que se pueda traducir"
 
@@ -107,11 +85,8 @@ def prototype(decl: HookDecl) -> Tuple[Optional[str], List[str]]:
 
 def header(decls: Sequence[HookDecl], *, guard: str = "SURIAX_HOOKS_H"
            ) -> Tuple[str, List[str]]:
-    """La cabecera completa, y los hooks que no se pudieron traducir.
-
-    Solo entran los declarados con ``cxx=True``: los demás se resuelven
-    dentro del lenguaje y no tienen símbolo nativo que declarar.
-    """
+    """La cabecera de los hooks ``cxx=True`` y los motivos de los que no se
+    pudieron traducir."""
     problemas: List[str] = []
     cuerpo: List[str] = []
     for decl in sorted(decls, key=lambda d: (d.owner, d.name)):

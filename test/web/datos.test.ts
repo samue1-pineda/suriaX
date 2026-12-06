@@ -1,13 +1,4 @@
-/**
- * Pruebas de los DATOS del codegen v2: enums, `match`, `cast` y `str`.
- *
- * Todas EJECUTAN el binario, y las mismas llamadas van también por el backend
- * JS: los dos salen del mismo WIR, así que una diferencia entre ellos es un
- * emisor equivocado y no una decisión del lowering. Es el mismo trato que se
- * le da al control de flujo (`control.test.ts`), y por el mismo motivo: un
- * `match` mal encadenado o una conversión con el opcode cambiado producen un
- * módulo que valida perfectamente y contesta mal.
- */
+// Pruebas de enums, `match`, `cast` y `str` en el codegen: ejecutan el WASM y el backend JS.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -164,8 +155,7 @@ test("el backend JS contesta lo mismo que el WASM", async () => {
 test("una variable de módulo la comparten todas las funciones", async () => {
   const { exports } = await instantiate();
   const visitar = exports["visitar"] as () => bigint;
-  // era un LOCAL de '__module_init': cada función veía su propia copia (o,
-  // más bien, no la veía en absoluto y el programa no compilaba).
+  // una global, no un local de '__module_init': todas las funciones ven la misma.
   assert.equal(visitar(), 1n);
   assert.equal(visitar(), 2n, "el valor sobrevive entre llamadas");
 });

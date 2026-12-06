@@ -17,16 +17,8 @@ class DeductionMixin:
 
     def _bind_generic(self, symbol: Symbol, node: ast.Call,
                         arg_types: list):
-        """Los parametros de tipo de ``symbol`` -> los tipos de ESTA llamada.
-
-        Devuelve ``(mapa, origenes, fallo)``. Dos vias, y la escrita gana:
-        si la llamada trae argumentos de tipo (``make<int>(4)``) se usan
-        esos —todos: ``SEM027`` si no son tantos como parametros—; si no,
-        se DEDUCEN de los argumentos (:meth:`_deduce`). ``origenes`` dice de
-        que argumento salio cada uno, para el error de una cota. Un generico
-        que no se puede deducir no se adivina: lo que falte lo dice
-        ``AST007`` (:meth:`_check_partial_call`).
-        """
+        """Liga los parámetros de tipo de ``symbol`` en esta llamada:
+        ``(mapa, orígenes, fallo)``. Los escritos ganan; si no hay, se deducen."""
         if not symbol.type_params:
             return {}, {}, False
         escritos = self.types.bind_call(node, symbol)
@@ -37,26 +29,11 @@ class DeductionMixin:
 
     def _deduce(self, params, declared, node: ast.Call, arg_types: list,
                 name: str):
-        """DEDUCCION de argumentos de tipo: un subconjunto de la de los
-        templates de C++ ([temp.deduct.call], ISO/IEC 14882).
+        """Deduce ``params`` de los argumentos: un subconjunto de
+        [temp.deduct.call] de C++ (ISO/IEC 14882), sin conversiones.
 
-        De cada argumento con tipo ``A`` contra su parametro ``P``, solo en
-        las formas ``T``, ``T ptr``, ``T?``, ``Nombre<..T..>`` (tambien
-        anidado) y ``fn(..T..) -> R``. Las reglas, y lo que se dejo fuera:
-
-        - Sin conversiones: ``A`` tiene que tener la MISMA forma que ``P`` y
-          lo que liga ``T`` sale tal cual. Un ``int`` no liga el ``T`` de un
-          ``T?`` (seria convertirlo); un ``int ptr mutable`` si liga el de un
-          ``T ptr`` con ``T=int``, porque la mutabilidad es del puntero y no
-          de ``T`` —que pueda pasarse ahi lo decide despues la comprobacion
-          de siempre—.
-        - Dos argumentos que dan tipos distintos para el mismo ``T`` son un
-          error (``AST007``): no se elige uno.
-        - Contexto no deducido: un ``null`` no da tipo, y un parametro que
-          solo aparece en el retorno no sale de ningun argumento.
-        - No hay deduccion parcial: o se escriben todos o ninguno.
-
-        Devuelve ``(mapa, origenes, fallo)``; ``fallo`` si hubo conflicto.
+        Devuelve ``(mapa, orígenes, fallo)``; ``fallo`` si dos argumentos dan
+        tipos distintos al mismo parámetro (``AST007``).
         """
         params = frozenset(params)
         mapa: dict = {}
@@ -86,12 +63,11 @@ class DeductionMixin:
     def _deduce_from(self, formal: Optional[Type], actual: Optional[Type],
                      params: frozenset, mapa: dict, found_at: dict,
                      index: int):
-        """Recorre ``formal`` (``P``) y ``actual`` (``A``) a la vez y liga
-        cada parametro de tipo que encuentra. Devuelve ``None``, o el
-        conflicto ``(parametro, tipo anterior, argumento anterior, tipo
-        nuevo)``. Una forma que no casa no deduce nada de ESTE argumento: si
-        el parametro sale de otro, la comprobacion de siempre dira que este
-        no encaja; si no sale de ninguno, ``AST007`` dira por que."""
+        """Recorre ``formal`` y ``actual`` a la vez ligando parámetros de tipo.
+
+        Devuelve ``None`` o el conflicto ``(parámetro, tipo anterior,
+        argumento anterior, tipo nuevo)``. Una forma que no casa no deduce nada.
+        """
         if formal is None or actual is None \
                 or type_service.es_desconocido(actual):
             return None
@@ -131,9 +107,7 @@ class DeductionMixin:
         return None
 
     def _same_nominal(self, a: Type, b: Type) -> bool:
-        """¿Dos nominales nombran el MISMO tipo? Por su nombre canonico: la
-        firma de una libreria dice ``vector.Vector`` y el llamador puede
-        haberlo escrito ``vec.Vector``."""
+        """¿Dos nominales nombran el mismo tipo, por su nombre canónico?"""
         if a.name == b.name:
             return True
         ca, cb = self._canonical(a), self._canonical(b)
@@ -141,7 +115,7 @@ class DeductionMixin:
 
     def _undeduced_reason(self, param: str, declared, ret: Optional[Type],
                           node: ast.Call, arg_types: list) -> str:
-        """Por que ``param`` no se dedujo de esta llamada, para ``AST007``."""
+        """Por qué ``param`` no se dedujo de esta llamada, para ``AST007``."""
         one = frozenset({param})
         uses = [(i, t) for i, t in enumerate(declared, start=1)
                 if type_service.mentions_param(t, one)]

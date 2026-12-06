@@ -1,5 +1,4 @@
-"""Directivas (``#import``/``#export``/``#from``) e interoperabilidad
-(``#extern cpp{}``) -- EBNF.
+"""Directivas ``#import``/``#export``/``#from`` y el bloque ``#extern cpp{}``.
 
 ::
     import_dir   = "#import" lib_name [ "as" IDENTIFIER ] [ ";" ]
@@ -9,15 +8,8 @@
     extern_block = "#extern" "cpp" [ "requires" "(" STRING { "," STRING } ")" ] RAW_BLOCK
     lib_name     = IDENTIFIER { "." IDENTIFIER }
 
-``as``, ``cpp`` y ``package`` NO son keywords reservadas: son ``IDENTIFIER``
-cuyo lexema el parser compara literalmente (filosofia libsrX: pocos tokens
-reservados, ver notas finales de ``grammar.ebnf``). Corolario: una libreria
-no puede exportarse con el alias literal ``as`` (``#export as`` se lee como
-'sin alias').
-
-``lib_name`` punteado (``IO.print``) referencia un SUBMODULO de un paquete
-.libsrx; ``#export package as IO`` declara el archivo padre de un paquete
-(ver ``src/linker_p/``).
+``as``, ``cpp`` y ``package`` no son palabras reservadas: se comparan por
+lexema, así que ``#export as`` se lee como "sin alias".
 """
 
 from __future__ import annotations
@@ -51,12 +43,8 @@ def parse_directive(cursor: Cursor, ctx: ParserContext) -> ast.Declaration:
         return _parse_extern_block(cursor, ctx)
 
     if name == "test":
-        # '#test <fase>' SI es una directiva valida, pero solo como PRIMER
-        # elemento del archivo: ahi la consume 'Parser.consume_test_directive'
-        # antes de parsear. Llegar hasta aqui significa que esta en otro sitio.
-        #
-        # Decir solo "no valida en esta posicion" deja al usuario adivinando
-        # cual es la posicion valida; el mensaje nombra la regla.
+        # '#test <fase>' solo vale como primer elemento del archivo (lo consume
+        # 'Parser.consume_test_directive'); el mensaje nombra esa regla
         raise ParseError.UnknownDirectiveError(
             "la directiva '#test' debe ser el PRIMER elemento del archivo",
             line=tok.ln, column=tok.col,
@@ -77,15 +65,7 @@ def _match_as_alias(cursor: Cursor) -> Optional[str]:
 
 
 def _expect_module_name(cursor: Cursor) -> str:
-    """Un componente de ``lib_name``, con diagnostico propio si es keyword.
-
-    Un modulo se llama como su ``#export``, y nada impide llamarlo ``str``
-    o ``free``: el lexer los tokeniza como palabra clave y el
-    ``expect(IDENTIFIER)`` generico se queja de un token que el usuario no
-    escribio pensando en un tipo ('se esperaba IDENTIFIER, se encontro
-    STR'). El error apunta a la causa real: el alias colisiona con una
-    palabra reservada y hay que renombrarlo o usar ``as``.
-    """
+    """Un componente de ``lib_name``; si es una palabra reservada (``str``), el error dice que hay que renombrarlo o usar ``as``."""
     tok = cursor.peek()
     if tok.type is not TokenType.IDENTIFIER and tok.lexeme in KEYWORDS:
         raise ParseError.InvalidLibraryNameError(
@@ -97,11 +77,7 @@ def _expect_module_name(cursor: Cursor) -> str:
 
 
 def _parse_lib_name(cursor: Cursor) -> str:
-    """``lib_name = IDENTIFIER { "." IDENTIFIER }`` -> ``"io"``/``"io.string"``.
-
-    El nombre punteado referencia un submodulo de un paquete .libsrx; el
-    parser solo transporta el string, la resolucion es de la Semantica.
-    """
+    """``lib_name = IDENTIFIER { "." IDENTIFIER }`` -> ``"io"``/``"io.string"`` (un submódulo de un paquete)."""
     parts = [_expect_module_name(cursor)]
     while cursor.check(TokenType.DOT):
         cursor.advance()
@@ -110,8 +86,7 @@ def _parse_lib_name(cursor: Cursor) -> str:
 
 
 def parse_import_dir(cursor: Cursor, ctx: ParserContext) -> ast.ImportDirective:
-    """Publica: tambien la reutiliza ``statements.parse_var_decl`` para
-    ``const NAME = #import lib;`` (ver ``ast_nodes.ImportBinding``)."""
+    """``#import lib_name [as alias]``; también la usa ``ImportBinding`` (``const NAME = #import lib;``)."""
     tok = cursor.expect(TokenType.DIRECTIVE)
     lib = _parse_lib_name(cursor)
     alias = _match_as_alias(cursor)
@@ -120,24 +95,15 @@ def parse_import_dir(cursor: Cursor, ctx: ParserContext) -> ast.ImportDirective:
 
 
 def _parse_export_dir(cursor: Cursor, ctx: ParserContext) -> ast.ExportDirective:
-    """``#export [as] <alias>`` | ``#export package as <alias>``.
-
-    El ``as`` de la forma simple es OPCIONAL: ``#export print`` y
-    ``#export as print`` son equivalentes. Antes solo se aceptaba la primera
-    y la segunda se malinterpretaba EN SILENCIO -- ``as`` se tomaba como el
-    alias y el nombre real quedaba suelto, con lo que el ``#export`` dejaba
-    de ser el ultimo item y la libreria se rechazaba entera con un mensaje
-    que no apuntaba a la causa ('no termina en #export').
-    """
+    """``#export [as] <alias>`` | ``#export package as <alias>``; en la forma simple el ``as`` es opcional."""
     tok = cursor.expect(TokenType.DIRECTIVE)
     name_tok = cursor.expect(TokenType.IDENTIFIER)
     package = False
 
-    # 'package'/'as' son IDENTIFIER contextuales, no keywords (filosofia
-    # libsrX): se comparan por lexema.
+    # 'package'/'as' son IDENTIFIER contextuales: se comparan por lexema
     if name_tok.lexeme == "package":
-        # '#export package as <alias>': archivo PADRE de un paquete .libsrx.
-        # Aqui el 'as' SI es obligatorio (sin el, 'package' seria el alias).
+        # '#export package as <alias>': el archivo padre de un paquete; aquí
+        # el 'as' es obligatorio
         as_tok = cursor.expect(TokenType.IDENTIFIER)
         if as_tok.lexeme != "as":
             raise ParseError.UnknownDirectiveError(
@@ -166,11 +132,8 @@ def parse_from_dir(cursor: Cursor, ctx: ParserContext) -> ast.FromDirective:
         )
     name_tok = cursor.expect(TokenType.IDENTIFIER)
     if cursor.check(TokenType.DOT):
-        # '#from vector #import vector.Vector': lo que se trae es UN miembro,
-        # y un miembro no se cualifica — el modulo del que sale ya se dijo en
-        # el '#from'. Sin este caso el '.' llegaba al motor de expresiones y
-        # salia 'token inesperado en expresion: DOT', que ni siquiera nombra
-        # la directiva.
+        # '#from vector #import vector.Vector': un miembro no se cualifica; el
+        # error nombra la directiva
         punto = cursor.peek()
         miembro = cursor.peek(1)
         sugerido = (miembro.lexeme

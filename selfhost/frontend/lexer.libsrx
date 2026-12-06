@@ -1,28 +1,7 @@
-/- frontend.lexer — el análisis léxico de suriaX, escrito en suriaX.
-
- Es la traducción del lexer de la V0 (`compiler/lexer/`), scanner por
- scanner, con la misma salida: los mismos tokens, en las mismas posiciones,
- con los mismos códigos de error (LEX001...). Eso lo comprueba una prueba
- DIFERENCIAL (`test/e2e/test_bootstrap_lexer.py`) que pasa el mismo fuente
- por los dos lexers y compara token a token.
-
- Cómo está hecho:
-
- - un `Cursor` lleva el fuente, la posición, la línea y dónde empezó la
-   línea actual; la columna se calcula cuando hace falta (`col_de`), como
-   en la V0, en vez de actualizarla por cada carácter;
- - el PRIMER carácter de cada token decide qué scanner lo lee (un nombre,
-   un número, una cadena, un carácter, una directiva, un decorador o un
-   operador);
- - un error léxico no detiene nada: se anota en `errores` con su código y
-   el scanner devuelve un token `ERROR` con el texto que no entendió. El
-   lexer SIEMPRE avanza, así que un fuente roto no lo cuelga.
-
- Diferencias conocidas con la V0 (ver el readme de `selfhost/frontend/`):
- `#extern cpp { ... }` no captura el bloque crudo, y la clase de un
- carácter Unicode (letra, espacio) es una aproximación: el lenguaje no
- tiene todavía tablas Unicode.
--/
+// frontend.lexer: el análisis léxico de la V1, con los mismos tokens, posiciones y códigos LEX que el de la V0.
+//
+// El primer carácter de cada token decide qué scanner lo lee. Un error léxico
+// se anota y deja un token ERROR: el lexer siempre avanza.
 
 #import frontend.tokens as tk
 #import frontend.diagnosticos as dg
@@ -45,8 +24,7 @@ fn col_de(Cursor ptr c) -> int {
 }
 
 /- Avanza hasta `hasta`, contando los saltos de línea que cruza. Cada
-   carácter se cruza una sola vez en todo el análisis: el costo total es
-   lineal en el tamaño del fuente. -/
+   carácter se cruza una sola vez: el costo total es lineal. -/
 fn avanza(Cursor ptr mutable c, int hasta) -> void {
     while (c.pos < hasta) {
         if (c.fuente[c.pos] == '\n') {
@@ -57,8 +35,7 @@ fn avanza(Cursor ptr mutable c, int hasta) -> void {
     }
 }
 
-/- El texto entre `desde` y `hasta`. El lenguaje no tiene subcadenas, así
-   que se arma carácter a carácter (ver las falencias en el readme). -/
+/- El texto entre `desde` y `hasta`, armado carácter a carácter. -/
 fn trozo(str s, int desde, int hasta) -> str {
     var str r = "";
     var int i = desde;
@@ -100,9 +77,8 @@ fn es_espacio(char ch) -> bool {
 
 /- Letra ASCII, '_' o cualquier carácter no ASCII que no sea un espacio.
 
-   APROXIMACIÓN: la V0 usa las tablas Unicode de Python (XID_Start), y aquí
-   no hay tablas. `ñ` o `日` salen igual; un símbolo no ASCII como `€` es
-   una letra aquí y un carácter inesperado allí. -/
+   Es una aproximación de XID_Start, que usa la V0: un símbolo no ASCII
+   como `€` es una letra aquí y un carácter inesperado allí. -/
 fn inicia_nombre(char ch) -> bool {
     var int p = cast<int>(ch);
     if (p == 95) { return true; }
@@ -131,7 +107,7 @@ fn salta_linea(Cursor ptr mutable c) -> void {
 }
 
 // Un comentario de bloque. Sin cerrar es LEX004 y, como en la V0, no deja
-// token. (Este comentario no puede ser de bloque: su cierre lo cortaría.)
+// token.
 fn salta_bloque(Cursor ptr mutable c, vec.Vector<dg.Diagnostico> ptr mutable errores) -> void {
     var int linea = c.linea;
     var int col = col_de(c);
@@ -578,9 +554,8 @@ fn escanea(Cursor ptr mutable c, vec.Vector<dg.Diagnostico> ptr mutable errores)
     return escanea_operador(c, errores);
 }
 
-/- Dos cadenas SEGUIDAS son una sola, como en C y en Python: el token
-   resultante empieza donde la primera y su lexema une los dos con un
-   espacio (lo mismo que hace la V0). -/
+/- Dos cadenas seguidas son una sola, como en C y en Python: el token
+   empieza donde la primera y su lexema une los dos con un espacio. -/
 fn agrega(vec.Vector<tk.Token> ptr mutable toks, tk.Token t) -> void {
     var int n = toks.len();
     if (t.tipo == tk.TType.STRING_LIT and n > 0) {

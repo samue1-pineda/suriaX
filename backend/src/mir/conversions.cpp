@@ -7,8 +7,7 @@ bool Lowering::lower_conversion(const pb::Expr& e, Reg& dst) {
     const pb::CastExpr& nodo = e.cast_expr();
     Type destino = Type::I64;
     if (nodo.has_type() && nodo.type().kind() == pb::STR) {
-        // 'cast<str>(x)': la misma escritura que un f-string ('{x}'),
-        // con la misma instruccion. Una cadena ya es una cadena.
+        // 'cast<str>(x)': la misma escritura que '{x}' en un f-string.
         Reg valor = kNoReg;
         if (!lower_expression(nodo.value(), valor, false)) return false;
         const int modo = as_text_of(nodo.value());
@@ -32,14 +31,11 @@ bool Lowering::lower_conversion(const pb::Expr& e, Reg& dst) {
         emit(std::move(texto));
         return true;
     }
-    // Con un tipo NOMINAL de algun lado, manda la TABLA de conversiones
-    // de la imagen: el par (origen estatico, destino), igual que en el
-    // interprete. Antes el MIR dejaba pasar el valor intacto y
-    // 'cast<dt.int8>(300)' daba 300 en vez de 44, sin avisar.
+    // Con un tipo nominal de algun lado manda la tabla de conversiones de la
+    // imagen, por el par (origen estatico, destino), como el interprete.
     if (nodo.has_type()) {
         const std::uint32_t origen = type_id_of(nodo.value());
-        // un enum SIN payload ya es un entero: 'cast<int>(e)' no pasa
-        // por ninguna tabla
+        // Un enum sin payload ya es un entero.
         const bool origen_nominal =
             origen < static_cast<std::uint32_t>(module_.types_size()) &&
             module_.types(static_cast<int>(origen)).kind() == pb::NOMINAL &&
@@ -63,8 +59,7 @@ bool Lowering::lower_conversion(const pb::Expr& e, Reg& dst) {
     if (!lower_expression(nodo.value(), valor, false)) return false;
     const bool origen_flotante = is_float(nodo.value());
     if (nodo.has_type() && nodo.type().kind() == pb::BYTE) {
-        // hacia 'byte': los 8 bits de abajo (modulo 256), como el
-        // interprete. De un 'byte' ya estan en rango y no cuesta nada.
+        // Hacia 'byte': los 8 bits de abajo (modulo 256), como el interprete.
         pb::Type origen;
         if (concrete_type_of(nodo.value(), origen) && origen.kind() == pb::BYTE) {
             dst = valor;
@@ -131,8 +126,8 @@ bool Lowering::table_conversion(const pb::Expr& e, Reg& dst) {
         dst = valor;   // vuelta al primitivo: el valor ya cabe
         return true;
     }
-    // el nombre SIMPLE: el host aporta "un entero de 8 bits", no "el
-    // int8 de tal libreria" (misma regla que 'intrinsics.lookup_cast')
+    // El nombre simple: el host aporta "un entero de 8 bits", no "el int8 de
+    // tal libreria" (misma regla que 'intrinsics.lookup_cast').
     const std::string& completo = hacia.name();
     const std::size_t punto = completo.rfind('.');
     const std::string simple =

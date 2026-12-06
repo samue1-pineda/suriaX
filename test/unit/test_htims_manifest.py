@@ -1,8 +1,7 @@
-"""HTIMS: lectura y validación de ``extends.srcx`` (``compiler/htims/manifest.py``).
+"""Lectura y validación de ``extends.srcx`` (``compiler/htims/manifest.py``).
 
-El manifiesto se lee ANTES del léxico y con su propio parser, así que sus
-diagnósticos son lo único que el usuario ve cuando lo escribe mal: cada test
-comprueba el CÓDIGO y la POSICIÓN, que es el contrato con el editor.
+El manifiesto se lee antes del léxico con su propio parser: cada prueba
+comprueba el código y la posición, el contrato con el editor.
 """
 
 from __future__ import annotations
@@ -90,8 +89,8 @@ def test_comentarios_y_comillas_son_transparentes():
 
 
 def test_logic_dir_es_opcional():
-    """La lógica C++ llega con la VM+JIT: declarar sin implementar tiene que
-    compilar, o nadie podría empezar."""
+    """Declarar sin implementar (la lógica C++ llega con la VM+JIT) tiene que
+    compilar."""
     with _Project("calls_dir: extensions/calls\n") as proj:
         man, errors = manifest_mod.parse(proj.root)
         assert errors == [], _codes(errors)

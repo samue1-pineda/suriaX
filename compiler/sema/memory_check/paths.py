@@ -8,8 +8,8 @@ from .state import _Fin, _Muertos
 
 
 def _path(expr) -> Optional[str]:
-    """La ruta estatica de ``expr`` (``o.it.v``) o ``None`` si no es una cadena
-    pura de campo (contiene indexado, deref dinamico, una llamada, etc.)."""
+    """La ruta estática de ``expr`` (``o.it.v``), o ``None`` si no es una
+    cadena pura de campos."""
     parts: List[str] = []
     node = expr
     while True:
@@ -25,10 +25,8 @@ def _path(expr) -> Optional[str]:
 
 
 def _ancestor_end(muertos: _Muertos, path: str) -> Optional[_Fin]:
-    """El ``(motivo, línea)`` si ``path`` —o algún ANCESTRO suyo— dejó de ser
-    utilizable (soltar ``o`` invalida ``o.it``; soltar ``o.it`` invalida
-    ``o.it.v``). Nunca al revés: soltar ``o.it`` NO invalida el padre ``o``
-    (conservador)."""
+    """El ``(motivo, línea)`` si ``path`` o algún ancestro suyo dejó de ser
+    utilizable. Soltar ``o.it`` no invalida al padre ``o``."""
     prefix = path
     while True:
         fin = muertos.get(prefix)
@@ -41,20 +39,14 @@ def _ancestor_end(muertos: _Muertos, path: str) -> Optional[_Fin]:
 
 
 def _exits(statements) -> bool:
-    """¿El bloque termina SALIENDO (``return`` o ``throw``)? Entonces lo que
-    movio no llega a la sentencia siguiente: por ese camino no hay siguiente.
-
-    Sin esto, ``if (b) { throw r; }; usa(r);`` era SEM004: la union
-    conservadora del ``if`` sumaba el ``move`` de una rama que no continua.
-    (``break``/``continue`` no cuentan: su camino sigue despues del bucle.)
-    """
+    """¿El bloque termina con ``return`` o ``throw``? Lo que movió no llega
+    a la sentencia siguiente (``break``/``continue`` sí siguen)."""
     return bool(statements) and isinstance(
         statements[-1], (ast.ReturnStmt, ast.ThrowStmt))
 
 
 def _revive(muertos: _Muertos, base: str) -> None:
-    """Un binding/valor NUEVO en ``base`` lo revive junto con sus descendientes
-    (reasignar ``o`` revive ``o.it``; reasignar ``o.it`` revive ``o.it.v``)."""
+    """Un binding o valor nuevo en ``base`` lo revive con sus descendientes."""
     muertos.pop(base, None)
     dead = [k for k in muertos if k.startswith(base + ".")]
     for key in dead:

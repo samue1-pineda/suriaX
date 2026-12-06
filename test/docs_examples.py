@@ -1,34 +1,10 @@
-"""Extrae y VERIFICA los ejemplos de código de la documentación publicada.
+"""Extrae y verifica los ejemplos de código de la documentación publicada.
 
-La documentación de suriaX enseña el lenguaje con ejemplos, y hasta ahora
-nadie los ejecutaba: el capítulo del lexer llegó a enseñar sintaxis que el
-compilador rechazaba desde hacía versiones (``if x > 0`` sin paréntesis,
-``mutable int x``, ``entero as float``) sin que ninguna prueba lo notara.
-Este módulo cierra ese hueco — es la única fuente de verdad de qué ejemplos
-existen y qué se espera de cada uno.
-
-Lo usan dos consumidores, y por eso la lógica vive aquí y no en el test:
-
-- ``test/e2e/test_docs_examples.py`` — dentro de ``python test/main.py``;
-- ``python test/docs_examples.py`` — informe legible para trabajar a mano.
-
-Cada bloque declara qué se espera de él con la opción ``:class:`` de su
-``code-block``:
-
-``(sin marca)``
-   Compila SIN diagnósticos y se EJECUTA hasta el final. Es el valor por
-   defecto a propósito: lo estricto no debe depender de que alguien se
-   acuerde de pedirlo.
-
-``:class: solo-compila``
-   Compila limpio pero no se ejecuta. Para lo que necesita algo que el
-   intérprete no aporta — un prototipo cuyo cuerpo pone el host, por
-   ejemplo.
-
-``:class: fragmento``
-   No se verifica. Para un trozo que continúa el bloque anterior, un
-   programa de varios archivos, o un ejemplo que ENSEÑA un error. Se
-   informan siempre, para que no se conviertan en un basurero silencioso.
+Lo usan ``test/e2e/test_docs_examples.py`` y ``python test/docs_examples.py``
+(informe legible). El contrato de cada bloque lo fija la opción ``:class:`` de
+su ``code-block``: sin marca, compila sin diagnósticos y se ejecuta;
+``solo-compila``, compila limpio sin ejecutarse; ``fragmento``, no se verifica
+(pero se informa).
 """
 
 from __future__ import annotations
@@ -201,12 +177,8 @@ _DIAGNOSTICO = re.compile(r"\b[A-Z]{2,4}\d{3}\b")
 
 
 class Banco:
-    """Directorio de trabajo compartido por todos los ejemplos de una corrida.
-
-    Se monta UNA vez: crear un proyecto por ejemplo multiplicaría por cien el
-    coste sin aislar nada que importe —cada bloque compila en su propio
-    archivo y el linker resuelve por ruta.
-    """
+    """Directorio de trabajo compartido por todos los ejemplos de una corrida:
+    se monta una vez, y cada bloque compila en su propio archivo."""
 
     def __init__(self) -> None:
         self.dir = tempfile.mkdtemp(prefix="suriax-docs-")
@@ -219,9 +191,8 @@ class Banco:
         except (OSError, NotImplementedError):  # sistemas sin symlink
             shutil.copytree(origen, destino)
         # ancla la raíz del proyecto al banco, no al CWD del proceso. Se
-        # ESCRIBE aquí en vez de copiar el de la raíz del repo: ese archivo
-        # está en .gitignore (es configuración local) y en un checkout limpio
-        # no existe — la CI reventaba con FileNotFoundError.
+        # ESCRIBE en vez de copiar el de la raíz del repo: ese archivo está en
+        # .gitignore y en un checkout limpio no existe.
         with open(os.path.join(self.dir, ".suriaX_config.yaml"), "w",
                   encoding="utf-8") as fh:
             fh.write("version: 2\ntarget: interp\n")

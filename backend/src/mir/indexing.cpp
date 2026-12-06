@@ -9,9 +9,8 @@ bool Lowering::lower_index(const pb::Expr& e, Reg& dst) {
     Reg indice = kNoReg;
     if (!lower_expression(e.index().index(), indice, false)) return false;
 
-    // El nodo 'Index' no lleva HookRef: la clave se arma con el tipo
-    // ESTATICO del objeto, que es la misma que uso el frontend para
-    // indexar el hook (dueno + INDEX).
+    // El nodo 'Index' no lleva HookRef: la clave se arma con el tipo estatico
+    // del objeto (dueño + INDEX), la misma que uso el frontend.
     int destino = -1;
     const pb::Type* dueno = nominal_of(type_id_of(e.index().obj()));
     pb::HookRef ref;
@@ -19,8 +18,7 @@ bool Lowering::lower_index(const pb::Expr& e, Reg& dst) {
         ref.set_owner_type(dueno->name());
         ref.set_kind(pb::INDEX);
     }
-    // igual que al escribir: el hook manda, y si no lo hay se indexa el
-    // bloque crudo
+    // Como al escribir: el hook manda, y si no lo hay se indexa el bloque.
     if (dueno != nullptr && hook_function(ref, destino)) {
         destino = hook_instance(destino, e.index().obj(), &e);
         dst = new_reg();
@@ -37,9 +35,8 @@ bool Lowering::lower_index(const pb::Expr& e, Reg& dst) {
         return true;
     }
 
-    // Sobre un PUNTERO es el indexado crudo de un bloque, no el de una
-    // cadena: son dos cosas distintas que se escriben igual, y bajar la
-    // una como la otra leeria una tabla de constantes en vez de memoria.
+    // Sobre un puntero es el indexado crudo de un bloque, no el de una cadena
+    // (se escriben igual).
     dst = new_reg();
     Inst inst;
     inst.op = is_pointer(type_id_of(e.index().obj())) ? Op::GetIndex
@@ -64,10 +61,9 @@ bool Lowering::lower_index_assignment(const pb::Expr& e, Reg& dst) {
     copy_if_place(e.assignment().value(), valor);
     consume(valor);
 
-    // Primero el hook, y si no lo hay, el bloque crudo. Es el orden del
-    // interprete, y hace falta que sea el mismo: 'self.datos[i]' dentro
-    // de un vector generico apunta a 'T', que es una VARIABLE de tipo y
-    // no declara ningun hook — ahi la escritura es cruda.
+    // Primero el hook y si no lo hay el bloque crudo, el orden del
+    // interprete: 'self.datos[i]' en un vector generico apunta a 'T', que no
+    // declara ningun hook.
     int destino = -1;
     const pb::Type* dueno = nominal_of(type_id_of(objetivo.index().obj()));
     if (dueno != nullptr) {
@@ -96,8 +92,8 @@ bool Lowering::lower_index_assignment(const pb::Expr& e, Reg& dst) {
         return false;
     }
     if (is_owned_value(objetivo)) {
-        // la celda era dueña de lo que tenia: muere (una celda sin usar
-        // vale 0, que no es ningun objeto)
+        // La celda era dueña de lo que tenia: muere (una celda sin usar vale
+        // 0).
         Reg viejo = new_reg();
         Inst get;
         get.op = Op::GetIndex;

@@ -1,9 +1,5 @@
-"""e2e/sistema — la librería 'sistema' desde la línea de comandos.
-
-El diferencial VM ↔ intérprete (``test_vm_diferencial.py``) ya comprueba que
-los dos motores cumplen el mismo contrato. Aquí se prueba lo que solo tiene
-el CLI del compilador: que lo que va después de ``--`` es del PROGRAMA y no
-de ``suri``, y que el argumento 0 es el fuente que se ejecuta.
+"""La librería 'sistema' desde la línea de comandos: lo que va después de
+``--`` es del programa, y el argumento 0 es el fuente que se ejecuta.
 """
 
 from __future__ import annotations

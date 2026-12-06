@@ -11,15 +11,8 @@ from ..symbol_table import Symbol, SymbolKind
 from .registry import _declare_type_params
 
 
-# ------------------------------------------------------------------ #
-# declaraciones
-# ------------------------------------------------------------------ #
-
 def _collect_function(fn: ast.FunctionDecl, ctx: SemanticContext) -> None:
-    # el compilador YA NO adivina por la forma '__x__': un hook se declara
-    # explicitamente con 'hook fn' (set fijo, validado y despachado). 'dunder
-    # fn' es un metodo especial LIBRE sin significado especial (se registra
-    # como funcion normal); 'fn __x__' a secas tambien es funcion normal.
+    # lo decide el especificador, no la forma '__x__'
     if fn.specifier == "hook":
         _collect_hook(fn, ctx)
         return
@@ -27,9 +20,7 @@ def _collect_function(fn: ast.FunctionDecl, ctx: SemanticContext) -> None:
         _collect_dunder(fn, ctx)
         return
 
-    # 'fn make<T>(...)': sus parametros de tipo se declaran ANTES de mirar la
-    # firma, porque la firma los NOMBRA. Es la misma llamada que hace un
-    # struct generico y por el mismo motivo.
+    # los parámetros de tipo antes que la firma, que los nombra
     _declare_type_params(fn, ctx)
     param_types: Tuple[Type, ...] = tuple(
         p.restype for p in fn.params if p.restype is not None
@@ -50,9 +41,7 @@ def _collect_function(fn: ast.FunctionDecl, ctx: SemanticContext) -> None:
 
 
 def _collect_global_var(node: ast.VarDecl, ctx: SemanticContext) -> None:
-    """Variable global: registrada aquí para que un cuerpo de función pueda
-    usarla aunque se declare más abajo en el archivo (misma razón que las
-    funciones). La pasada 3 valida su inicializador SIN redefinirla."""
+    """Registra una global; la resolución valida su inicializador sin redefinirla."""
     symbol = Symbol(
         name=node.name, kind=SymbolKind.VAR, ln=node.ln, col=node.col,
         type=node.restype, mutable=(node.qualifier != "const"),

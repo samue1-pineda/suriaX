@@ -4,15 +4,14 @@
 namespace suriax::mir::lowering {
 
 bool Lowering::lower_call(const pb::Expr& e, Reg& dst, bool descartar) {
-    // A que llama esto ya lo decidio 'hir/resolve': aqui no se vuelve a
-    // buscar. Esa es la razon de que resolve exista antes que el MIR.
+    // A que llama esto ya lo decidio 'hir/resolve'.
     const hir::Call* sitio = resolved_.site_of(e);
     if (sitio == nullptr) {
         fail("esta llamada no se resolvio", e.ln(), e.col());
         return false;
     }
-    // VM003: el dueño del hook es un PARAMETRO de tipo de esta unidad, no
-    // un tipo: la llamada la prometio una cota (ver 'bound_call_message')
+    // VM003: el dueño del hook es un parametro de tipo de esta unidad: la
+    // llamada la prometio una cota (ver 'bound_call_message').
     const std::string& dueno_hook = e.call().hook().owner_type();
     if (sitio->target == hir::CallTarget::Unresolved && !dueno_hook.empty() &&
         declares_type_param(module_, dueno_hook)) {
@@ -24,15 +23,12 @@ bool Lowering::lower_call(const pb::Expr& e, Reg& dst, bool descartar) {
         inst.op = Op::Call;
         inst.func = sitio->index;
     } else if (sitio->target == hir::CallTarget::Host) {
-        // Un PROTOTIPO lo cumple quien ejecuta. El MIR guarda su nombre y
-        // no su cuerpo: es la misma costura que usa el interprete, y la
-        // que hara que el backend nativo enlace el simbolo de verdad.
+        // Un prototipo lo cumple quien ejecuta: el MIR guarda su nombre.
         inst.op = Op::CallHost;
         inst.func = host(resolved_.functions[
             static_cast<std::size_t>(sitio->index)]);
     } else if (sitio->target == hir::CallTarget::Method) {
-        // un metodo es una funcion corriente con el receptor de primer
-        // argumento; quien es ya lo decidio 'resolve' por (dueno, nombre)
+        // Un metodo es una funcion con el receptor de primer argumento.
         inst.op = Op::Call;
         inst.func = sitio->index;
     } else if (sitio->target == hir::CallTarget::Hook) {
@@ -68,10 +64,10 @@ bool Lowering::lower_call(const pb::Expr& e, Reg& dst, bool descartar) {
             }
             payload.push_back(reg);
         }
-        // la variante es su dueña cuando existe, no antes (ver las llamadas)
+        // La variante es su dueña cuando existe, no antes.
         for (const Reg r : payload) consume(r);
         if (!lower_variant(*en, item, payload, e, dst)) return false;
-        // descartada ('E.V(R{...});'): muere al cerrar la sentencia
+        // Descartada ('E.V(R{...});'): muere al cerrar la sentencia.
         if (e.call().temp_by_type()) register_temporary_by_type(dst);
         return true;
     } else {
@@ -83,7 +79,7 @@ bool Lowering::lower_call(const pb::Expr& e, Reg& dst, bool descartar) {
     inst.line = e.ln();
     inst.col = e.col();
     if (inst.op == Op::Call) {
-        // la instancia para los tipos concretos de ESTA llamada
+        // La instancia para los tipos concretos de esta llamada.
         std::vector<pb::Type> tipos;
         std::vector<bool> hay;
         const auto anotar = [&](const pb::Expr& x) {
@@ -106,27 +102,24 @@ bool Lowering::lower_call(const pb::Expr& e, Reg& dst, bool descartar) {
     } else if (inst.op == Op::CallHost &&
                resolved_.functions[static_cast<std::size_t>(sitio->index)].name ==
                    "__reserve__") {
-        // un bloque de objetos: sus celdas son de quien lo reserva, y se
-        // copian y se sueltan con el
+        // Un bloque de objetos: sus celdas son de quien lo reserva.
         pb::Type lower_block;
         if (concrete_type_of(e, lower_block) && lower_block.has_inner() &&
             formas_.is_owned(lower_block.inner())) {
             inst.layout = formas_.shape(lower_block.inner());
         }
-        // un bloque de 'byte' es COMPACTO: un byte por celda (imm = 1)
+        // Un bloque de 'byte' es compacto: un byte por celda (imm = 1).
         if (concrete_type_of(e, lower_block) && lower_block.has_inner() &&
             lower_block.inner().kind() == pb::BYTE) {
             inst.imm = 1;
         }
     }
-    // 'p.doble()' pasa 'p' de primer argumento: el receptor no viaja en
-    // 'args', viaja en el callee.
+    // 'p.doble()': el receptor no viaja en 'args', viaja en el callee.
     if (sitio->target == hir::CallTarget::Method) {
         Reg receptor = kNoReg;
         const pb::Expr& object = e.call().callee().member().obj();
-        // un receptor 'T ptr' que vive en una celda (un enum sin
-        // payload) recibe el PRESTAMO de la celda, no su valor: como
-        // '&e', y como el interprete
+        // Un receptor 'T ptr' que vive en una celda (un enum sin payload)
+        // recibe el prestamo de la celda, como '&e'.
         bool prestado = false;
         if (param_is_pointer(inst, 0) && object.node_case() == pb::Expr::kIdentifier) {
             const auto slot = nombres_.find(object.identifier().name());
@@ -145,16 +138,15 @@ bool Lowering::lower_call(const pb::Expr& e, Reg& dst, bool descartar) {
         if (!prestado && !lower_expression(object, receptor, false)) return false;
         inst.args.push_back(receptor);
     }
-    // El parametro por valor es el nuevo dueño de su argumento, pero
-    // recien cuando la llamada ocurre: si un argumento POSTERIOR lanza
-    // ('usa(C{...}, falla())'), los anteriores siguen siendo temporales
-    // y se liberan por el camino de la excepcion.
+    // El parametro por valor es dueño de su argumento recien cuando la
+    // llamada ocurre: si un argumento posterior lanza ('usa(C{...},
+    // falla())'), los anteriores siguen siendo temporales.
     std::vector<Reg> por_consumir;
     for (const pb::Expr& arg : e.call().args()) {
         Reg reg = kNoReg;
         if (!lower_expression(arg, reg, false)) return false;
-        // 'move x' deja el valor sin dueño hasta que la llamada ocurre: si
-        // un argumento posterior lanza, muere por el camino de la excepcion
+        // 'move x' deja el valor sin dueño hasta la llamada: si un argumento
+        // posterior lanza, muere por el camino de la excepcion.
         if (arg.node_case() == pb::Expr::kMoveExpr && is_owned_value(arg)) fresh(reg);
         if (!param_is_pointer(inst, inst.args.size())) {
             copy_if_place(arg, reg);
@@ -167,8 +159,8 @@ bool Lowering::lower_call(const pb::Expr& e, Reg& dst, bool descartar) {
         inst.args.push_back(reg);
     }
     for (const Reg r : por_consumir) consume(r);
-    // un resultado que posee recursos se guarda aunque se descarte: es
-    // justo el temporal que hay que destruir al cerrar la sentencia
+    // Un resultado que posee recursos se guarda aunque se descarte: es el
+    // temporal que se destruye al cerrar la sentencia.
     const bool temporal = e.call().has_temp_drop() &&
                           !e.call().temp_drop().owner_type().empty();
     const bool is_owned = inst.op == Op::Call && is_owned_value(e);

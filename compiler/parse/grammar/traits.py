@@ -1,6 +1,4 @@
-"""``@trait`` -> declaración de un contrato (``TraitDecl``).
-
-Dos formas (ver ``ast_nodes.TraitDecl``):
+"""``@trait``: la declaración de un contrato (``TraitDecl``), con gramática propia de prototipos.
 
 ::
     trait_struct = "@trait" [ visibility ] "struct" "{" { trait_method } "}" IDENTIFIER ";"
@@ -10,17 +8,8 @@ Dos formas (ver ``ast_nodes.TraitDecl``):
                    "(" [ type_list ] ")" [ "->" type ] ";"
     type_list    = type [ IDENTIFIER ] { "," type [ IDENTIFIER ] }
 
-Un método de trait es un PROTOTIPO: lo que cuenta de cada parámetro es su
-TIPO, y uno de ellos suele ser ``self`` (el tipo que hará ``@impl``). El
-nombre del parámetro es OPCIONAL y no significa nada para el contrato
-(``self ptr`` y ``self ptr s`` piden lo mismo): se admite para que el trait
-se lea igual que el prototipo de una función. El nombre del método dice con
-qué se cumple: un ``__x__`` con un ``dunder fn``, y un nombre llano con un
-método de un bloque ``@impl Tipo { ... }`` (lo valida la Semántica).
-
-``@trait`` NO usa el mecanismo general de decoradores (``DecoratorDecl``)
-porque su cuerpo tiene gramática propia (prototipos, no campos de datos).
-``decorators.parse_decorator_decl`` desvía aquí al ver el nombre ``trait``.
+El nombre de un parámetro es opcional y se descarta: el contrato es la firma
+de tipos.
 """
 
 from __future__ import annotations
@@ -44,8 +33,7 @@ from .types import parse_type
 
 def parse_trait_decl(cursor: Cursor, ctx: ParserContext, deco_tok,
                      visibility: Optional[str]) -> ast.TraitDecl:
-    """El ``@trait`` ya fue consumido (``deco_tok``); la visibilidad opcional
-    también. Sigue la forma struct (varios métodos) o la suelta (un método)."""
+    """Analiza un ``@trait`` ya consumido (con su visibilidad), en forma struct o suelta."""
     if cursor.check(TokenType.STRUCT):
         return _parse_trait_struct(cursor, ctx, deco_tok, visibility)
     return _parse_trait_single(cursor, ctx, deco_tok, visibility)
@@ -74,11 +62,7 @@ def _parse_trait_single(cursor: Cursor, ctx: ParserContext, deco_tok,
 
 
 def _parse_trait_method(cursor: Cursor, ctx: ParserContext) -> ast.TraitMethod:
-    """``[ specifier ] "fn" NAME "(" [type_list] ")" [ "->" type ] ";"``.
-
-    El especificador (``hook``/``dunder``) es opcional y no cambia el
-    prototipo (un método de trait es un requisito, no una implementación); se
-    tolera para que la firma del trait se lea igual que la del método real."""
+    """``[ specifier ] "fn" NAME "(" [type_list] ")" [ "->" type ] ";"``; el especificador se tolera y no cambia nada."""
     consume_specifier(cursor)  # 'dunder'/'hook' opcional y sin efecto aquí
     tok = cursor.expect(TokenType.FUNCTION)
     name_tok = cursor.expect_name()
@@ -94,8 +78,7 @@ def _parse_trait_method(cursor: Cursor, ctx: ParserContext) -> ast.TraitMethod:
 
 
 def _parse_type_list(cursor: Cursor, ctx: ParserContext) -> List[ast.TypeExpr]:
-    """Parámetros de un prototipo: TIPOS separados por coma, cada uno con un
-    nombre opcional que se descarta (el contrato es la firma de tipos)."""
+    """Parámetros de un prototipo: tipos separados por coma, cada uno con un nombre opcional que se descarta."""
     params: List[ast.TypeExpr] = []
     if cursor.check(TokenType.R_PAREN):
         return params
@@ -106,8 +89,7 @@ def _parse_type_list(cursor: Cursor, ctx: ParserContext) -> List[ast.TypeExpr]:
 
 
 def _trait_param(cursor: Cursor, ctx: ParserContext) -> ast.TypeExpr:
-    """``type [ IDENTIFIER ]``: tras un tipo completo no puede seguir otro
-    nombre que no sea el del parámetro, así que leerlo no es ambiguo."""
+    """``type [ IDENTIFIER ]``: tras un tipo completo, un nombre solo puede ser el del parámetro."""
     t = parse_type(cursor, ctx)
     cursor.match(TokenType.IDENTIFIER)
     return t

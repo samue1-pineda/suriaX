@@ -6,11 +6,7 @@ from typing import List
 
 
 def _pipeline_stages() -> List[str]:
-    """Fases que ``--emit-stage`` (y ``#test <fase>``) sabe volcar.
-
-    Publicarlas evita que un consumidor -- el visualizador de la extension --
-    tenga que llevar su propia lista: una fase nueva aparece sola.
-    """
+    """Fases que ``--emit-stage`` (y ``#test <fase>``) sabe volcar."""
     try:
         from compiler.parse.parser import Parser
     except ImportError:  # pragma: no cover - ejecucion directa
@@ -29,7 +25,7 @@ def _severities() -> list:
 
 
 def _hook_names() -> List[str]:
-    """Nombres de hook del SET FIJO (``__x__``), fuente ``semantic/hooks/``."""
+    """Nombres de hook del set fijo (``__x__``), tomados de ``HOOK_SPECS``."""
     try:
         from compiler.sema.hooks import HOOK_SPECS
     except ImportError:  # pragma: no cover

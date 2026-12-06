@@ -18,36 +18,29 @@ class MembersAccessMixin:
     __slots__ = ()
 
     def _expr_member(self, node: ast.MemberAccess) -> Optional[Type]:
+        """``x.f``: campo, item de enum, miembro de un import o método como valor."""
         obj = node.obj
         if node.member == "name":
             item = self._enum_item(obj)
             if item is not None:
-                # el nombre de un item se conoce al COMPILAR, asi que el nodo
-                # se sustituye por su cadena: no hay tabla que consultar en
-                # ejecucion ni dato nuevo en el HIR. Es el mismo trato que
-                # recibe 'min(int8)', que tambien se resuelve a su literal.
+                # se conoce al compilar: el nodo se sustituye por la cadena
                 node.nombre_de_item = item.name
                 return _STR
-        # cadena de imports (submodulos incluidos) en posicion de valor
         import_base = self._import_chain_symbol(obj)
         if import_base is not None:
             member = self._resolve_import_member(import_base, node)
             return self._member_value_type(member, node)
         if isinstance(obj, ast.MemberAccess):
-            # 'pt.Punto.distancia': un metodo de un tipo de libreria. Un
-            # ITEM ('lib.Color.Verde') sigue el camino de siempre.
+            # 'pt.Punto.distancia': un método de un tipo de librería
             typ = self._type_with_method(obj, node.member)
             if typ is not None:
                 return self._method_value(typ, node)
         if isinstance(obj, ast.Identifier):
             base = self.ctx.scope.resolve_value(obj.name)
             if base is None:
-                # acceso estatico a un TIPO: 'Color.Rojo' (enum item)
+                # 'Color.Rojo': acceso estático a un tipo
                 base = self.ctx.scope.resolve_type(obj.name)
             if base is None:
-                # ni valor ni tipo: el nombre no existe. (Antes este error
-                # estaba dentro de 'if base is not None' —no corria nunca— y la
-                # linea siguiente usaba None: 'noexiste.x' era un ICE000.)
                 self.ctx.error(SemanticError.UndefinedSymbolError(
                     f"'{obj.name}' no está declarado",
                     line=obj.ln, column=obj.col,
@@ -59,12 +52,9 @@ class MembersAccessMixin:
                 return self._member_value_type(member, node)
             if base.kind in (SymbolKind.ENUM, SymbolKind.STRUCT):
                 return self._resolve_type_member(base, node)
-            # instancia: 'p.x' -> campo del struct de su tipo
             return self._resolve_field(base.type, node)
         if isinstance(obj, ast.MemberAccess):
-            # 'lib.Res<int, str>.Nada': la variante UNIDAD de un enum GENERICO
-            # de una libreria es de la instancia escrita (y sin argumentos,
-            # SEM027), como 'Res<int, str>.Nada' en su propia unidad
+            # 'lib.Res<int, str>.Nada': variante unidad de la instancia escrita
             enum = self._enum_by_path(obj)
             if enum is not None and (enum.type_params or obj.type_args):
                 return self._resolve_type_member(enum, node)
@@ -72,8 +62,7 @@ class MembersAccessMixin:
 
     def _member_value_type(self, member: Optional[Symbol],
                          node: ast.MemberAccess) -> Optional[Type]:
-        """El tipo de ``lib.x`` usado como valor: una funcion de la libreria
-        es un valor ``fn(...) -> R`` (no su retorno, que era lo que daba)."""
+        """El tipo de ``lib.x`` usado como valor (una función es ``fn(...) -> R``)."""
         if member is None:
             return None
         if member.kind is SymbolKind.FUNCTION:
@@ -82,12 +71,8 @@ class MembersAccessMixin:
         return member.type
 
     def _type_with_method(self, expr, member_name: str) -> Optional[Symbol]:
-        """El tipo que nombra ``expr`` si ``expr.miembro`` NO es uno de sus
-        miembros (un campo, un item): entonces solo puede ser un metodo.
-
-        Un item de enum (``Color.Verde``, ``lib.Figura.Nada``) se queda en el
-        camino de siempre; esto solo intercepta lo que antes era un error o,
-        peor, un acceso a un campo inexistente."""
+        """El tipo que nombra ``expr`` si ``member_name`` no es uno de sus
+        miembros (entonces solo puede ser un método), o ``None``."""
         typ = self._named_type(expr)
         if typ is None or member_name in (typ.members or {}):
             return None
@@ -95,13 +80,11 @@ class MembersAccessMixin:
 
     def _method_value(self, typ: Symbol,
                            node: ast.MemberAccess) -> Optional[Type]:
-        """``Punto.distancia``: un metodo de ``@impl`` como VALOR.
+        """``Punto.distancia``: un método de ``@impl`` como valor, con su firma
+        tal cual (``fn(Punto ptr) -> int``).
 
-        Su tipo es su firma tal cual, receptor incluido —ya es explicito en
-        la declaracion—: ``fn(Punto ptr) -> int``. El objeto (``Punto``) no es
-        un valor: se marca con el METATIPO, que es lo que un lector del HIR
-        mira para saber que ``Punto.distancia`` nombra un metodo y no lee un
-        campo. A quien pertenece lo dice el receptor del propio tipo.
+        ``node.obj`` queda con el metatipo: así el HIR sabe que nombra un
+        método y no lee un campo.
         """
         written = f"{_text_of(node.obj)}.{node.member}"
         owner = type_service.canonical_name(typ, typ.name)
@@ -147,12 +130,10 @@ class MembersAccessMixin:
 
     def _resolve_import_member(self, base: Symbol, node) -> Optional[Symbol]:
         if base.members is None:
-            return None  # libreria opaca (no cargada): permisivo, ya reportado
+            return None  # librería que no cargó: ya reportado
         member = base.members.get(node.member)
         motivo = (base.ocultos or {}).get(node.member) if member is None else None
-        # El CODIGO sigue siendo SEM011 (contrato fijado en test_visibility:
-        # lo oculto no se exporta); lo que cambia es que el mensaje dice POR
-        # QUE, en vez de sugerir que el simbolo no existe.
+        # siempre SEM011; el mensaje dice por qué está oculto
         if motivo == "internal":
             self.ctx.error(SemanticError.UnknownLibraryMemberError(
                 f"'{base.name}' no exporta '{node.member}': existe, pero es "
@@ -177,11 +158,10 @@ class MembersAccessMixin:
         if member is None and self.ctx.table.lookup_dunder(
                 type_service.canonical_name(base, base.name),
                 node.member) is not None:
-            # 'Punto.distancia': no es un campo ni un item, es un METODO
             return self._method_value(base, node)
         if member is None:
             if base.kind is SymbolKind.ENUM and node.member == "name":
-                # 'TType.name' no existe: el nombre es de un ITEM, no del enum.
+                # el nombre es de un item, no del enum
                 self.ctx.error(SemanticError.UndefinedSymbolError(
                     f"'{base.name}' es el enum, no uno de sus items: el "
                     f"nombre se pide sobre el item ('{base.name}.ALGO.name')",
@@ -195,8 +175,7 @@ class MembersAccessMixin:
             return None
         if member.kind is SymbolKind.ENUM_ITEM and (
                 base.type_params or getattr(node.obj, "type_args", None)):
-            # 'Res<int, str>.Nada': una variante UNIDAD de un enum generico
-            # es de la instancia que se escribe
+            # variante unidad de un enum genérico: de la instancia escrita
             instance, _ = self._enum_instance(base, node.obj, node.member)
             return instance
         return member.type
@@ -204,17 +183,14 @@ class MembersAccessMixin:
     def _resolve_field(self, obj_type: Optional[Type], node) -> Optional[Type]:
         owner = core_nominal_name(obj_type)
         if owner is None:
-            # un PRIMITIVO no tiene campos (H04); desconocido: permisivo
+            # un primitivo no tiene campos; desconocido: pasa
             self._member_on_primitive(node, obj_type, called=False)
             return None
         if _is_bare_param(_core(obj_type), self._generic_params()):
-            # 'x.campo' con 'x: T': ningun 'T' promete campos
+            # ningún 'T' promete campos
             self._unbounded_member(obj_type, f"'.{node.member}'", node)
             return None
-        # por nombre CANONICO: un struct de libreria llega como 'a.Error'.
-        # Con 'resolve_type' solo, su campo quedaba sin tipo y todo lo que
-        # dependia de el se decidia a ciegas ('len(e.msg)' fallaba en
-        # ejecucion con RT006, y un campo mal escrito no se reportaba).
+        # por nombre canónico: un struct de librería llega como 'a.Error'
         struct_sym = type_service.resolve_canonical(owner, self.ctx.scope)
         if struct_sym is None or not struct_sym.members:
             return None
@@ -225,7 +201,5 @@ class MembersAccessMixin:
                 line=node.ln, column=node.col,
             ))
             return None
-        # el campo se declaro con los PARAMETROS del generico; visto a traves
-        # de un uso concreto ('Vector<int>') vale su sustitucion.
         return type_service.substitute(
             member.type, type_service.bindings(struct_sym, _core(obj_type)))

@@ -1,23 +1,9 @@
 """La frontera entre el COMPILADOR y el tooling (suriniX).
 
-Dos productos conviven en este repositorio: el compilador —que convierte un
-``.srcx`` en artefactos— y el tooling que lo rodea (pedirlo desde una
-terminal, decidir dónde van los volcados, enseñarlo en una página). La
-dirección de la dependencia es una sola: **suriniX conoce al compilador y el
-compilador no conoce a suriniX**.
-
-No es purismo. Un compilador que sabe formatear para una terminal o que lee
-el yaml del proyecto no se puede embeber en un editor, en un servidor ni en
-otra herramienta sin arrastrar esas decisiones — y el playground y ``suri``
-ya son dos consumidores que lo embeben.
-
-Se comprueba sobre el CÓDIGO FUENTE, no importando nada: es el mismo método
-que protege la frontera de ``compiler/htims/`` (``test_htims_no_importa_el_frontend``),
-y funciona aunque el módulo cruzado no se pueda importar en esta máquina.
-
-La lista de cruces conocidos solo puede ENCOGER. Añadir uno nuevo rompe esta
-prueba; quitar el último es el final de la separación (ver ARCHITECTURE.md,
-*La frontera*).
+La dependencia va en un solo sentido: el tooling conoce al compilador y el
+compilador no conoce al tooling. Se comprueba sobre el código fuente (sin
+importar nada), y la lista de cruces conocidos solo puede encoger (ver
+ARCHITECTURE.md, *La frontera*).
 """
 
 import ast
@@ -40,9 +26,7 @@ _COMPILADOR = (
 #: ``tooling/lsp``): importan los canales del driver, nunca al revés.
 _TOOLING = ("compiler.config", "compiler.cli", "suri", "playground", "tooling")
 
-#: Cruces que ya existían cuando se declaró la frontera, con lo que hace
-#: falta para cerrarlos. Es una lista que solo puede ENCOGER: es a la vez la
-#: deuda reconocida y el plan de la mudanza.
+#: Cruces conocidos, con lo que hace falta para cerrarlos. Solo puede ENCOGER.
 _CONOCIDOS = {
     # el paquete 'driver/pipeline/' concentra el cruce en UN archivo: los
     # demás importan 'compilerconfig' desde él (import relativo)
@@ -116,12 +100,8 @@ def test_el_compilador_no_conoce_al_tooling():
 
 
 def test_los_cruces_conocidos_siguen_siendo_ciertos():
-    """Un cruce que ya se cerró tiene que salir de la lista.
-
-    Sin esto la lista se convertiría en una excusa permanente: seguiría
-    permitiendo algo que ya nadie hace, y el día que alguien lo volviera a
-    escribir la prueba callaría.
-    """
+    """Un cruce que ya se cerró tiene que salir de la lista: si no, la lista
+    seguiría permitiéndolo en silencio."""
     obsoletos = []
     for relativa in sorted(_CONOCIDOS):
         ruta = os.path.join(_REPO, relativa)
@@ -137,12 +117,8 @@ def test_los_cruces_conocidos_siguen_siendo_ciertos():
 
 
 def test_el_tooling_si_puede_conocer_al_compilador():
-    """La dirección permitida, comprobada sobre un consumidor real.
-
-    No es simetría: el playground pide los artefactos con
-    'driver.artifacts.collect()' y no analiza nada por su cuenta. Que ESA
-    dirección exista es lo que hace que la frontera valga la pena.
-    """
+    """La dirección permitida, sobre un consumidor real: el playground pide
+    los artefactos al driver y no analiza nada por su cuenta."""
     carpeta = os.path.join(_REPO, "tools", "playground")
     assert os.path.isdir(carpeta), (
         f"no existe {carpeta}: si el playground se movió, esta prueba tiene que "
@@ -165,10 +141,8 @@ def test_el_tooling_si_puede_conocer_al_compilador():
 # --------------------------------------------------------------------------- #
 # las BANDERAS también tienen dueño
 # --------------------------------------------------------------------------- #
-# La regla: lo que hace falta para compilar (y para leer lo que la compilación
-# produjo) es del compilador; lo que es una comodidad alrededor de compilar es
-# de suriniX. Sin una tabla explícita, la separación se decide bandera a
-# bandera el día de la mudanza, que es cuando peor se decide.
+# Lo que hace falta para compilar (y para leer lo que la compilación produjo)
+# es del compilador; una comodidad alrededor de compilar es de suriniX.
 
 def _parser():
     sys.path.insert(0, os.path.join(_REPO, "compiler"))

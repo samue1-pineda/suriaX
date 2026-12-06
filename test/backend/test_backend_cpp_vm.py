@@ -1,8 +1,4 @@
-"""backend/backend_cpp: el MIR y la VM contra el interprete (aritmetica y control).
-
-Parte de ``test_backend_cpp.py`` (partido por tema); lo compartido esta en
-``backend_cpp_support.py``.
-"""
+"""El MIR y la VM contra el intérprete: aritmética y control."""
 
 import os
 import sys
@@ -20,10 +16,8 @@ from backend_cpp_support import (  # noqa: E402
 # --------------------------------------------------------------------------- #
 # MIR + VM: el backend nativo empieza a EJECUTAR
 # --------------------------------------------------------------------------- #
-# '--resolve' demuestra que el backend entiende el HIR; esto demuestra que
-# puede correrlo. La prueba no es que la VM devuelva "algo": es que devuelva
-# LO MISMO que el intérprete, porque dos ejecutores que discrepan son dos
-# lenguajes. Es el mismo diferencial que ya protege la vista legible.
+# La VM tiene que devolver LO MISMO que el intérprete: dos ejecutores que
+# discrepan son dos lenguajes.
 
 _ARITMETICA = """\
 fn abs(int x) -> int { if (x < 0) { return -x; }; return x; };
@@ -51,8 +45,7 @@ fn main() -> int {
 
 
 def test_la_vm_devuelve_lo_mismo_que_el_interprete():
-    """El diferencial: aritmética, control de flujo, recursión y
-    cortocircuito, ejecutados por los dos."""
+    """Aritmética, control de flujo, recursión y cortocircuito."""
     def comprobar(binario, phir, corrida):
         obtenido = _vm(binario, phir)
         assert obtenido is not None, "la VM no ejecutó"
@@ -65,9 +58,8 @@ def test_la_vm_devuelve_lo_mismo_que_el_interprete():
 
 
 def test_el_cortocircuito_es_un_grafo_y_no_una_instruccion():
-    """'a and b' no evalúa 'b' si no hace falta, y en el MIR eso se ve: hay
-    una rama y dos caminos que se juntan. Es la razón de que el CFG sea
-    explícito (ROADMAP Fase 6)."""
+    """'a and b' no evalúa 'b' si no hace falta: en el MIR hay una rama y dos
+    caminos que se juntan."""
     def comprobar(binario, phir, _corrida):
         salida = _cpp(binario, phir, "--mir").stdout
         assert "branch" in salida, salida
@@ -97,10 +89,8 @@ fn main() -> int {
 
 
 def test_los_enteros_envuelven_a_64_bits_en_la_vm():
-    """El 'int' del lenguaje es de 64 bits y envuelve. En C++ el
-    desbordamiento con signo es comportamiento indefinido, así que la VM hace
-    la cuenta en el tipo sin signo: sin eso el compilador podría optimizar
-    asumiendo que no desborda y el resultado dejaría de coincidir."""
+    """El 'int' es de 64 bits y envuelve. En C++ el desbordamiento con signo es
+    comportamiento indefinido, así que la VM hace la cuenta sin signo."""
     def comprobar(binario, phir, corrida):
         assert _vm(binario, phir) == 0
         assert corrida.returncode == 0
@@ -117,15 +107,9 @@ fn main() -> int {
 
 
 def test_un_puntero_interior_no_llega_a_ningun_motor():
-    """``&xs[0]`` sobre un elemento escalar necesitaría un puntero al
-    interior de un bloque, que ningún motor tiene. Antes el intérprete lo
-    rechazaba AL EJECUTAR (RT011) y la VM igual; hoy lo rechaza el compilador
-    (SEM013), como promete el lenguaje: lo que siempre fallaría al ejecutar,
-    falla al compilar.
-
-    Que el MIR cubra todo lo que el intérprete ejecuta lo vigila cada prueba
-    diferencial: ``vm_diferencial_support._comparar`` falla si la VM dice
-    "el MIR no cubre"."""
+    """``&xs[0]`` sobre un elemento escalar necesitaría un puntero al interior
+    de un bloque: lo rechaza el compilador (SEM013), porque lo que siempre
+    fallaría al ejecutar falla al compilar."""
     from helpers import error_codes
     codigos = error_codes("""#import mem
 fn usa(int ptr p) -> void { };
@@ -155,8 +139,7 @@ fn main() -> int {
 
 def test_los_pasos_se_limitan_y_cero_es_sin_limite():
     """'--pasos N' es el límite de la VM (RT010 con la posición); '0' lo
-    quita. Es lo que hace falta para que la V1 se compile a sí misma, que
-    pasa del límite por defecto."""
+    quita, que es lo que necesita la V1 para compilarse a sí misma."""
     def comprobar(binario, phir, _corrida):
         corto = _cpp(binario, phir, "--run", "--quiet", "--pasos", "500")
         assert corto.returncode == 70, corto.stderr
@@ -167,10 +150,9 @@ def test_los_pasos_se_limitan_y_cero_es_sin_limite():
 
 
 def test_la_memoria_del_programa_se_limita():
-    """'--memoria-max' corta con RT023 y la posición cuando el PROGRAMA pasa
-    del tamaño, y antes RECOGE las cadenas que ya nadie usa: con 64K el
-    programa termina (su cadena viva es de 20 KB, aunque haya creado unos 20
-    MB de cadenas intermedias); con 20K no cabe ni la cadena viva."""
+    """'--memoria-max' corta con RT023 cuando el PROGRAMA pasa del tamaño, y
+    antes recoge las cadenas muertas: con 64K termina (20 KB vivos de unos
+    20 MB creados); con 20K no cabe ni la cadena viva."""
     def comprobar(binario, phir, _corrida):
         holgado = _cpp(binario, phir, "--run", "--quiet", "--memoria-max", "64K")
         assert holgado.returncode == _codigo_de_proceso(20), holgado.stderr

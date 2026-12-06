@@ -19,13 +19,9 @@ class NotCallableError(SemanticError):
     ``p.noexiste()`` sobre un tipo que no declara ese método, ``s.k(1)`` con
     ``k`` un campo que no es de tipo función.
 
-    Antes se aceptaba en silencio: la llamada no tenía tipo y la Semántica
-    "no rechaza lo que no sabe". Pero aquí sí se sabe —el tipo del valor, o
-    los métodos del tipo—, y el programa fallaba al ejecutar (``RT011``) lejos
-    de la causa, o hacía otra cosa. Lo único que se puede llamar es una
-    función: la declarada por su nombre, un valor de tipo ``fn(...) -> R``
-    (una variable, un parámetro, un campo, un elemento) o un método del tipo
-    del receptor.
+    Lo único que se puede llamar es una función: la declarada por su
+    nombre, un valor de tipo ``fn(...) -> R`` o un método del tipo del
+    receptor.
 
     Un ``(fn(...) -> R)?`` SÍ se puede llamar: si vale ``null`` es un error
     de ejecución, como leer un campo a través de un puntero nulo.
@@ -62,14 +58,10 @@ class LambdaOutOfPlaceError(SemanticError):
     """Una ``lambda`` fuera del UNICO sitio donde vale: el argumento de una
     llamada cuyo parametro esta ESCRITO como ``fn(...) -> R``.
 
-    Una lambda lee los locales y parametros de quien la escribe sin copiarlos
-    ni moverlos (captura de solo lectura). Eso es seguro sin analizar vidas
-    porque NO ESCAPA: muere antes de que termine la llamada que la recibe, y
-    lo que lee sigue vivo mientras tanto. Guardarla en una variable, un campo
-    o un vector, devolverla, compararla, o pasarla a un parametro que no es un
-    tipo funcion escrito (un ``T``, un ``(fn(...) -> R)?``, un prototipo del
-    host) la dejaria vivir mas que sus capturas. Lo que si puede escapar es
-    una funcion con NOMBRE, que no captura nada.
+    Una lambda lee por préstamo los locales de quien la escribe, y eso es
+    seguro porque no escapa de la llamada que la recibe. Guardarla,
+    devolverla, compararla o pasarla a un ``T``, un ``(fn(...) -> R)?`` o un
+    prototipo del host la dejaría vivir más que sus capturas.
     """
 
     def __init__(self, message: str, **kwargs):
@@ -80,13 +72,9 @@ class FunctionParameterEscapeError(SemanticError):
     """Un parametro de tipo ``fn(...) -> R`` usado de otra forma que
     LLAMARLO o PASARLO a otro parametro de tipo funcion.
 
-    Es la otra mitad de que una lambda no escape: la lambda llega a la
-    funcion por un parametro de tipo funcion, y si la funcion pudiera
-    guardarlo (en un campo, una global, un vector), devolverlo o pasarlo a un
-    ``T``, la lambda viviria mas que los locales que lee. Por eso un
-    parametro asi es PRESTADO, como un ``ptr``: se usa durante la llamada y
-    nada mas. Quien necesite guardar una funcion que recibe declara el
-    parametro ``(fn(...) -> R)?``, que no admite lambdas.
+    Es la otra mitad de que una lambda no escape: el parámetro es prestado,
+    como un ``ptr``. Para guardar una función recibida, el parámetro se
+    declara ``(fn(...) -> R)?``, que no admite lambdas.
     """
 
     def __init__(self, message: str, **kwargs):

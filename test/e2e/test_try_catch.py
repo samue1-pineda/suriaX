@@ -1,14 +1,7 @@
-"""e2e/try_catch — propagación de errores por excepciones, a fondo.
-
-``throw`` inicia la propagación de un valor por la pila de llamadas; el
-``try`` más cercano la intercepta, liga el valor al nombre del ``catch`` y
-ejecuta su bloque. Un ``throw`` que escapa de todo ``catch`` aborta con
-código 70.
-
-Lo que se ejercita aquí no es la sintaxis (eso es ``grammar/``) sino la
-INTERACCIÓN con el resto del control de flujo: bucles, ``break``/
-``continue``, ``return`` dentro del ``try`` y del ``catch``, anidamiento y
-re-lanzado, y el desenrollado a través de muchos marcos de pila.
+"""Excepciones a fondo: la interacción de ``throw``/``try``/``catch`` con
+bucles, ``break``/``continue``, ``return``, anidamiento, re-lanzado y el
+desenrollado a través de muchos marcos. Un ``throw`` que escapa de todo
+``catch`` aborta con código 70.
 """
 
 from __future__ import annotations
@@ -208,11 +201,8 @@ def test_throw_no_capturado_desde_una_funcion_anidada():
 # --------------------------------------------------------------------------- #
 # el valor capturado, USADO
 # --------------------------------------------------------------------------- #
-# 'throw' acepta cualquier valor, así que el tipo del binding de un 'catch'
-# es DESCONOCIDO, no un tipo concreto. Tratarlo como concreto lo dejaba
-# inservible: se podía interpolar y leer sus campos, pero no ligarlo, ni
-# pasarlo, ni operar con él, ni convertirlo — es decir, no se podía manejar
-# el error, solo enseñarlo.
+# 'throw' acepta cualquier valor, así que el binding de un 'catch' sin tipo es
+# de tipo DESCONOCIDO: se puede ligar, pasar, operar y convertir.
 
 def test_el_valor_capturado_se_liga_a_un_tipo():
     _run("""
@@ -259,11 +249,8 @@ def test_un_error_con_estructura_se_maneja_por_sus_campos():
 # --------------------------------------------------------------------------- #
 # catch TIPADO: filtrar por lo que se lanzó
 # --------------------------------------------------------------------------- #
-# ``catch (e)`` atrapa todo y liga un valor de tipo desconocido: para hacer
-# algo con él hay que convertirlo a mano, y para distinguir dos fallos hay que
-# inspeccionarlos dentro de la misma rama. Con el tipo escrito, cada rama
-# atrapa lo suyo y liga la variable ya tipada; lo que ninguna rama entiende
-# sigue propagándose, que es lo que hace útil filtrar.
+# Con el tipo escrito, cada rama atrapa lo suyo y liga la variable ya tipada;
+# lo que ninguna rama entiende sigue propagándose.
 
 DOS = ("struct { int codigo; } Fallo;\n"
        "struct { str recurso; } NoEncontrado;\n")

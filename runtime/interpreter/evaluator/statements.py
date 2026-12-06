@@ -28,21 +28,16 @@ class StatementsMixin:
                 f"sentencia '{which}' sin soporte de ejecución",
                 ln=stmt.ln, col=stmt.col,
             )
-        # TEMPORALES. Un valor que posee recursos y que nadie recibe muere al
-        # terminar la SENTENCIA que lo produjo — 'recibe(R{...})' no le da
-        # dueno a nadie. La marca es el largo de la pila: lo que se apile
-        # durante esta sentencia se suelta al salir de ella, tambien si sale
-        # por una excepcion (un 'throw' del programa no debe filtrar).
+        # Los temporales con recursos mueren al terminar la sentencia, también
+        # si sale por una excepción: la marca es el largo de la pila.
         marca = len(self._temporales)
         try:
             handler(stmt, frame)
         except (SuriaXRuntimeError, Thrown, ExpectFallido) as fallo:
-            # la sentencia MAS INTERNA que ve el error es la que fallo: su
-            # unidad es la del archivo de la posicion (antes un error en una
-            # libreria salia con su linea y sin decir de que archivo era).
+            # la sentencia más interna que ve el error es la que falló: su
+            # unidad dice de qué archivo es la posición
             self.set_error_unit(fallo)
-            # con un depurador: se detiene AQUI, en la sentencia que fallo y
-            # con la pila entera. Sin el, esta rama solo relanza.
+            # el depurador se detiene aquí, con la pila entera
             if self.depurador is not None:
                 self._avisa_del_error(fallo, stmt, frame)
             raise
@@ -55,13 +50,11 @@ class StatementsMixin:
 
     def _stmt_var_decl(self, stmt, frame: Frame) -> None:
         vd = stmt.var_decl
-        # Sin valor no llega: 'var T x;' es SEM040. Un .phir anterior a esa
-        # regla todavia puede traerlo, y entonces vale 'null', como antes.
+        # 'var T x;' es SEM040; un .phir anterior puede traerlo y vale 'null'
         value = self._bound_value(vd.value, self.eval_expr(vd.value, frame)) \
             if vd.HasField("value") else None
         value = self._as_declared(self.unit, vd.type_id, value)
-        # ...misma regla que en los parámetros: ligar un struct a un nombre
-        # nuevo lo COPIA. El único tipo que refiere a otro sitio es 'ptr'.
+        # ligar un struct a un nombre nuevo lo copia
         frame.define(vd.name, Cell(value, name=vd.name))
 
     def _stmt_type_decl(self, stmt, frame: Frame) -> None:
@@ -76,10 +69,7 @@ class StatementsMixin:
         self._exec_if(node, frame)
 
     def _condition(self, expr, frame: Frame) -> Any:
-        """La condición de un ``if``/``while``: sus temporales con destructor
-        mueren al terminar de evaluarla (el final de la expresión completa,
-        como en C++), no al terminar la sentencia. En un ``while`` se
-        acumulaban uno por vuelta hasta salir del bucle."""
+        """La condición de un ``if``/``while``; sus temporales mueren al terminar de evaluarla, como en C++."""
         marca = len(self._temporales)
         valor = self.eval_expr(expr, frame)
         if len(self._temporales) > marca:
@@ -109,26 +99,15 @@ class StatementsMixin:
         if not node.HasField("value"):
             raise _Return(None)
         value = self.eval_expr(node.value, frame)
-        # DEVOLVER UN VALOR TRANSFIERE SU PROPIEDAD. Sin esto, el drop del
-        # bloque destruiria lo que el llamador acaba de recibir. Solo aplica a
-        # un nombre LOCAL: una global se devuelve prestada, no entregada.
-        # Vale igual para un campo ('return a.b'): sin esto, el drop del
-        # bloque bajaria a 'a.b' y destruiria lo que el llamador recibio.
-        # 'transfers' lo decidio el frontend: solo es cierto si el valor
-        # POSEE recursos. Devolver un 'int', o un campo de un receptor
-        # PRESTADO, no transfiere nada — y marcarlo invalidaria un valor ajeno.
+        # Devolver una ruta local con recursos ('transfers', lo decide el
+        # frontend) transfiere su propiedad: el drop del bloque no debe
+        # destruir lo que recibe el llamador. Una global se presta.
         cell = self._local_path(node.value, frame) if node.transfers else None
         if cell is not None and cell.state is CellState.LIVE:
-            # 'move_out' es la API que comparten los dos backends de memoria
-            # (el nativo expone 'state' como solo lectura).
+            # 'move_out' y no asignar 'state': en la celda nativa es de solo lectura
             cell.move_out(ln=stmt.ln, col=stmt.col)
         elif node.value.WhichOneof("node") not in self._NEW_KINDS:
-            # DEVOLVER POR VALOR COPIA, igual que ligar a un nombre o pasar
-            # por parametro. Sin esto el llamador recibia el MISMO objeto que
-            # seguia guardado donde se leyo: 'dame().n = 5' cambiaba la global
-            # que 'dame' devolvio, y 'v.get(0).push(8)' el vector guardado en
-            # 'v'. Lo transferido (un local que se mueve, arriba) y lo recien
-            # creado no tienen a nadie con quien compartir: no se copian.
+            # devolver por valor copia; lo transferido y lo recién creado no
             value = copy_on_bind(value)
         raise _Return(value)
 

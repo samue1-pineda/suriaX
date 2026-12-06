@@ -1,17 +1,10 @@
 """Drop automático: el valor se destruye al cerrar el ámbito que lo posee.
 
-De punta a punta, porque eso es lo que demuestra que el modelo funciona: la
-Semántica decide QUÉ hay que destruir (por el tipo), el HIR lo transporta, y
-el intérprete lo ejecuta. Si cualquiera de los tres se lo salta, estos tests
-no imprimen lo que esperan.
-
-La decisión de diseño que más se prueba aquí es la repartición: la lista de
-destrucciones es ESTÁTICA (la calcula el compilador) pero el drop NO es
-incondicional — el runtime destruye solo lo que siga vivo, consultando el
-estado de la celda, que es la misma que ya hace cumplir el use-after-move.
-Gracias a eso un ``move`` dentro de un ``if`` sale correcto sin que el
-frontend haga análisis de flujo: ``test_un_move_en_una_rama_...`` es el par de
-casos que lo demuestra.
+De punta a punta: la Semántica decide QUÉ destruir (por el tipo), el HIR lo
+transporta y el intérprete lo ejecuta. La lista de destrucciones es ESTÁTICA,
+pero el drop no es incondicional: el runtime destruye solo lo que siga vivo
+según el estado de la celda, y así un ``move`` dentro de un ``if`` sale
+correcto sin análisis de flujo en el frontend.
 """
 
 from __future__ import annotations
@@ -34,9 +27,8 @@ def _run(body: str, expected: str, extra: str = "") -> None:
                   expected)
 
 
-#: un contenedor que POSEE otro con destructor. La regla (ver
-#: ``resolution/drops.py: _flatten_drops``) es que quien declara ``__free__`` se
-#: hace cargo también de sus campos — y por eso hace falta un aviso cuando se
+#: un contenedor que POSEE otro con destructor. Quien declara ``__free__`` se
+#: hace cargo también de sus campos, y por eso hace falta un aviso cuando se
 #: olvida de uno.
 _CONTENEDOR = (
     'struct {{ str n; R r; }} C;\n'
@@ -49,10 +41,7 @@ _CONTENEDOR = (
 # --------------------------------------------------------------------------- #
 
 def test_un_destructor_que_olvida_un_campo_lo_dice():
-    """La regla "quien declara ``__free__`` se hace cargo de sus campos" es
-    razonable pero SILENCIOSA: olvidar uno era una fuga que nada reportaba.
-
-    Se avisa (``NOTE002``), no se rechaza: el campo podría soltarse por una
+    """Se avisa (``NOTE002``), no se rechaza: el campo podría soltarse por una
     vía que esta comprobación no ve."""
     code, _out, err = run_source(
         W + R + _CONTENEDOR.format("") +
@@ -75,9 +64,7 @@ def test_un_destructor_que_si_lo_suelta_no_avisa():
 
 
 def test_un_destructor_que_lo_suelta_en_un_else_no_avisa():
-    """Regresión (H9): la búsqueda de los 'free' miraba un campo inexistente
-    ('else_block') y un 'free' en el 'else' —o al final de una cadena de
-    'else if'— no contaba: salía un NOTE002 falso."""
+    """Un 'free' en el 'else', o al final de una cadena de 'else if', cuenta."""
     for cuerpo in ('if (c.n == "y") { } else { free &c.r; };',
                    'if (c.n == "y") { } else if (c.n == "z") { } else { free &c.r; };'):
         code, _out, err = run_source(
@@ -88,9 +75,8 @@ def test_un_destructor_que_lo_suelta_en_un_else_no_avisa():
 
 
 def test_free_sobre_un_campo_dice_como_escribirlo():
-    """``free c.r`` no compila (``free`` quiere un puntero) y la salida es
-    ``&``. Sin decirlo, el caso más común del destructor de un contenedor
-    parecía imposible."""
+    """``free c.r`` no compila (``free`` quiere un puntero): el diagnóstico
+    dice ``free &c.r;``."""
     code, _out, err = run_source(
         W + R + _CONTENEDOR.format("free c.r;") +
         'fn main() -> int { return 0; };\n')
@@ -203,7 +189,7 @@ def test_devolver_un_valor_transfiere_su_propiedad():
 
 def test_un_struct_sin_destructor_propio_destruye_sus_campos():
     """'Caja' no declara ``__free__``: el compilador baja a los campos que sí
-    poseen. Antes esto era un diagnóstico que rechazaba el programa."""
+    poseen."""
     _run('var Caja k = Caja{ b: R{ id: 1 }, n: 0 };',
          "drop 1\n", extra="struct { R b; int n; } Caja;\n")
 
@@ -271,9 +257,8 @@ def test_un_resultado_ligado_no_es_un_temporal():
 
 
 def test_pasar_por_valor_algo_con_destructor_exige_move():
-    """Pasar por nombre dejaba al llamador como dueño y ``move`` no dejaba a
-    NADIE: el recurso se perdía en silencio. Ahora el parámetro por valor es
-    el dueño, y cederlo se escribe (SEM032, la misma regla que un ``var``)."""
+    """El parámetro por valor es el dueño, y cederlo se escribe (SEM032, la
+    misma regla que un ``var``)."""
     code, _out, err = run_source(
         W + R + "fn recibe(R x) -> void { };\n"
         "fn main() -> int { var R a = R{ id: 1 }; recibe(a); return 0; };\n")
@@ -283,7 +268,6 @@ def test_pasar_por_valor_algo_con_destructor_exige_move():
 
 
 def test_el_parametro_movido_se_destruye_al_salir_de_la_funcion():
-    """El caso del bug: ``recibe(move a)`` no destruía nunca el valor."""
     assert_output(
         W + R + 'fn recibe(R x) -> void { __write__("dentro\\n"); };\n'
         "fn main() -> int { var R a = R{ id: 1 }; recibe(move a); "
@@ -292,8 +276,8 @@ def test_el_parametro_movido_se_destruye_al_salir_de_la_funcion():
 
 
 def test_un_temporal_pasado_por_valor_se_destruye_una_vez():
-    """El parámetro es su dueño: el llamador ya no lo suelta al terminar la
-    sentencia (antes de la corrección salía 'drop 2' dos veces)."""
+    """El parámetro es su dueño: el llamador no lo suelta al terminar la
+    sentencia."""
     assert_output(
         W + R + "fn recibe(R x) -> void { };\n"
         'fn main() -> int { recibe(R{ id: 2 }); __write__("fin\\n"); return 0; };\n',
@@ -340,13 +324,12 @@ def test_un_prestamo_no_transfiere_nada():
 
 
 # --------------------------------------------------------------------------- #
-# regresión: el cuerpo vacío no es un prototipo
+# el cuerpo vacío no es un prototipo
 # --------------------------------------------------------------------------- #
 
 def test_una_funcion_de_cuerpo_vacio_no_es_un_prototipo():
     """Un ``Block`` sin sentencias es indistinguible del valor por defecto en
-    protobuf, así que ``fn f() { }`` viajaba SIN cuerpo y el intérprete la
-    tomaba por un prototipo: fallaba con 'no tiene intrínseco registrado'."""
+    protobuf: ``fn f() { }`` tiene que viajar con cuerpo."""
     assert_output(
         W + "fn vacia() -> void { };\n"
         'fn main() -> int { vacia(); __write__("ok\\n"); return 0; };\n',
@@ -361,9 +344,8 @@ _CAJA = "struct { R dentro; } Caja;\n"
 
 
 def test_ceder_algo_a_traves_de_un_puntero_es_sem036():
-    """Un puntero es un PRESTAMO: lo que hay detras es de otro. Antes
-    'move c.dentro' (y 'return'/'throw' de lo mismo) compilaba y el valor se
-    destruia DOS veces: con el nuevo dueño y con la Caja."""
+    """Un puntero es un PRÉSTAMO: lo que hay detrás es de otro, y cederlo lo
+    destruiría dos veces."""
     for cuerpo in ("var R x = move c.dentro;",
                    "return c.dentro;",
                    "throw c.dentro;"):
@@ -393,8 +375,7 @@ def test_ceder_un_campo_PROPIO_sigue_valiendo():
 
 def test_un_parametro_generico_es_dueno_de_lo_que_recibe():
     """``toma<R>(R{...})``: con ``T = R`` la llamada exige ``move`` (SEM032),
-    asi que el parametro es el dueño y lo destruye al salir. Antes ``T`` no
-    se destruia nunca."""
+    así que el parámetro es el dueño y lo destruye al salir."""
     _run('    toma<R>(R{ id: 1 });\n    __write__("fin\\n");\n    return 0;',
          "drop 1\nfin\n", extra="fn toma<T>(T x) -> int { return 0; };\n")
 
@@ -417,8 +398,7 @@ def test_un_catch_sin_tipo_destruye_lo_que_atrapa():
 
 
 def test_reasignar_destruye_el_valor_viejo():
-    """``a = R{...}`` perdia el destructor del viejo (los dos motores solo
-    soltaban su memoria). Vale igual para un campo."""
+    """``a = R{...}`` destruye el viejo; vale igual para un campo."""
     _run('    var R a = R{ id: 4 };\n    a = R{ id: 5 };\n    __write__("medio\\n");\n'
          '    var Par p = Par{ x: R{ id: 6 } };\n    p.x = R{ id: 7 };\n'
          '    __write__("fin\\n");\n    return 0;',

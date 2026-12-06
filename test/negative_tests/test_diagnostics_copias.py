@@ -1,17 +1,12 @@
-"""negative_tests/diagnostics: valor, copia y propiedad.
+"""Valor, copia y propiedad.
 
-Tres reglas que salieron juntas de la caza de fallos (``c_errorstfix.md``,
-2e) y que se apoyan entre sí:
-
-- ``SEM040``: ``var T x;`` sin valor. Una variable nace con un valor de su
-  tipo; antes valía ``null`` aunque el tipo no lo admitiera.
+- ``SEM040``: ``var T x;`` sin valor; una variable nace con un valor de su tipo.
 - ``SEM032`` también en ``return g;`` / ``throw g;`` con ``g`` una GLOBAL con
-  destructor: devolver por valor COPIA, y la global sigue siendo dueña.
-- ``SEM041``: escribir en una COPIA temporal (``v[i].n = 5``, ``v[i].push(x)``,
-  ``f().n = 5``). Desde que devolver por valor copia, eso compilaría y no
-  haría nada; se pide el elemento prestado con ``at_mut``.
+  destructor: devolver por valor copia, y la global sigue siendo dueña.
+- ``SEM041``: escribir en una COPIA temporal (``v[i].n = 5``,
+  ``f().n = 5``), que compilaría y no haría nada; se usa ``at_mut``.
 
-Se comprueban el CÓDIGO y la POSICIÓN (línea, columna), nunca el texto.
+Se comprueban el código y la posición, nunca el texto.
 """
 
 import os

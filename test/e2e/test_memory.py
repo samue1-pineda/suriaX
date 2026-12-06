@@ -1,23 +1,15 @@
-"""e2e/memory — el modelo de memoria en ejecución, y sus LÍMITES actuales.
+"""El modelo de memoria en ejecución, y sus límites conocidos.
 
-Dos mitades, ambas contrato:
+Lo que funciona: ``&x`` apunta a la CELDA de ``x``, la desreferencia es
+implícita en ``.campo``, se escribe a través de un ``ptr mutable``, y ``move``
+y ``free`` cambian el estado de la celda, de modo que los usos posteriores
+fallan en RUNTIME (``RT001``/``RT003``): la red para lo que el análisis
+estático lineal deja pasar a propósito.
 
-1. **Lo que funciona**: ``&x`` produce un puntero a la CELDA de ``x``,
-   la desreferencia es implícita en ``.campo``, se escribe a través de un
-   ``ptr mutable``, ``move`` invalida el origen y ``free`` marca la celda —
-   y los usos posteriores fallan en RUNTIME (``RT001``/``RT003``), que es
-   justo la red para lo que el análisis estático lineal deja pasar a
-   propósito.
-
-2. **Lo que NO existe todavía** (``test_limite_*``): indexación, aritmética
-   de punteros, ``sizeof`` sin hook y reserva dinámica. Se prueban
-   como límites CONOCIDOS: cada uno debe fallar con un diagnóstico claro y
-   nunca con un traceback. El día que se implemente uno, su test falla y
-   señala exactamente qué mover — es un recordatorio ejecutable, no una
-   afirmación de que la carencia sea deseable.
-
-Las regiones se retiraron del lenguaje en v0.2.0; el modelo es ahora
-ownership + drop + arenas de librería (``docs/source/memory_model.rst``).
+Los ``test_limite_*`` fijan lo que no existe (aritmética de punteros,
+``sizeof`` sin hook, reserva dinámica): fallan con un diagnóstico claro, nunca
+con un traceback, y el día que se implemente uno su prueba lo señala. El
+modelo está en ``docs/source/memory_model.rst``.
 """
 
 from __future__ import annotations
@@ -118,12 +110,8 @@ def test_free_sobre_algo_que_no_es_puntero_se_diagnostica():
 # --------------------------------------------------------------------------- #
 
 def test_indexacion_sobre_bloque_reservado():
-    """``buf[i]`` lee/escribe la celda i de un bloque de ``__reserve__``.
-
-    Antes era un límite (RT011: sin tipos indexables); ahora es la base de un
-    vector: reservar un bloque contiguo con la primitiva del host y acceder a
-    sus elementos por índice, en lectura y en escritura.
-    """
+    """``buf[i]`` lee y escribe la celda i de un bloque de ``__reserve__``: la
+    base de un vector."""
     _run('var int ptr mutable buf = __reserve__(3);\n'
          '    buf[0] = 7;\n    buf[1] = 8;\n'
          '    __write__(f"{buf[0] + buf[1]}\\n");', "15\n",
@@ -131,7 +119,7 @@ def test_indexacion_sobre_bloque_reservado():
 
 
 def test_indexacion_fuera_de_rango_es_error():
-    """EXC002 (antes RT013): acceder fuera de ``[0, tamaño)`` de un bloque reservado."""
+    """EXC002: acceder fuera de ``[0, tamaño)`` de un bloque reservado."""
     code, err = _fails("fn __reserve__(int n) -> int ptr mutable;\n"
                        "fn main() -> int { var int ptr mutable b = __reserve__(2); "
                        "b[5] = 1; return 0; };")
@@ -147,8 +135,8 @@ def test_limite_no_hay_aritmetica_de_punteros():
 
 
 def test_limite_sizeof_exige_un_hook():
-    """Sin ``__sizeof__`` no hay tamaño: el layout es cosa de cada motor. Antes
-    era ``RT011`` al ejecutar; decisión del mantenedor: no compila."""
+    """Sin ``__sizeof__`` no hay tamaño (el layout es de cada motor): no
+    compila."""
     _code, err = _fails(B + "fn main() -> int { "
                             '__write__(f"{sizeof(B)}\\n"); return 0; };')
     assert "SEM001" in err and "__sizeof__" in err, err
@@ -162,18 +150,14 @@ def test_sizeof_con_hook_si_funciona():
 
 
 def test_limite_region_ya_no_es_del_lenguaje():
-    """Las regiones se retiraron en v0.2.0: 'region' dejo de ser palabra
-    reservada, asi que 'region r { }' ni siquiera parsea. Antes parseaba y se
-    rechazaba al emitir (HIR005); ahora el rechazo llega antes y mas barato."""
+    """'region' no es palabra reservada: 'region r { }' ni siquiera parsea."""
     _code, err = _fails("fn main() -> int { region r { var int x = 1; }; return 0; };")
     assert "HIR005" not in err, "el HIR ya no deberia ser quien lo rechaza"
     assert "PAR" in err, err
 
 
 def test_limite_no_hay_reserva_dinamica():
-    """'alloc' no es del lenguaje: es un nombre corriente, no una keyword ni
-    una primitiva. La reserva cruda YA existe, pero por el hook ``__reserve__``
-    (ver ``stdlib/mem`` y ``test_indexacion_sobre_bloque_reservado``), no por un
-    ``alloc(...)`` mágico — que sigue siendo un nombre no definido (SEM001)."""
+    """'alloc' es un nombre corriente: la reserva cruda va por el hook
+    ``__reserve__`` (``stdlib/mem``), y ``alloc(...)`` es SEM001."""
     _code, err = _fails("fn main() -> int { var int ptr p = alloc(10); return 0; };")
     assert "SEM001" in err, err

@@ -1,14 +1,8 @@
-"""e2e/bounds — cotas, deducción y métodos genéricos ejecutados (paso 4).
+"""Cotas, deducción y métodos genéricos, ejecutados en el intérprete.
 
-Lo que la Semántica comprobó contra una COTA y no contra un tipo se
-despacha al ejecutar con el tipo de la instancia: ``print(x)`` con
-``T: Print`` (el ``__print__`` del tipo, o el texto de un primitivo) y
-``x.metodo()`` con un trait de las cotas de ``T`` (un dunder o un método de
-``@impl``). La deducción y los métodos genéricos no cambian el HIR.
-
-Son del INTÉRPRETE: la VM rechaza el despacho por cota con ``VM003``
-(``backend/test_backend_cpp_bounds.py``) y el target web no representa
-valores de tipo ``T``.
+Lo comprobado contra una COTA se despacha al ejecutar con el tipo de la
+instancia (``print(x)`` con ``T: Print``, ``x.metodo()`` con un trait). La VM
+lo rechaza con ``VM003`` y el target web no representa valores de tipo ``T``.
 """
 
 from __future__ import annotations

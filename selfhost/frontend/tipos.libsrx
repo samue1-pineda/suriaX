@@ -1,4 +1,4 @@
-/- frontend.tipos — las anotaciones de tipo (`compiler/.../grammar/types.py`).
+/- frontend.tipos: las anotaciones de tipo.
 
      type        = base_type { "?" | "ptr" [ "mutable" ] }
      base_type   = int | float | bool | char | str | void | type | error [type]

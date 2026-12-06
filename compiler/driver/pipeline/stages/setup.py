@@ -26,16 +26,11 @@ class SetupStages:
         self._open_log()
         self._reject_broken_extensions(extension_errors)
         self._check_dependencies()
-        # el descubrimiento de extensiones cae dentro de este tramo pero se
-        # cronometra aparte: sumarlo dos veces inflaria el TOTAL.
+        # las extensiones se cronometran aparte (no se suman dos veces)
         self.times["config+deps"] = (time.perf_counter() - start
                                      - self.times["htims"])
 
     def _load_configuration(self) -> None:
-        # Una configuracion mal escrita se descartaba en SILENCIO y el sintoma
-        # aparecia lejos ("no se encontro la libreria X"). Ahora corta aqui: el
-        # resto del pipeline resuelve rutas contra ella, asi que seguir seria
-        # compilar contra unos ajustes que el usuario no escribio.
         self.phase.current = "configuracion"
         self.config = load_config(self.path)
         self.result.config = self.config
@@ -43,32 +38,23 @@ class SetupStages:
         if config_errors:
             self.reporter.diagnostics("diagnosticos de configuracion", config_errors)
             self.result.diagnostics.extend(config_errors)
-        # solo lo CRITICO corta: el resto del pipeline resuelve rutas contra la
-        # configuracion, asi que seguir con unos ajustes ya rechazados seria
-        # compilar contra algo que el usuario no escribio. Una advertencia (falta
-        # 'pyyaml') si deja seguir: el frontend corre con la libreria estandar.
+        # solo lo crítico corta (el resto del pipeline resuelve rutas contra
+        # la configuración); una advertencia, como que falte 'pyyaml', no
         if any(getattr(e, "severity", "critical") == "critical"
                for e in config_errors):
             raise StopCompilation(EXIT_CONFIG_ERROR)
 
     def _discover_extensions(self) -> list:
-        # capa HTIMS: ANTES del lexico. Descubre y valida las extensiones del
-        # proyecto ('extends.srcx' + la lista 'extensions:' del yaml) y deja el
-        # resultado en la config. Sin extensiones cuesta un stat y no dice nada;
-        # con un manifiesto roto se aborta aqui, antes de tokenizar una linea:
-        # el vocabulario del lenguaje depende de esto, asi que compilar contra un
-        # conjunto de extensiones a medias reportaria errores en el .srcx que en
-        # realidad son del manifiesto.
+        # HTIMS, antes del léxico: un manifiesto roto aborta aquí (el
+        # vocabulario del lenguaje depende de él)
         self.phase.current = "htims"
         with self._timed("htims"):
             _extensions, errors = htims.discover(self.config)
         return errors
 
     def _plan_outputs(self) -> None:
-        # ¿se ejecuta, y en que motor? '--run' lo pide (con un motor o sin el);
-        # sin '--run', solo el target 'interp' ejecuta. El motor por defecto sale
-        # del target: 'native' es la VM (compilado) y 'interp' el interprete; el
-        # web no corre aqui, y se interpreta.
+        # ¿se ejecuta, y en qué motor? '--run' lo pide; sin él solo el target
+        # 'interp'. Por defecto: 'native' -> VM, 'interp' y 'web' -> intérprete
         config = self.config
         target = ((config.get("compilation") or {}).get("target")
                   or config.get("target") or "")
@@ -86,9 +72,8 @@ class SetupStages:
             self.emit_hir = ""
 
     def _open_log(self) -> None:
-        # el log se abre a nombre de este mismo, todo lo que produzca su
-        # compilacion -- incluidos los errores de las .libsrx que importe -- va a
-        # 'log/<fuente>.log' y solo ahi
+        # todo lo de esta compilación (también los errores de sus .libsrx)
+        # va a 'log/<fuente>.log'
         self.log = compilerconfig.CompilerLog(self.config, source_path=self.path)
 
     def _reject_broken_extensions(self, errors: list) -> None:
@@ -97,10 +82,6 @@ class SetupStages:
             raise StopCompilation(EXIT_EXTENSION_ERROR, flush_log=True)
 
     def _check_dependencies(self) -> None:
-        # NINGUNA fase exige ya protobuf: el HIR se serializa a mano contra el
-        # propio 'hir.proto' (ver 'src/HIR/stubs.py'). Antes esto anadia
-        # 'protobuf' al emitir el HIR, y como emitirlo es parte de compilar, la
-        # dependencia era de hecho obligatoria para todo.
         try:
             compilerconfig.ensure_dependencies(required=PHASE_DEPS)
         except compilerconfig.DependencyError as exc:

@@ -1,14 +1,4 @@
-"""``block = "{" { statement } "}"`` -- compartido por ``fn``, ``if``/``else``,
-``while``, ``region`` y los cuerpos de ``case`` con llaves.
-
-Politica de ``;`` tolerante (decision de usuario, ver ARQUITECTURA.md): el
-EBNF formal no exige ``;`` tras un ``block``, pero los ejemplos del lenguaje
-la escriben de forma consistente tras CADA ``}`` de estas construcciones. En
-lugar de repartir ``cursor.match(SEMICOLON)`` por cada sitio que llama a
-``parse_block`` (fn, if, while, region, case-arm), se consume aqui una sola
-vez: un ``block`` que se cierra puede ir seguido de un ``;`` opcional, sin
-costo extra mas alla de un ``match`` O(1).
-"""
+"""``block = "{" { statement } "}"``, con el ``;`` opcional tras la ``}`` consumido aquí, en un solo sitio."""
 
 from __future__ import annotations
 
@@ -25,8 +15,7 @@ from ..cursor import Cursor
 
 def parse_block(cursor: Cursor, ctx: ParserContext, *,
                 trailing_semicolon: bool = True) -> ast.Block:
-    """``trailing_semicolon=False``: el bloque es el cuerpo de una EXPRESION
-    (una lambda) y el ``;`` que lo siga es de la sentencia que la contiene."""
+    """Analiza un bloque; ``trailing_semicolon=False`` en el cuerpo de una lambda, cuyo ``;`` es de la sentencia."""
     open_tok = cursor.expect(TokenType.L_BRACE)
 
     from .statements import parse_statement  # import diferido: rompe el ciclo block<->statements
@@ -36,7 +25,7 @@ def parse_block(cursor: Cursor, ctx: ParserContext, *,
 
     cursor.expect(TokenType.R_BRACE)
     if trailing_semicolon:
-        cursor.match(TokenType.SEMICOLON)  # ';' opcional tras '}' (superset tolerante)
+        cursor.match(TokenType.SEMICOLON)  # ';' opcional tras '}'
     return ast.Block(ln=open_tok.ln, col=open_tok.col, statements=statements)
 
 

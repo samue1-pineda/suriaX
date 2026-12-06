@@ -1,10 +1,4 @@
-/**
- * Pruebas del re-serializador. La propiedad que importa es la ida y vuelta:
- * lo que el lector entiende, el escritor tiene que poder volver a escribirlo
- * sin perder nada. Los fixtures son bytes del compilador de verdad, así que
- * un fallo aquí es un desacuerdo real con el emisor Python, no con mi idea
- * de él.
- */
+// Pruebas del re-serializador: la ida y vuelta lector -> escritor sobre fixtures reales.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -149,11 +143,8 @@ test("un módulo vacío se re-escribe a lo mínimo", () => {
 });
 
 test("dos instanciaciones de un generico no colapsan en la ida y vuelta", () => {
-  // El decodificador descartaba 'Type.args' (el tag 42 caía en 'skip') y
-  // 'typeKey' no los miraba, así que 'Vector<int>' y 'Vector<str>' eran el
-  // MISMO tipo: al re-emitir compartían entrada del pool y los dos parámetros
-  // acababan apuntando al primero. Ninguna prueba lo veía porque ningún
-  // fixture usa genéricos.
+  // 'Type.args' es parte de la identidad del tipo: 'Vector<int>' y
+  // 'Vector<str>' no pueden compartir entrada del pool.
   const vector = (arg: TypeKind) => (t: TestWriter) => {
     t.uint32(1, TypeKind.NOMINAL);
     t.string(2, "Vector");
@@ -189,12 +180,8 @@ test("dos instanciaciones de un generico no colapsan en la ida y vuelta", () => 
 });
 
 test("un item de enum con PAYLOAD no se confunde con una constante", () => {
-  // El '.proto' declara 'payload_type_ids' y dice con todas las letras que
-  // sin ese campo un consumidor no puede saber si 'Numero' es un entero o un
-  // constructor. El lector lo tiraba (el tag 3 caía en 'skip'), así que
-  // 'Numero(int)' llegaba idéntico a 'ROJO' — el mismo error que se coló con
-  // 'Type.args'. Un backend que los traduzca igual emite un entero donde el
-  // programa guardaba un dato.
+  // 'payload_type_ids' distingue 'Numero(int)' (un constructor) de 'ROJO' (un
+  // entero): el lector tiene que conservarlo.
   const bytes = buildModule((w) => {
     w.message(4, (d) => {
       d.uint32(1, 3);                                    // DECL_ENUM

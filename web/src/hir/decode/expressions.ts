@@ -1,6 +1,4 @@
-/**
- * Expresiones.
- */
+// Lector de las expresiones.
 import type { Block, Expr, ExprNode, HookRef, InterpPart, Parameter, Type } from "../schema.ts";
 import { Reader } from "../wire.ts";
 import { MISSING_EXPR } from "./common.ts";

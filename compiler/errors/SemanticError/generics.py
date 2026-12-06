@@ -50,22 +50,12 @@ class UnboundedGenericMemberError(SemanticError):
     """Un método, un campo o ``[]`` sobre un valor de un parámetro de tipo
     SIN cota: ``x.aplica(1)``, ``x.campo``, ``x[i]`` con ``x: T``.
 
-    El cuerpo de un genérico se comprueba UNA vez, sin saber con qué se
-    instanciará, y un ``T`` sin cota no promete nada: ningún método, ningún
-    campo, ningún ``__index__``. Antes se dejaba pasar y cada instancia
-    fallaba a su manera: ``RT011`` al ejecutar con un tipo que no lo tenía, o
-    —peor— el tipo equivocado pasaba en silencio (``map<str>(&v, "hola")``
-    metía los caracteres de la cadena en un ``Vector<int>``).
-
-    Lo que el LENGUAJE hace por su cuenta sobre un ``T`` sigue valiendo, porque
-    cada instancia lo comprueba con su tipo concreto: ``==`` (``__eq__``),
-    ``<`` (``__cmp__``, ``SEM039``), ``hash`` (``__hash__``), copiar
-    (``SEM038``), destruir (``__free__``) y escribirlo en un f-string. Lo que
-    se rechaza es pedirle a ``T`` algo por su NOMBRE. Cuando el lenguaje tenga
-    cotas (``fn f<T: trait>``), una cota dirá qué métodos tiene ``T``; hasta
-    entonces, para pasar comportamiento a un genérico se pasa una función
-    (``fn(T) -> R``). El indexado crudo de un bloque (``T ptr``) no entra
-    aquí: ``self.datos[i]`` es memoria, no un método de ``T``.
+    El cuerpo de un genérico se comprueba una vez y un ``T`` sin cota no
+    promete ningún método, campo ni ``__index__``. Sí valen las operaciones
+    que el lenguaje comprueba por instancia: ``==``, ``<`` (``SEM039``),
+    ``hash``, copiar (``SEM038``), destruir y el f-string. Para pasar
+    comportamiento a un genérico se pasa una función (``fn(T) -> R``). El
+    indexado crudo de un bloque (``T ptr``) no entra aquí.
     """
 
     def __init__(self, message: str, **kwargs):

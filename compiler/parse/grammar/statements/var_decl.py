@@ -15,11 +15,8 @@ from .container_decl import _container_after_element, _container_declaration
 def parse_var_decl(cursor: Cursor, ctx: ParserContext) -> ast.Statement:
     """``[qualifier] type IDENTIFIER [ "=" expression ] ";"``.
 
-    Caso especial (no cubierto por el EBNF formal, ver ``ast_nodes.ImportBinding``):
-    ``[qualifier] IDENTIFIER "=" ( "#import" | "#from" ) ...`` -- el patron
-    real de TODOS los ejemplos del lenguaje (``const IO = #import IO;``), sin
-    anotacion de tipo. Se detecta con lookahead puro (``IDENTIFIER ASSIGN
-    DIRECTIVE``) antes de intentar ``parse_type``.
+    ``const IO = #import IO;`` (``IDENTIFIER ASSIGN DIRECTIVE``) se detecta
+    antes de leer un tipo y da un ``ImportBinding``.
     """
     start_tok = cursor.peek()
     qualifier = None
@@ -33,27 +30,22 @@ def parse_var_decl(cursor: Cursor, ctx: ParserContext) -> ast.Statement:
     if _looks_like_import_binding(cursor):
         return _parse_import_binding(cursor, ctx, start_tok, qualifier)
 
-    # 'const type int8;' declara un TIPO, no una variable: el token 'type'
-    # tras el qualifier desvia a type_decl (ver parse_type_decl).
+    # 'const type int8;' declara un tipo, no una variable
     if cursor.check(TokenType.TYPE):
         return parse_type_decl(cursor, ctx, start_tok, qualifier)
 
     type_expr = parse_type(cursor, ctx)
     if isinstance(type_expr, ast.FunctionTypeExpr) and qualifier is None \
             and cursor.peek().type in (TokenType.L_BRACE, TokenType.SEMICOLON):
-        # 'fn () -> int { ... }': se leyo un TIPO funcion porque falta el
-        # nombre de la funcion, no el de una variable
+        # 'fn () -> int { ... }': falta el nombre de la función, no el de una
+        # variable
         nxt = cursor.peek()
         raise ParseError.ExpectedTokenError(
             "a la declaracion de la funcion le falta el NOMBRE "
             "('fn nombre() -> ...'); 'fn(...)' sin nombre es un TIPO funcion",
             line=nxt.ln, column=nxt.col,
         )
-    # 'const a = ...': lo que se leyo como TIPO era en realidad el nombre, y
-    # falta la anotacion. Sin este caso el error hablaba de un nombre que
-    # falta ("se esperaba IDENTIFIER, se encontro ASSIGN") justo despues de
-    # haberse comido el nombre que si estaba — el diagnostico apuntaba al
-    # sintoma y no a la causa.
+    # 'const a = ...': lo leído como tipo era el nombre, y falta el tipo
     if cursor.check(TokenType.ASSIGN) and isinstance(
             type_expr, ast.NominalTypeExpr):
         raise ParseError.MissingTypeAnnotationError(
@@ -63,8 +55,7 @@ def parse_var_decl(cursor: Cursor, ctx: ParserContext) -> ast.Statement:
             "una variable se lee sin ejecutar el compilador en la cabeza)",
             line=type_expr.ln, column=type_expr.col,
         )
-    # 'int vec.Vector val[8];' -- declaracion de CONTENEDOR: lo que se leyo
-    # como tipo era el ELEMENTO y lo que sigue es el contenedor.
+    # 'int vec.Vector val[8];': lo leído como tipo era el elemento
     contenedor = _container_after_element(cursor, ctx)
     name_tok = cursor.expect_name()
 

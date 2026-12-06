@@ -1,4 +1,4 @@
-"""Una declaración de hook leída de un manifiesto."""
+"""``HookDecl``: una declaración de hook leída de un ``.py``."""
 
 from __future__ import annotations
 
@@ -8,11 +8,8 @@ from typing import Tuple
 
 @dataclass(frozen=True)
 class HookDecl:
-    """Una declaración de hook leída de un ``.py``.
-
-    Es el dato que la Semántica consumirá para ampliar su vocabulario y que
-    el HIR transportará como ``HookKind.EXTENDED`` + ``hook_name``.
-    """
+    """Una declaración de hook leída de un ``.py``; en el HIR viaja como
+    ``HookKind.EXTENDED`` + ``hook_name``."""
 
     name: str                    #: '__gravity__'
     owner: str                   #: tipo nominal dueño ('Body')
@@ -24,9 +21,7 @@ class HookDecl:
     file: str                    #: ruta absoluta del .py
     line: int
     column: int
-    #: ¿su lógica vive FUERA del lenguaje (logic_dir, C++)?
-    #: El valor por defecto no es cosmético: un hook que nadie declaró como
-    #: nativo NO lo es. C++ se pide escribiéndolo (ver EXT028/EXT029).
+    #: ¿su lógica vive en logic_dir (C++)? Solo si se declaró (EXT028/EXT029).
     cxx: bool = False
 
     @property

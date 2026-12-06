@@ -1,15 +1,8 @@
-"""grammar/ast — cada producción de ``docs/source/reference/grammar.ebnf``, aislada.
+"""Cada producción de ``docs/source/reference/grammar.ebnf``, aislada: un caso
+mínimo por regla, afirmando la forma del AST.
 
-Un caso MÍNIMO por regla de la gramática, afirmando la forma del AST. La
-diferencia con ``unit/test_parser.py`` (que cubre las construcciones más
-usadas) es la intención: aquí se recorre la EBNF regla a regla, para que un
-fallo de gramática se localice sin leer el resto del pipeline. Si uno de
-estos falla, el problema está en el parser; si pasa y falla el de
-``negative_tests``/``e2e`` del mismo nombre, está más abajo.
-
-Convención: ``_items`` exige compilación sintáctica limpia, así que un test
-que pasa demuestra a la vez que la construcción PARSEA y que produce la
-forma esperada.
+``_items`` exige compilación sintáctica limpia, así que un test que pasa
+demuestra que la construcción parsea y que produce la forma esperada.
 """
 
 from __future__ import annotations
@@ -243,9 +236,8 @@ def test_match_case_con_dos_puntos():
 
 
 def test_match_case_con_dos_puntos_y_bloque():
-    """'case X: { ... }': la costumbre de C. El ':' sobra con llaves, pero
-    escribirlo no puede caer en 'token inesperado en expresion: L_BRACE' —
-    un bloque no es un 'statement' de la gramatica y ahi terminaba."""
+    """'case X: { ... }', la costumbre de C: el ':' sobra con llaves, pero
+    escribirlo es válido."""
     s = _body("fn f() -> void { match (c) { case Rojo: { x = 1; }; } };")[0]
     assert len(s.cases) == 1
     assert isinstance(s.cases[0].body, ast.Block)
@@ -309,14 +301,12 @@ def test_free_stmt():
 # --------------------------------------------------------------------------- #
 
 def test_precedencia_producto_sobre_suma():
-    """'1 + 2 * 3' agrupa como '1 + (2 * 3)'."""
     e = _expr("1 + 2 * 3")
     assert isinstance(e, ast.BinaryOp) and e.operator == "+"
     assert isinstance(e.right, ast.BinaryOp) and e.right.operator == "*"
 
 
 def test_asociatividad_izquierda_de_la_resta():
-    """'1 - 2 - 3' agrupa como '(1 - 2) - 3'."""
     e = _expr("1 - 2 - 3")
     assert isinstance(e.left, ast.BinaryOp) and e.left.operator == "-"
 
@@ -327,13 +317,11 @@ def test_parentesis_ganan_a_la_precedencia():
 
 
 def test_comparacion_bajo_aritmetica():
-    """'a + 1 == b' agrupa como '(a + 1) == b'."""
     e = _expr("a + 1 == b")
     assert e.operator == "==" and isinstance(e.left, ast.BinaryOp)
 
 
 def test_and_liga_mas_que_or():
-    """'a or b and c' agrupa como 'a or (b and c)'."""
     e = _expr("a or b and c")
     assert e.operator == "or" and isinstance(e.right, ast.BinaryOp)
     assert e.right.operator == "and"
@@ -429,11 +417,11 @@ def test_string_normal_no_interpola():
 
 
 # --------------------------------------------------------------------------- #
-# 'make' dejó de ser palabra clave (se retiró con el modelo por regiones)
+# 'make' no es palabra clave
 # --------------------------------------------------------------------------- #
 
 def test_make_es_identificador_corriente():
-    """'make' se retiró de KEYWORDS: es el nombre natural de una fábrica."""
+    """Es el nombre natural de una fábrica."""
     fn = _items("fn make(int n) -> int { return n; };")[0]
     assert fn.name == "make"
 

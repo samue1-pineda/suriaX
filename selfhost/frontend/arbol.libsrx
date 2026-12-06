@@ -1,19 +1,4 @@
-/- frontend.arbol — el árbol sintáctico, guardado en una ARENA.
-
- El lenguaje no tiene tipos recursivos ni memoria dinámica suelta: un nodo
- no puede contener a sus hijos. Así que todos los nodos viven en UN vector
- (la arena) y se enlazan por su ÍNDICE: cada nodo sabe cuál es su primer
- hijo, su último hijo y su siguiente hermano. Es la representación
- "primer hijo / siguiente hermano" de los libros de estructuras de datos, y
- con ella un nodo tiene tantos hijos como haga falta sin listas propias.
-
- Los nodos son UNIFORMES: la clase es el nombre de la clase de la V0
- (`FunctionDecl`, `BinaryOp`...), y cada hijo sabe en qué CAMPO de su padre
- cuelga (`body`, `params`). Los valores escalares (un nombre, un operador)
- se guardan ya escritos en `attrs`, en el orden de los campos de la V0, que
- es el orden en que los imprime el volcado canónico. Ese volcado es lo que
- la prueba diferencial compara contra el AST de la V0.
--/
+// frontend.arbol: el árbol sintáctico en una arena (primer hijo / siguiente hermano) y su volcado canónico.
 
 #from io #import stdp
 #import array.vector as vec
@@ -107,8 +92,8 @@ public fn hijo_llamado(vec.Vector<Nodo> ptr a, int n, str campo) -> int {
     return -1;
 }
 
-/- Mueve TODO el subárbol de `n` a una posición: lo que hace la V0 con el
-   árbol de una interpolación, que se analiza aparte y cuenta desde 1:1. -/
+/- Mueve todo el subárbol de `n` a una posición (el árbol de una
+   interpolación, que se analiza aparte y cuenta desde 1:1). -/
 public fn reubica(vec.Vector<Nodo> ptr mutable a, int n, int linea, int col) -> void {
     var Nodo x = a.get(n);
     x.linea = linea;
@@ -121,9 +106,8 @@ public fn reubica(vec.Vector<Nodo> ptr mutable a, int n, int linea, int col) -> 
     }
 }
 
-/- Una copia PROFUNDA de `n` (sin padre): un nodo solo puede colgar de un
-   sitio, y el azúcar (`x += 1`, `int vec.Vector v[8]`) usa algunos dos
-   veces. La V0 comparte el objeto; aquí hace falta copiarlo. -/
+/- Una copia profunda de `n`, sin padre: un nodo solo cuelga de un sitio y
+   el azúcar (`x += 1`) usa algunos dos veces. -/
 public fn copia(vec.Vector<Nodo> ptr mutable a, int n) -> int {
     var Nodo x = a.get(n);
     var int c = nuevo(a, x.clase, x.linea, x.col);
@@ -141,7 +125,7 @@ public fn copia(vec.Vector<Nodo> ptr mutable a, int n) -> int {
 }
 
 /- Un texto entre comillas, con los mismos escapes que el volcado de la
-   prueba en Python: así los dos lados escriben igual el mismo valor. -/
+   prueba en Python. -/
 public fn cita(str s) -> str {
     var str r = "\"";
     var int i = 0;
@@ -164,8 +148,7 @@ public fn cita(str s) -> str {
        campo: Clase linea:col escalar=valor ...
 
    Un trozo de texto de una f-string (clase "") se escribe solo con su
-   valor. Es el mismo formato que produce la prueba a partir del AST de la
-   V0 (`test/e2e/test_bootstrap_parser.py`). -/
+   valor. Es el formato que la prueba escribe del AST de la V0. -/
 public fn vuelca(vec.Vector<Nodo> ptr a, int n, int nivel) -> void {
     var Nodo x = a.get(n);
     var str sangria = "";

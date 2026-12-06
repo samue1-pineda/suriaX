@@ -1,8 +1,4 @@
-"""backend/vm_diferencial: orden y texto, sizeof, globales, #extern cpp y operadores de bits.
-
-Parte de ``test_vm_diferencial.py`` (partido por tema); lo compartido esta en
-``vm_diferencial_support.py``.
-"""
+"""Diferencial VM contra intérprete: orden y texto, sizeof, globales, #extern cpp y bits."""
 
 import os
 import sys
@@ -43,10 +39,8 @@ fn main() -> int {
 
 
 def test_sizeof_sin_hook_no_llega_a_ningun_motor():
-    """Sin '__sizeof__' no hay tamaño que dar. Antes el intérprete fallaba
-    con RT011 al ejecutarlo y la VM igual; hoy lo rechaza el compilador
-    (SEM001), que es lo que el lenguaje promete: lo que siempre fallaría al
-    ejecutar, falla al compilar. Ningún motor llega a verlo."""
+    """Sin '__sizeof__' no hay tamaño que dar: lo rechaza el compilador
+    (SEM001), porque lo que siempre fallaría al ejecutar falla al compilar."""
     codigos = error_codes("""\
 #from io #import stdp
 struct { int x; } P;
@@ -61,9 +55,8 @@ fn main() -> int {
 
 @known_issue("VM-8", "la VM no corre el __free__ de una global al terminar")
 def test_una_global_propia_y_un_null_copiado():
-    """Una global que es dueña de un objeto se destruye cuando 'main' vuelve
-    (el intérprete corre su '__free__'; la VM todavía no: VM-8), y copiar un
-    'P?' que vale null da null (antes la VM abortaba)."""
+    """Una global dueña de un objeto se destruye cuando 'main' vuelve (en el
+    intérprete; en la VM no: VM-8), y copiar un 'P?' nulo da null."""
     _comparar(_en_linea("""\
 #from io #import stdp
 struct { int x; } P;
@@ -192,10 +185,8 @@ public fn id<T>(T x) -> T { return x; }
 
 
 def test_lo_traido_con_from_se_usa_igual_en_los_dos_motores():
-    """Regresión: la VM ligaba todo '#from' como un SUBMÓDULO, y la llamada a
-    una función traída así ('#from cosa #import doble; doble(3)') quedaba
-    SIN RESOLVER mientras el intérprete la ejecutaba. Con alias, genérica, y
-    un struct y un enum traídos como TIPOS."""
+    """Lo traído con '#from' no es un submódulo: con alias, genérico, y un
+    struct y un enum traídos como tipos."""
     def preparar(tmp: str) -> str:
         # la librería junto al fuente: es la primera ruta de búsqueda
         with open(os.path.join(tmp, "cosa.libsrx"), "w", encoding="utf-8") as fh:
@@ -222,10 +213,8 @@ fn main() -> int {
 
 
 def test_un_dunder_fn_se_llama_como_metodo_en_los_dos_motores():
-    """Regresión: la VM indexaba los métodos por el nombre SIN guiones
-    ('Punto.doble') y la llamada los busca como se escriben
-    ('p.__doble__()'): un 'dunder fn' quedaba SIN RESOLVER mientras el
-    intérprete lo ejecutaba. Junto a métodos de '@impl', que no cambian."""
+    """Los métodos se indexan por su nombre como se escribe ('p.__doble__()'),
+    junto a los de '@impl'."""
     _comparar(_en_linea("""\
 #from io #import stdp
 struct { int x; int y; } Punto;
@@ -242,11 +231,8 @@ fn main() -> int {
 
 
 def test_un_enum_a_traves_de_un_puntero_en_los_dos_motores():
-    """Regresión (H8): un enum sin payload es un ENTERO, y a través de un
-    puntero se lee como un 'int'. Antes: '&e' daba el valor en la VM ('p[0]'
-    fallaba solo ahí), el receptor 'T ptr self' de un método llegaba como el
-    valor en los dos motores ('self[0]' fallaba) y un 'match' sobre un
-    puntero a un escalar comparaba el puntero y no entraba en ninguna rama."""
+    """Un enum sin payload es un ENTERO, y a través de un puntero se lee como
+    un 'int': '&e', un receptor 'T ptr self' y un 'match' sobre el puntero."""
     _comparar(_en_linea("""#from io #import stdp
 enum TType { PLUS, MINUS, MULTIPLY };
 struct { int v; } Caja;

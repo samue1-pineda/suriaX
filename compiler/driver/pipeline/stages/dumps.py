@@ -19,10 +19,6 @@ class DumpStages:
         self._dump_symbols()
 
     def _dump_ast_json(self) -> None:
-        # volcado opcional del AST-tipado (ya anotado) a JSON
-        # NOTE: el wASM no deberia usar el JSON del AST normal al menos que
-        # explicitamente se indique "--use-ntypeAST"(boton) en la version web
-        # no requiere implementacion extra en el compilador
         requested = self.options.emit_ast_json
         if requested is None:
             return
@@ -34,7 +30,6 @@ class DumpStages:
         self.reporter.info(f"AST-tipado volcado en: {out}")
 
     def _dump_symbols(self) -> None:
-        # volcado opcional de la tabla de simbolos como UML/Mermaid
         requested = self.options.dump_symbols
         if requested is None:
             return

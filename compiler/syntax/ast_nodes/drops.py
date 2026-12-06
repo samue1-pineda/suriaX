@@ -6,22 +6,12 @@ from dataclasses import dataclass, field
 from typing import Any, List, Optional
 
 
-# ============================================================================
-# sentencias
-# ============================================================================
-
 @dataclass(slots=True)
 class Drop:
-    """Una destruccion que el compilador insertara al cerrar un bloque.
+    """Una destrucción que el compilador inserta al cerrar un bloque.
 
-    NO es un nodo de sintaxis: nadie la escribe. Es una ANOTACION que la
-    Semantica cuelga del bloque —el punto de destruccion es la llave que
-    cierra, y el modelo de memoria dice que ahi muere el valor— y que viaja al
-    HIR para que el interprete y el backend nativo ejecuten exactamente lo
-    mismo, sin volver a decidirlo cada uno.
-
-    Por eso no hereda de ``ASTNode``: no tiene posicion propia ni hijos que
-    recorrer (``ast_walk`` la salta por nombre de campo).
+    Es una anotación de la semántica, no sintaxis: no hereda de ``ASTNode`` y
+    ``ast_walk`` la salta.
     """
     path: List[str] = field(default_factory=list)
     """Ruta del valor a destruir: ``["b"]`` para un local, ``["c", "b"]`` para

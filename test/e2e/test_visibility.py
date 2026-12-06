@@ -1,9 +1,9 @@
-"""e2e/visibility — reservas ``public``/``private``/``internal`` de punta a
-punta, a través de la frontera REAL entre archivos (el linker de librerías).
+"""Reservas ``public``/``private``/``internal`` de punta a punta, a través de
+la frontera real entre archivos.
 
-Modelo de "paquete" del enforcement (``collect._same_package`` +
-``loader._without_internal``): un paquete es una CARPETA. Estos tests lo
-materializan con dos disposiciones:
+Un paquete es una CARPETA (``collect._same_package`` +
+``loader._without_internal``), y las pruebas lo materializan con dos
+disposiciones:
 
   - **mismo paquete**: la ``.libsrx`` vive JUNTO al consumidor (mismo dir),
     así ``private`` es visible.
@@ -80,7 +80,7 @@ def test_public_struct_visible_cross_package():
 
 
 def test_lib_sin_anotaciones_es_publica():
-    """Sin reservas, todo es público (compatibilidad con el corpus previo)."""
+    """Sin reservas, todo es público."""
     files = {
         "lib/plain.libsrx": "fn f() -> int { return 9; }\n#export as plain\n",
         "main.srcx": W + "#import plain\n"
@@ -103,10 +103,8 @@ _GEO = {
 
 
 def test_from_paquete_import_submodulo_no_destapa_sus_private():
-    """``#from geo #import formas`` traía el submódulo con TODOS sus
-    miembros: ``formas.escalar(2)`` compilaba desde otro paquete, aunque el
-    mismo acceso por ``#import geo.formas`` ya era SEM011. Era el ejemplo de
-    la documentación de librerías, que decía lo contrario."""
+    """``#from geo #import formas`` no destapa los ``private`` del submódulo
+    desde otro paquete (como ``#import geo.formas``, es SEM011)."""
     err = _err({**_GEO, "main.srcx":
                 "#from geo #import formas\n"
                 "fn main() -> int { return formas.escalar(2); }\n"})
@@ -145,8 +143,7 @@ def test_private_struct_oculto_cross_package():
     err = _err(_cross_pkg("#import mylib",
                           "    var mylib.Priv p = mylib.Priv{ b: 1 };\n"
                           "    return p.b;"))
-    # el contrato de visibilidad es SEM011, como en el resto del archivo;
-    # antes se aceptaba "SEM011 o AST005", y bastaba un error de AST cualquiera
+    # el contrato de visibilidad es SEM011, no un error de AST cualquiera
     assert "SEM011" in err, err
 
 
@@ -234,10 +231,8 @@ LIB_CON_AYUDANTE = (
 
 
 def test_una_fn_publica_usa_lo_internal_de_su_archivo():
-    """Una libreria cuyas funciones publicas usan algo 'internal' se llama
-    desde fuera sin problema: 'internal' oculta el NOMBRE al consumidor, no
-    el codigo a su propio archivo. (Se reporto que esto fallaba con "no
-    existe"; se verifico que hoy funciona y queda fijado aqui.)"""
+    """'internal' oculta el NOMBRE al consumidor, no el código a su propio
+    archivo: una función pública que lo usa se llama desde fuera."""
     files = {"lib/calc.libsrx": LIB_CON_AYUDANTE,
              "main.srcx": '#from io #import stdp\n#import calc\n'
                           'fn main() -> int { stdp.println(f"{calc.calcula(4)}"); '

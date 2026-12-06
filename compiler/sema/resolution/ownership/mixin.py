@@ -1,4 +1,4 @@
-"""Reglas de propiedad, compuestas de sus partes. La clase que compone los sub-mixins de este paquete."""
+"""``OwnershipMixin``: compone los mixins de ``ownership/`` en una base de ``ScopeResolver``."""
 
 from __future__ import annotations
 

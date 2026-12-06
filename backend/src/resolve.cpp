@@ -1,3 +1,4 @@
+// Resolucion del HIR: slots, sitios de llamada y destrucciones de cada funcion.
 #include "hir/resolve.hpp"
 
 #include <algorithm>
@@ -6,9 +7,8 @@
 namespace suriax::hir {
 namespace {
 
-// El nombre ESCRITO de un callee: 'foo', 'stdp.println', 'Nodo.Literal'.
-// Vacio si el callee no es un nombre (el resultado de otra llamada, p. ej.),
-// que es justo el caso que no se puede resolver estaticamente.
+// El nombre escrito de un callee ('foo', 'stdp.println', 'Nodo.Literal'), o
+// vacio si el callee no es un nombre.
 std::string callee_name(const pb::Expr& callee) {
     switch (callee.node_case()) {
         case pb::Expr::kIdentifier:
@@ -23,22 +23,19 @@ std::string callee_name(const pb::Expr& callee) {
     }
 }
 
-// ¿El dueno de un hook es un tipo PRIMITIVO? Entonces el hook es nativo del
-// lenguaje: ninguna unidad puede declararlo y ninguna tabla lo contiene.
+// El dueño de un hook es un tipo primitivo: el hook es nativo del lenguaje.
 bool is_primitive(const std::string& owner) {
     return owner == "str" || owner == "int" || owner == "float" ||
            owner == "bool" || owner == "char";
 }
 
-// El nominal 'nucleo' de un tipo, desenvolviendo 'ptr'/'?': es la identidad
-// que usan los hooks y los metodos ('__free__(T ptr)' aplica a 'T'). Espejo
-// de 'scope_resolver._nominal_name'.
+// El nominal de un tipo, desenvolviendo 'ptr'/'?' ('__free__(T ptr)' aplica
+// a 'T'). Espejo de 'scope_resolver._nominal_name'.
 std::string owner_of(const pb::Module& module, std::uint32_t type_id) {
     const pb::Type* type = type_id < static_cast<std::uint32_t>(module.types_size())
                                ? &module.types(static_cast<int>(type_id))
                                : nullptr;
-    // cota dura: desenvuelve punteros y nullables anidados sin poder colgarse
-    // si el pool trae un ciclo.
+    // Cota dura: el pool podria traer un ciclo.
     for (int depth = 0; type != nullptr && depth < 8; ++depth) {
         if (type->kind() != pb::POINTER && type->kind() != pb::NULLABLE) break;
         if (!type->has_inner()) return std::string();
@@ -48,15 +45,10 @@ std::string owner_of(const pb::Module& module, std::uint32_t type_id) {
                                                           : std::string();
 }
 
-// Recolector: recorre un cuerpo y anota lo que encuentra. Vive aqui y no en
-// 'Program' porque su estado (la funcion en curso) muere con el recorrido.
-// nombre local -> alias de la unidad que nombra. Es la resolucion que la
-// Semantica YA hizo y que viaja en el HIR ('ImportDirective.binding'/'unit'),
-// no una que el backend re-decida: dos consumidores que ligan nombres
-// distintos ejecutan programas distintos. Espejo de
-// 'interpreter._run_module_level' y de 'web/wir/lower.#collectBindings'.
 }  // namespace
 
+// Espejo de 'interpreter._run_module_level' y de
+// 'web/wir/lower.#collectBindings'.
 Bindings bindings_of(const Unit& unit) {
     Bindings out;
     for (const pb::Decl& decl : unit.module().items()) {
@@ -69,9 +61,8 @@ Bindings bindings_of(const Unit& unit) {
                 out[local] = d.unit().empty() ? d.lib() : d.unit();
             }
         } else if (decl.node_case() == pb::Decl::kFromDirective) {
-            // '#from io #import stdp': lo ligado es el SUBMODULO 'IO.stdp',
-            // no la unidad 'IO' — la misma regla que hace funcionar los
-            // paquetes en el interprete.
+            // '#from io #import stdp': lo ligado es el submodulo 'IO.stdp',
+            // no la unidad 'IO'.
             const pb::FromDirective& d = decl.from_directive();
             const std::string local = !d.alias().empty() ? d.alias() : d.name();
             const std::string from = d.unit().empty() ? d.lib() : d.unit();
@@ -83,6 +74,7 @@ Bindings bindings_of(const Unit& unit) {
 
 namespace {
 
+// Recorre un cuerpo y anota sus slots, llamadas y destrucciones.
 class Walker {
 public:
     Walker(const Image& image, Program& program, Function& fn,
@@ -101,7 +93,7 @@ private:
             if (!path.empty()) path += ".";
             path += part;
         }
-        // por su TIPO: no nombra un hook, lo decide la forma al ejecutar
+        // Por su tipo: lo decide la forma al ejecutar.
         if (d.by_type()) {
             fn_.drops.push_back(Drop{std::move(path), "su tipo", true});
             return;
@@ -161,10 +153,9 @@ private:
                 if (s.try_stmt().has_finally_block()) block(s.try_stmt().finally_block());
                 break;
             default:
-                // 'break'/'continue'/'import'/'type_decl' no llaman a nada y
-                // no abren bloques: no hay nada que resolver en ellos. Un
-                // caso nuevo del esquema cae aqui y lo reporta 'view.cpp',
-                // que es el que tiene la guarda de exhaustividad.
+                // No llaman a nada ni abren bloques. Un caso nuevo del
+                // esquema lo reporta 'view.cpp', que tiene la guarda de
+                // exhaustividad.
                 break;
         }
     }
@@ -238,13 +229,12 @@ private:
                 }
                 break;
             default:
-                // literales, identificadores y 'sizeof' no contienen
-                // llamadas.
+                // Literales, identificadores y 'sizeof' no contienen llamadas.
                 break;
         }
     }
 
-    // El corazon: decidir a QUE llama cada llamada.
+    // Decide a que llama cada llamada.
     void call(const pb::Expr& e) {
         const pb::Call& node = e.call();
         expr(node.callee());
@@ -256,7 +246,7 @@ private:
         site.col = e.col();
         site.name = callee_name(node.callee());
 
-        // 1) despacho por HOOK: el nodo ya trae la referencia resuelta por la
+        // 1) despacho por hook: el nodo trae la referencia que resolvio la
         //    Semantica ('print(x)' -> '__print__' del tipo de x).
         if (node.has_hook() && node.hook().kind() != pb::HOOK_UNSPECIFIED) {
             if (image_.hook(node.hook()) != nullptr) {
@@ -264,14 +254,9 @@ private:
                 record(std::move(site));
                 return;
             }
-            // Un hook cuyo dueno es un PRIMITIVO no lo declara nadie y no
-            // puede estar en la tabla: 'len(s)' y 's[i]' sobre 'str' son
-            // nativos del lenguaje (SEM006 prohibe colgarle hooks a un
-            // primitivo). Los implementa el backend, asi que no son un
-            // agujero — pero se marcan, porque el backend tiene que saber
-            // que le tocan a el.
-            // 'hash(k)' con 'k' de un parametro de tipo: tampoco esta en la
-            // tabla; lo decide el MIR con el tipo concreto de la instancia
+            // Un hook de un primitivo ('len(s)', 's[i]') no esta en la tabla:
+            // es nativo (SEM006). 'hash(k)' de un parametro de tipo tampoco:
+            // lo decide el MIR con el tipo concreto de la instancia.
             if (is_primitive(node.hook().owner_type()) || node.hook().kind() == pb::HASH) {
                 site.target = CallTarget::Native;
                 record(std::move(site));
@@ -282,12 +267,9 @@ private:
             return;
         }
 
-        // 2) METODO de un tipo ('v.push(x)'): el nodo trae el dueno en su
-        //    'HookRef' (aunque el 'kind' venga vacio: un metodo de nombre
-        //    llano no es del vocabulario fijo) y el nombre en el callee. Se
-        //    resuelve por (dueno, nombre), que es la clave con la que el
-        //    frontend los indexo — buscarlo solo por nombre confundiria el
-        //    'get' de dos tipos distintos.
+        // 2) metodo de un tipo ('v.push(x)'): el dueño viene en su 'HookRef'
+        //    (con el 'kind' vacio) y el nombre en el callee; se resuelve por
+        //    (dueño, nombre), porque dos tipos pueden declarar 'get'.
         if (node.callee().node_case() == pb::Expr::kMember &&
             !node.hook().owner_type().empty()) {
             const int found = method(node.hook().owner_type(),
@@ -295,9 +277,9 @@ private:
             if (found >= 0) {
                 site.index = found;
                 site.target = CallTarget::Method;
-                // el receptor NOMBRADO se presta si el metodo lo toma por
+                // El receptor nombrado se presta si el metodo lo toma por
                 // 'ptr': si es un escalar (un enum sin payload), vive en una
-                // celda, como el operando de un '&'
+                // celda, como el operando de un '&'.
                 const pb::Expr& objeto = node.callee().member().obj();
                 if (objeto.node_case() == pb::Expr::kIdentifier) {
                     const std::string& n = objeto.identifier().name();
@@ -317,27 +299,21 @@ private:
             return;
         }
 
-        // 2) una funcion de la imagen. Un nombre PUNTEADO nombra la unidad
-        //    por su alias local ('fe.evaluar'), y ese alias solo lo conoce la
-        //    unidad que hizo el import: sin traducirlo, 'fe.evaluar' acababa
-        //    en la 'evaluar' del main, que es otra funcion con el mismo
-        //    nombre. Un backend que confunde dos funciones no entiende el
-        //    programa: genera llamadas al sitio equivocado.
+        // 3) una funcion de la imagen. Un nombre punteado nombra la unidad
+        //    por su alias local ('fe.evaluar'), que solo conoce la unidad que
+        //    hizo el import: sin traducirlo seria la 'evaluar' del main.
         const std::size_t dot = site.name.rfind('.');
         int found = -1;
         if (dot != std::string::npos) {
             const std::string unidad = unidad_de_ruta(site.name.substr(0, dot));
             if (!unidad.empty()) found = lookup(unidad, site.name.substr(dot + 1));
         } else {
-            // un nombre pelado se busca en ESTA unidad primero: una funcion
-            // propia gana sobre lo que se importo, que es la regla del
-            // frontend.
+            // Un nombre pelado se busca primero en esta unidad: una funcion
+            // propia gana sobre lo importado (regla del frontend).
             found = lookup(fn_.unit, site.name);
             if (found < 0) found = lookup(std::string(), site.name);
-            // ...y si no, una funcion traida con '#from cosa #import doble
-            // [as d]': el enlace dice 'cosa.doble' (unidad y nombre). Sin
-            // esto la llamada quedaba sin resolver en la VM mientras el
-            // interprete la ejecutaba.
+            // ...y si no, una traida con '#from cosa #import doble [as d]':
+            // el enlace dice 'cosa.doble'.
             if (found < 0) {
                 const auto enlace = bindings_.find(site.name);
                 if (enlace != bindings_.end()) {
@@ -359,8 +335,7 @@ private:
             return;
         }
 
-        // 3) constructor de una variante con payload ('Nodo.Literal(5)'): el
-        //    nombre punteado nombra un enum y su item, no una funcion.
+        // 4) constructor de una variante con payload ('Nodo.Literal(5)').
         if (is_variant(site.name)) {
             site.target = CallTarget::Variant;
             record(std::move(site));
@@ -371,10 +346,9 @@ private:
         record(std::move(site));
     }
 
-    // La unidad que nombra una ruta escrita en ESTA unidad: 'fe' (un alias)
-    // o 'sistema.archivos' (un paquete importado entero y su submodulo). Solo
-    // el primer tramo es un nombre local; lo que sigue es el camino dentro
-    // del paquete. "" si el primer tramo no esta ligado.
+    // La unidad que nombra una ruta escrita en esta unidad: 'fe' (un alias)
+    // o 'sistema.archivos' (un paquete y su submodulo); solo el primer tramo
+    // es un nombre local. "" si no esta ligado.
     std::string unidad_de_ruta(const std::string& ruta) const {
         const auto directo = bindings_.find(ruta);
         if (directo != bindings_.end()) return directo->second;
@@ -390,8 +364,8 @@ private:
         if (dot == std::string::npos) return false;
         const std::string owner = name.substr(0, dot);
         const std::string item = name.substr(dot + 1);
-        // 'fig.Figura.Circulo': el dueno va por el ALIAS de otra unidad, que
-        // solo esta unidad sabe traducir ('fig' -> 'geo.figura').
+        // 'fig.Figura.Circulo': el dueño va por el alias de otra unidad
+        // ('fig' -> 'geo.figura').
         const std::size_t punto = owner.find('.');
         if (punto != std::string::npos) {
             const auto binding = bindings_.find(owner.substr(0, punto));
@@ -507,23 +481,19 @@ void declare(const Unit& unit, bool is_main, Program& program) {
         entry.result_type = fn.return_type_id();
         entry.prototype = !fn.has_body();
         collect_slots(fn, entry.slots);
-        // Un METODO de '@impl' de nombre llano ('dunder' igual al nombre) NO
-        // entra en el indice por nombre: se llama como 'p.distancia()' y se
-        // resuelve por 'methods'. Si entrara, pisaria a una 'fn' homonima del
-        // modulo —'emplace' se queda con la primera declarada— y
-        // 'distancia(5)' ejecutaria el metodo con 5 como receptor. Es la
-        // misma regla que 'runtime/interpreter/loader.py' (Unit.functions).
+        // Un metodo de '@impl' de nombre llano no entra en el indice por
+        // nombre: pisaria a una 'fn' homonima del modulo y 'distancia(5)'
+        // ejecutaria el metodo. La misma regla que Unit.functions del
+        // interprete.
         const bool plain_method = !fn.dunder().empty() && fn.dunder() == fn.name();
         if (!plain_method) {
             program.index.emplace(Program::key(entry.unit, entry.name),
                                   program.functions.size());
         }
-        // un 'dunder' de nombre llano es un METODO: su dueno es el nominal de
-        // su receptor, igual que lo decide el frontend. Se indexa por el
-        // nombre ESCRITO ('__doble__', 'push'), que es como lo nombra la
-        // llamada 'p.__doble__()' y como lo indexa el interprete: el 'dunder'
-        // del HIR es el nombre sin guiones ('doble') y con el, un 'dunder fn'
-        // quedaba sin resolver.
+        // Un 'dunder' de nombre llano es un metodo de su receptor. Se indexa
+        // por el nombre escrito ('__doble__', 'push'), como lo nombra la
+        // llamada y lo indexa el interprete (el 'dunder' del HIR va sin
+        // guiones).
         if (!fn.dunder().empty() && fn.params_size() > 0) {
             const std::string owner =
                 owner_of(unit.module(), fn.params(0).type_id());
@@ -561,21 +531,21 @@ std::string Program::key(const std::string& unit, const std::string& name) {
 Program resolve(const Image& image) {
     Program program;
 
-    // 1) TODAS las funciones antes de mirar ningun cuerpo: una funcion puede
-    //    llamar a otra declarada mas abajo, o de otra unidad.
+    // 1) Todas las funciones antes de mirar ningun cuerpo: una puede llamar a
+    //    otra declarada mas abajo o en otra unidad.
     declare(image.main(), true, program);
     for (const std::unique_ptr<Unit>& unit : image.units()) {
         declare(*unit, false, program);
     }
 
-    // 2) como liga los nombres cada unidad, ANTES de mirar ningun cuerpo.
+    // 2) Como liga los nombres cada unidad.
     std::unordered_map<std::string, Bindings> bindings;
     bindings.emplace(std::string(), bindings_of(image.main()));
     for (const std::unique_ptr<Unit>& unit : image.units()) {
         bindings.emplace(unit->alias(), bindings_of(*unit));
     }
 
-    // 3) los cuerpos, ya con el indice y las ligaduras completos.
+    // 3) Los cuerpos, con el indice y las ligaduras completos.
     const Bindings vacio;
     for (std::size_t i = 0; i < program.functions.size(); ++i) {
         Function& fn = program.functions[i];
@@ -586,7 +556,7 @@ Program resolve(const Image& image) {
         walker.block(fn.decl->body());
     }
 
-    // 4) el indice de sitios, ya con los vectores quietos.
+    // 4) El indice de sitios, ya con los vectores quietos.
     for (std::size_t f = 0; f < program.functions.size(); ++f) {
         const std::vector<Call>& calls = program.functions[f].calls;
         for (std::size_t c = 0; c < calls.size(); ++c) {

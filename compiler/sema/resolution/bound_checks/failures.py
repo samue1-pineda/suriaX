@@ -17,16 +17,10 @@ class BoundFailuresMixin:
     __slots__ = ()
 
     def _bound_failure(self, t: Optional[Type], ref: BoundRef):
-        """Por que el tipo CONCRETO ``t`` no cumple ``ref``: ``(clase de error,
-        motivo)``, o ``None`` si la cumple (o si ``t`` no se conoce: ese error
-        ya lo dio quien no lo resolvio).
+        """Por qué el tipo concreto ``t`` no cumple ``ref``: ``(clase de error,
+        motivo)``, o ``None`` si la cumple o ``t`` no se conoce.
 
-        Las reglas de los conceptos son las que el lenguaje ya aplica a un
-        tipo concreto, y cada concepto falla con el MISMO codigo que la
-        operacion que nombra: ordenar sin orden es ``SEM039``, como en la
-        comprobacion por instancia; un hash que no existe, ``AST006`` o
-        ``SEM001``, como ``hash(x)``; ``print`` sin ``__print__``, ``SEM001``.
-        Quien pasa de un generico sin cota a uno con cota ve el mismo codigo.
+        Cada concepto falla con el código de la operación que nombra.
         """
         if t is None or type_service.es_desconocido(t):
             return None
@@ -62,8 +56,7 @@ class BoundFailuresMixin:
             symbol = self._nominal_symbol(t) if t.kind is TypeKind.NOMINAL else None
             if symbol is not None and symbol.kind is SymbolKind.ENUM and not any(
                     m.param_types for m in (symbol.members or {}).values()):
-                # al ejecutar es un ENTERO: dentro del generico nada lo
-                # distingue de un 'int', y su '__print__' no se llamaria
+                # es un entero en ejecución: su '__print__' no se llamaría
                 return (SemanticError.UndefinedSymbolError,
                         f"'{shown}' es un enum sin datos: al ejecutar es un "
                         "entero, y dentro de un generico se escribiria como "
@@ -81,10 +74,8 @@ class BoundFailuresMixin:
         return None  # pragma: no cover - 'bounds.resolve' no produce otros
 
     def _hash_failure(self, t: Type, shown: str):
-        """``Hash``: ``int``, ``bool``, ``char``, ``str``, ``byte``, un enum
-        sin datos y un tipo que declara ``__hash__``; lo mismo que hashea el
-        interprete. Un ``float`` y una funcion no tienen hash (``AST006``,
-        como ``hash(x)``); un puntero o un ``T?`` tampoco."""
+        """``Hash``: lo cumplen ``int``, ``bool``, ``char``, ``str``, ``byte``,
+        un enum sin datos y un tipo con ``__hash__``."""
         if t.kind in (TypeKind.INT, TypeKind.BYTE, TypeKind.BOOL,
                       TypeKind.CHAR, TypeKind.STR):
             return None
@@ -104,10 +95,7 @@ class BoundFailuresMixin:
 
     def _missing_bound(self, param: str, ref: BoundRef, what: str,
                        ln: int, col: int) -> None:
-        """``SEM043``: un parametro de tipo SIN la cota que hace falta.
-
-        Es la regla de siempre —un ``T`` sin cota no promete nada—, ahora
-        con la salida escrita: la cota que falta y como se declara."""
+        """``SEM043``: a ``param`` le falta la cota ``ref``; el mensaje dice cómo declararla."""
         self.ctx.error(SemanticError.UnboundedGenericMemberError(
             f"{what}, y '{param}' es un parametro de tipo que no promete "
             f"'{ref.written}': declara la cota ('<{param}: {ref.written}>')",

@@ -21,22 +21,19 @@ bool Lowering::destruction(const pb::Drop& d) {
 
     int destino = -1;
     if (d.by_type()) {
-        // por su TIPO: solo si lo que hay puede tener algo que destruir
+        // Por su tipo: solo si lo que hay puede tener algo que destruir.
         if (!destructible_by_type(d, vigente->second)) return true;
     } else if (!hook_function(d.hook(), destino)) {
-        // el hook no esta ligado: el frontend ya lo dijo, y bajar una
-        // llamada a nada seria peor que no bajarla.
+        // El hook no esta ligado: el frontend ya lo dijo, y bajar una llamada
+        // a nada seria peor.
         return true;
     }
 
-    // Los indices del camino ANTES de emitir nada: cada tramo es un campo
-    // del tipo del tramo ANTERIOR ('e.c.b' busca 'b' en el struct de
-    // 'c', no en el de 'e'). Antes se buscaba siempre en el de la base, y
-    // si no estaba se salia con un bloque abierto: el destructor de un
-    // campo anidado no corria nunca.
+    // Los indices del camino antes de emitir nada: cada tramo es un campo del
+    // tipo del tramo anterior ('e.c.b' busca 'b' en el struct de 'c').
     std::vector<int> indices;
     {
-        // un 'catch (e)' sin tipo no tiene tipo anotado: sin camino que bajar
+        // Un 'catch (e)' sin tipo no tiene tipo anotado: no hay camino.
         const auto con_tipo = tipos_.find(base);
         const pb::Type* actual = con_tipo == tipos_.end() ? nullptr
                                                            : nominal_of(con_tipo->second);
@@ -86,7 +83,7 @@ bool Lowering::destruction(const pb::Drop& d) {
     branch(viva, cuerpo, sigue);
     actual_ = cuerpo;
 
-    // el valor a destruir: el local, y despues los campos del camino
+    // El valor a destruir: el local y despues los campos del camino.
     Reg valor = new_reg();
     Inst leer;
     leer.op = Op::LoadLocal;
@@ -106,7 +103,7 @@ bool Lowering::destruction(const pb::Drop& d) {
         valor = campo;
     }
     if (d.path_size() > 1) {
-        // un campo cedido ('move c.dentro') quedo en -1: ya no es de 'c'
+        // Un campo cedido ('move c.dentro') quedo en -1.
         Reg vacio = new_reg();
         Inst menos_uno;
         menos_uno.op = Op::ConstI;
@@ -128,9 +125,8 @@ bool Lowering::destruction(const pb::Drop& d) {
     }
 
     if (d.by_type()) {
-        // 'Destruir' corre el glue y ya libera la memoria de lo que
-        // destruye. Un 'catch (e)' sin tipo pasa su etiqueta: lo lanzado
-        // puede no ser un objeto ('throw 7').
+        // 'Destruir' corre el glue y libera la memoria. Un 'catch (e)' sin
+        // tipo pasa su etiqueta: lo lanzado puede no ser un objeto.
         Reg tag_of = kNoReg;
         const auto sin_tipo = etiqueta_de_slot_.find(vigente->second);
         if (d.path_size() == 1 && sin_tipo != etiqueta_de_slot_.end()) {
@@ -149,11 +145,9 @@ bool Lowering::destruction(const pb::Drop& d) {
     llamar.synthetic = true;
     llamar.destructor = true;
     emit(std::move(llamar));
-    // La destruccion de la RAIZ la deja muerta: su memoria se libera y su
-    // bandera se apaga. La de un CAMPO ('c.dentro') solo corre el
-    // destructor del campo: la raiz sigue viva hasta que la libera su
-    // ambito (con el campo dentro), y apagar su bandera aqui se saltaba
-    // los demas campos y la raiz.
+    // Destruir la raiz la deja muerta (memoria y bandera). Destruir un campo
+    // ('c.dentro') solo corre su destructor: la raiz sigue viva hasta que la
+    // libera su ambito.
     if (d.path_size() == 1) {
         if (is_owned_slot(nombres_.at(base))) emit_free(valor);
         clear_flag(bandera->second);

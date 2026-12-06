@@ -1,34 +1,8 @@
-"""Nodos del AST de suriaX.
+"""Nodos del AST de suriaX: el contrato entre el parser, que los construye, y las fases siguientes.
 
-Contrato compartido entre el parser (que los construye) y las fases
-posteriores (que los consumen). Sigue la gramatica formal en
-``docs/source/reference/grammar.ebnf``.
-
-Convenciones:
-
- - Todas las clases son ``@dataclass(slots=True)``: **mutables** (a
-   diferencia de ``Token``/``StringValue`` en ``t_types.py``, que son
-   inmutables) porque la fase AST-tipado anota el mismo arbol en sitio
-   (campos ``restype`` / ``return_restype``) en lugar de reconstruirlo --
-   evita duplicar el arbol completo solo para adjuntar tipos.
- - Toda clase hereda ``ln``/``col`` de :class:`ASTNode`: ubican el primer
-   token de la construccion, igual que ``Token.ln``/``Token.col``.
- - ``Expression`` / ``Statement`` / ``TypeExpr`` / ``Declaration`` son
-   marcadores (``__slots__ = ()``) para que ``isinstance`` documente y valide
-   la posicion gramatical sin reintroducir ``__dict__`` en la cadena de
-   herencia.
- - El AST es la salida de la fase **Parser**; los campos ``restype`` /
-   ``return_restype`` (``Optional[include.types_ast.Type]``) permanecen en
-   ``None`` hasta que ``parser/typed_ast.py`` resuelve las anotaciones
-   explicitas (fase AST-tipado). Ningun otro campo se toca en esa fase.
- - TODA ``Expression`` tiene ``restype``: la Semantica (``scope_resolver``)
-   anota en sitio el tipo que su visitor ya calcula, para que el HIR
-   serialice el arbol con su semantica completa (``None`` = tipo aun no
-   inferible en esta version; los targets lo tratan como desconocido).
-
-Este paquete reemplaza al módulo ``ast_nodes.py`` de un solo
-archivo: cada responsabilidad vive en su propio archivo y aquí se reexporta
-todo, así que ``import`` de este paquete sigue funcionando igual.
+Son dataclasses mutables con ``ln``/``col`` del primer token; ``restype`` y
+``return_restype`` quedan en ``None`` hasta que el AST-tipado y la semántica
+los anotan en sitio.
 """
 
 from __future__ import annotations

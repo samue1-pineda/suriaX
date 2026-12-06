@@ -1,10 +1,4 @@
-"""Lambdas y funciones como valores: capturas, dónde vale una lambda y los
- parámetros de tipo función que no escapan.
-
-Parte de la resolución de scopes: un mixin de
-``resolver.ScopeResolver``, que comparte su estado (``self.ctx``,
-``self.locals``...). Movido sin cambios desde ``scope_resolver.py``.
-"""
+"""Lambdas y funciones como valores: capturas, dónde vale una lambda y parámetros función."""
 
 from __future__ import annotations
 
@@ -22,27 +16,13 @@ from .records import _LambdaFrame
 class LambdasMixin:
     __slots__ = ()
 
-    # ------------------------------------------------------------------ #
-    # lambdas y funciones prestadas
-    # ------------------------------------------------------------------ #
     def _expr_lambda(self, node: ast.Lambda) -> Optional[Type]:
-        """``lambda (A a) -> R: e`` / ``lambda (A a) -> R { ... }``.
+        """``lambda (A a) -> R: e``: su tipo es ``fn(A) -> R`` tal como se escribió.
 
-        Su tipo es ``fn(A) -> R``, con lo ESCRITO (sin inferencia), y se
-        comprueba contra el parametro que la recibe como una funcion con
-        nombre: aridad, tipos exactos, sin conversiones, y si el parametro es
-        generico la lambda participa en la deduccion con sus tipos.
-
-        El cuerpo se resuelve como el de una funcion, en un scope propio que
-        cuelga del de la llamada: un nombre resuelve primero a sus parametros
-        y a sus locales, y despues al ENTORNO. Lo que lee del entorno (un
-        local o un parametro de la funcion que la contiene) es una CAPTURA de
-        solo lectura (ver :meth:`_capture_of`). ``return`` devuelve de la
-        lambda; ``break``/``continue`` no la cruzan (lo dice el parser).
-
-        Donde puede aparecer lo decide la llamada que la contiene
-        (:meth:`_call_with_hint`): fuera de un argumento es ``SEM050`` aqui
-        mismo, y el cuerpo se resuelve igual para no esconder sus errores."""
+        El cuerpo se resuelve en un scope propio que cuelga del de la
+        llamada; lo que lee del entorno es una captura de solo lectura.
+        Fuera de un argumento es ``SEM050``, y el cuerpo se resuelve igual.
+        """
         ctx = self.ctx
         if id(node) not in self._fn_args_pending:
             self._lambda_out_of_place(node, None)
@@ -57,8 +37,7 @@ class LambdasMixin:
         self._declare_params(node.params, scope)
         self._lambdas.append(frame)
         try:
-            # como en una funcion, el cuerpo comparte el scope de los
-            # parametros: sus drops se anotan aqui
+            # el cuerpo comparte el scope de los parámetros
             self._visit_statements(node.body.statements)
             self._capacity_overflow(node.body.statements)
             self._unreachable_after_exit(node.body.statements)
@@ -76,13 +55,9 @@ class LambdasMixin:
 
     def _capture_of(self, symbol: Optional[Symbol], name: str,
                     record: bool = True) -> Optional[_LambdaFrame]:
-        """La lambda MAS EXTERNA que captura ``symbol``, o ``None`` si no es
-        una captura (no hay lambda abierta, es suyo o es global).
-
-        Una captura es un local o un parametro de una funcion (o de una
-        lambda) de FUERA. Una global no: la ve igual cualquier funcion, y una
-        lambda no la "lleva" consigo. Con ``record`` la anota en cada lambda
-        que la cruza (una lambda dentro de otra captura a traves de ella)."""
+        """La lambda más externa que captura ``symbol``, o ``None`` (no hay
+        lambda abierta, es suyo o es global). Con ``record`` lo anota en cada
+        lambda que cruza."""
         if not self._lambdas or symbol is None \
                 or symbol.kind not in (SymbolKind.VAR, SymbolKind.PARAM) \
                 or symbol.scope_id == 0:
@@ -97,7 +72,7 @@ class LambdasMixin:
         return outermost
 
     def _captured_root(self, expr):
-        """``(nombre, lambda)`` si la RAIZ de la ruta ``expr`` (``c`` en
+        """``(nombre, lambda)`` si la raíz de la ruta ``expr`` (``c`` en
         ``c.a[i].b``) es una captura, o ``None``."""
         root = expr
         while isinstance(root, (ast.MemberAccess, ast.Index)):
@@ -109,8 +84,7 @@ class LambdasMixin:
         return (root.name, frame) if frame is not None else None
 
     def _captured_read_only(self, expr, action: str, node) -> bool:
-        """SEM003: ``action`` (mover, liberar) algo cuya raiz captura una
-        lambda. ``True`` si se reporto."""
+        """SEM003 si la raíz de ``expr`` es una captura; ``True`` si se reportó."""
         captured = self._captured_root(expr)
         if captured is None:
             return False
@@ -123,16 +97,12 @@ class LambdasMixin:
         return True
 
     def _borrowed_function(self, symbol: Optional[Symbol]) -> bool:
-        """¿``symbol`` es un parametro de tipo ``fn(...) -> R`` (de una
-        funcion o de una lambda)? Es PRESTADO: puede ser una lambda que lee
-        los locales de quien llama, asi que solo se llama o se pasa a otro
-        parametro de tipo funcion (ver :meth:`_function_parameter_escapes`)."""
+        """¿``symbol`` es un parámetro de tipo ``fn(...) -> R`` (prestado)?"""
         return symbol is not None and symbol.kind is SymbolKind.PARAM \
             and symbol.type is not None and symbol.type.kind is TypeKind.FUNCTION
 
     def _pending_function_arg(self, arg) -> bool:
-        """¿``arg`` es una funcion PRESTADA que solo vale si el parametro
-        que la recibe esta escrito como tipo funcion?"""
+        """¿``arg`` es una función prestada (lambda o parámetro función)?"""
         if arg.__class__ is ast.Lambda:
             return True
         return arg.__class__ is ast.Identifier and self._borrowed_function(
@@ -140,13 +110,12 @@ class LambdasMixin:
 
     def _mark_function_args(self, node: ast.Call, declared,
                             keeps: str = "") -> None:
-        """Confirma (o descarta) las funciones prestadas que ``node`` pasa,
-        con los parametros DECLARADOS (antes de sustituir los genericos: un
-        ``T`` instanciado con un tipo funcion sigue siendo un ``T``, que el
-        cuerpo puede guardar). ``keeps`` dice por que el llamado se quedaria
-        con ella aunque el parametro sea un tipo funcion: ``"host"`` (un
-        prototipo, cuyo cuerpo pone el host) o ``"variant"`` (una variante de
-        enum: su "parametro" es el payload que guarda)."""
+        """Confirma o descarta las funciones prestadas que pasa ``node`` según
+        los parámetros declarados (sin sustituir genéricos).
+
+        ``keeps`` (``"host"`` o ``"variant"``) dice por qué el llamado se la
+        quedaría aunque el parámetro sea un tipo función.
+        """
         if not self._fn_args_pending:
             return
         for arg, param in zip(node.args, declared or ()):
@@ -160,8 +129,8 @@ class LambdasMixin:
 
     def _check_function_args(self, node: ast.Call, pending: list,
                              mark: int) -> None:
-        """Al cerrar la llamada: cada funcion prestada que paso tiene que
-        haber caido en un parametro escrito como ``fn(...) -> R``."""
+        """Al cerrar la llamada, reporta cada función prestada que no cayó en
+        un parámetro escrito como ``fn(...) -> R``."""
         for arg in pending:
             self._fn_args_pending.pop(id(arg), None)
             if id(arg) in self._fn_args_ok:
@@ -172,7 +141,7 @@ class LambdasMixin:
             if not known and any(
                     e.code == "SEM008" and (e.line, e.column) == (node.ln, node.col)
                     for e in self.ctx.errors[mark:]):
-                continue    # aridad: el argumento no tiene parametro, ya se dijo
+                continue    # sin parámetro: la aridad ya se reportó
             if not known:
                 param = _UNKNOWN_PARAM
             if arg.__class__ is ast.Lambda:
@@ -182,7 +151,7 @@ class LambdasMixin:
 
     def _lambda_out_of_place(self, node: ast.Lambda, param,
                              keeps: str = "") -> None:
-        """SEM050: una lambda fuera del UNICO sitio donde vale."""
+        """SEM050: una lambda fuera del único sitio donde vale."""
         if keeps == "variant":
             where = "la recibe una VARIANTE de enum, que la guarda en su valor"
         elif keeps == "host":
@@ -209,8 +178,8 @@ class LambdasMixin:
 
     def _function_parameter_escapes(self, node: ast.Identifier, param,
                                     keeps: str = "") -> None:
-        """SEM051: un parametro de tipo funcion usado de otra forma que
-        llamarlo o pasarlo a otro parametro de tipo funcion."""
+        """SEM051: un parámetro de tipo función usado de otra forma que
+        llamarlo o pasarlo a otro parámetro de tipo función."""
         if keeps == "variant":
             where = "aqui se guarda en una VARIANTE de enum"
         elif keeps == "host":
@@ -234,13 +203,8 @@ class LambdasMixin:
 
     def _function_value(self, symbol: Symbol, written: str,
                        node) -> Optional[Type]:
-        """El tipo ``fn(...) -> R`` de una funcion nombrada como VALOR, o
-        ``None`` (con ``SEM044``) si esa funcion no puede serlo.
-
-        Solo una funcion CON cuerpo y SIN parametros de tipo: un prototipo no
-        tiene una funcion del programa que entregar (su cuerpo lo pone el host
-        o un ``#extern``, distinto en cada motor), y una generica necesitaria
-        que el valor llevara sus tipos, cosa que el HIR no transporta."""
+        """El tipo ``fn(...) -> R`` de una función nombrada como valor, o
+        ``None`` con ``SEM044`` si es un prototipo o genérica."""
         if symbol.prototype:
             self.ctx.error(SemanticError.InvalidFunctionValueError(
                 f"'{written}' es un PROTOTIPO (se declara sin cuerpo: lo pone "

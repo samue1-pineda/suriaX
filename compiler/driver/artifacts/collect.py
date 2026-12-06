@@ -54,15 +54,11 @@ def collect(source: str, *, path: str = "<buffer>") -> Dict[str, Any]:
     # --- semántica ------------------------------------------------------- #
     from compiler.sema import analyze
 
-    # 'libraries' lo RELLENA la semántica con las unidades que resolvió: es
-    # lo que el HIR referencia y lo que el consumidor tendrá que ligar. Sin
-    # pedirlo, el módulo salía sin sus librerías y la fase de enlace no tenía
-    # nada que enseñar.
+    # 'libraries' lo rellena la Semántica con las unidades que resolvió
     libraries: Dict[str, Any] = {}
     table, sem_errors = analyze(program, source_path=path, libraries=libraries)
     payload["diagnostics"] += [_diag(e, "semantic") for e in sem_errors]
-    # el AST-tipado se vuelca DESPUÉS de la semántica: es ella quien anota el
-    # 'restype' de cada expresión, que es lo único que lo distingue del AST.
+    # después de la Semántica: es ella quien anota el 'restype'
     fases["typed_ast"] = {"ok": True, "tree": to_dict(program)}
 
     from compiler.syntax.symbols_uml import symbol_table_to_mermaid
@@ -74,9 +70,7 @@ def collect(source: str, *, path: str = "<buffer>") -> Dict[str, Any]:
     }
 
     # --- HIR ------------------------------------------------------------- #
-    # La frontera NO se cruza con un programa inválido: si la semántica o el
-    # parser acumularon algo que detiene la compilación, no hay HIR que
-    # enseñar y decirlo es más útil que enseñar uno a medias.
+    # sin HIR si algo detiene la compilación: nunca uno a medias
     from compiler.errors.error import blocks
 
     if blocks(parser.ctx.errors) or blocks(sem_errors) or blocks(lexer.errors):
@@ -92,9 +86,7 @@ def collect(source: str, *, path: str = "<buffer>") -> Dict[str, Any]:
         from compiler.hir.pretty import format_type, pretty
         from compiler.hir.stubs import load_hir_pb2
     except Exception as exc:  # noqa: BLE001 - se informa con su causa
-        # El emisor ya no depende de protobuf (codec propio): culparlo
-        # mandaba a instalar algo que no arregla nada. Que el emisor no cargue
-        # es un fallo INTERNO del compilador; se dice con la causa real.
+        # que el emisor no cargue es un fallo interno: se dice con su causa
         fallo("hir", "fallo interno: no se pudo cargar el emisor del HIR "
                      f"({type(exc).__name__}: {exc})")
         fallo("link", "sin HIR no hay unidades que ligar")
@@ -109,16 +101,13 @@ def collect(source: str, *, path: str = "<buffer>") -> Dict[str, Any]:
         fallo("link", "sin HIR no hay unidades que ligar")
         return payload
 
-    # DOS vistas: la legible (para leer el programa) y el texto del protobuf
-    # (para depurar el FORMATO: qué tag lleva qué). Son preguntas distintas.
+    # la vista legible (el programa) y el texto del protobuf (el formato)
     fases["hir"] = {"ok": True, "pretty": pretty(module),
                     "text": module_to_text(module)}
 
     payload["phir"] = serialize(module)
-    # Las unidades importadas viajan JUNTO al módulo principal: cada una emite
-    # su propio '.phir' y el consumidor las liga por ruta relativa. Sin ellas,
-    # el target web no puede enlazar y ninguna de sus fases tiene nada que
-    # decir — el mismo requisito que al distribuir un programa compilado.
+    # las unidades importadas viajan con el módulo principal (cada una con su
+    # '.phir'): sin ellas el target web no puede enlazar
     from ..pipeline import build_library_units
     unidades, _ = build_library_units(libraries, {})
     payload["units"] = {alias: datos[0] for alias, datos in unidades.items()}

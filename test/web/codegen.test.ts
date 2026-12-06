@@ -1,13 +1,4 @@
-/**
- * Pruebas del codegen. No comprueban "el binario tiene tal byte": **ejecutan
- * lo generado**. Un emisor de WASM se puede equivocar de mil formas que un
- * `deepEqual` sobre bytes no distingue, y el propio motor de WebAssembly es
- * el mejor validador que hay: si el módulo está mal formado, no instancia.
- *
- * Y como los dos backends (WASM y JS) salen del MISMO WIR, cada programa se
- * ejecuta por los dos caminos y se comparan los resultados: es lo que
- * justifica que exista el puente.
- */
+// Pruebas del codegen: ejecutan lo generado, y cada programa por los dos backends (WASM y JS).
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -264,6 +255,23 @@ test("el WAT muestra el post-orden de la pila", () => {
   assert.match(wat, /call \$suma/);
 });
 
+test("la vista WAT representa todas las expresiones del WIR", () => {
+  // una forma sin rama en el emisor WAT quedaba como un comentario en vez de
+  // sus instrucciones: la vista mentía sin avisar
+  const fixtures = ["calc.phir", "control.phir", "datos.phir", "funciones_valor.phir",
+    "lambdas.phir", "metodo_homonimo.phir", "opcional.phir", "primitive_print.phir",
+    "prog.phir", "pruebas.phir", "rollback.phir"];
+  let revisados = 0;
+  for (const fixture of fixtures) {
+    const wat = compileFixture(fixture).codegen?.wat;
+    if (wat === undefined || wat === null) continue;   // rechazado antes del codegen
+    revisados += 1;
+    const falta = wat.split("\n").filter((l) => l.includes("sin representación WAT"));
+    assert.deepEqual(falta, [], fixture);
+  }
+  assert.ok(revisados > 0, "ningún fixture llegó al codegen: la prueba no comprobó nada");
+});
+
 // --------------------------------------------------------------------------- //
 // alcance: lo que aún no se traduce
 // --------------------------------------------------------------------------- //
@@ -309,8 +317,7 @@ test("una condición que no es bool se rechaza en vez de emitir un módulo invá
 
 test("un tipo que el WIR no representa da WEB101", () => {
   // Un NOMINAL que no es un enum: un 'struct' no cabe en el WIR (no hay
-  // memoria donde ponerlo). 'str' sí cabe desde el codegen v2 —viaja como el
-  // índice de su constante—, así que ya no sirve como ejemplo de lo que falta.
+  // memoria donde ponerlo).
   const bytes = buildModule(
     (w) => {
       w.message(4, (d) => {
@@ -418,10 +425,8 @@ test("generate() sobre un módulo suelto produce los cuatro artefactos", () => {
 });
 
 test("una variable le gana al import que se llama igual", () => {
-  // 'var int stdp = 3; stdp.println("?")' no es una llamada al módulo: es un
-  // acceso a miembro sobre un entero, y el intérprete lo rechaza con RT011.
-  // El web resolvía el módulo igual y ejecutaba el println, así que el mismo
-  // programa hacía cosas distintas según quién lo corriera.
+  // 'var int stdp = 3; stdp.println("?")' es un acceso a miembro sobre un
+  // entero, no una llamada al módulo: el intérprete lo rechaza con RT011.
   const bytes = buildModule((w) => {
     w.message(4, functionDecl("main", [
       // var int stdp = 3;
@@ -462,10 +467,8 @@ test("una variable le gana al import que se llama igual", () => {
 });
 
 // --------------------------------------------------------------------------- //
-// desenvolver un 'T?' y los enums genéricos (paso 3): el target web todavía
-// no los ejecuta y los RECHAZA con su código y su posición, nunca compila
-// otra cosa. 'case v' sin su campo 'binds' sería comparar con una variable
-// 'v'; aquí ni se llega, porque el sujeto 'int?' ya no se representa.
+// desenvolver un 'T?' y los enums genéricos: el target web los rechaza con su
+// código y su posición, nunca compila otra cosa.
 // --------------------------------------------------------------------------- //
 
 test("'case v', '??' y un enum genérico se rechazan con su código, sin generar nada", () => {

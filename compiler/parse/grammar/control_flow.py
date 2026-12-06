@@ -1,5 +1,4 @@
-"""Control de flujo: ``if``/``else``, ``while``, ``match``/``case``,
-``return``, ``break``, ``continue`` (EBNF).
+"""Control de flujo: ``if``/``else``, ``while``, ``match``/``case``, ``return``, ``break``, ``continue``.
 
 ::
     if_stmt    = "if" "(" expression ")" block [ "else" ( block | if_stmt ) ]
@@ -10,11 +9,7 @@
     break_stmt    = "break" ";"
     continue_stmt = "continue" ";"
 
-``case_arm``: el EBNF exige ``":"`` siempre, pero en el corpus real
-(docs/examples/structs_and_control.md) el ``:`` se omite cuando la rama es un
-bloque con llaves (``case X { ... };``) y solo aparece antes de una sentencia
-suelta (``case X: stmt;``). Se implementa esa forma tolerante: ``:``
-obligatorio unicamente cuando NO sigue un ``{``.
+En ``case_arm`` el ``:`` es obligatorio solo si no sigue un ``{``.
 """
 
 from __future__ import annotations
@@ -83,10 +78,7 @@ def parse_match_stmt(cursor: Cursor, ctx: ParserContext) -> ast.MatchStmt:
 
 def _parse_case_arm(cursor: Cursor, ctx: ParserContext) -> ast.CaseArm:
     tok = cursor.expect(TokenType.CASE)
-    # el '{' que puede seguir al patron abre el CUERPO de la rama, no un
-    # literal de struct ('case Origen { ... }', EBNF 'case_arm'): sin esta
-    # marca la expresion del patron se lo comeria y el 'case' siguiente
-    # fallaria pidiendo ':'.
+    # el '{' tras el patrón abre el cuerpo de la rama, no un literal de struct
     previous = ctx.no_struct_literal
     ctx.no_struct_literal = True
     try:
@@ -94,11 +86,8 @@ def _parse_case_arm(cursor: Cursor, ctx: ParserContext) -> ast.CaseArm:
     finally:
         ctx.no_struct_literal = previous
 
-    # el ':' es obligatorio solo cuando el cuerpo NO es un bloque; cuando SI
-    # lo es, se admiten las dos formas ('case X { }' y la costumbre de C,
-    # 'case X: { }'). Un bloque no es un 'statement' de la gramatica, asi que
-    # sin este caso el ':{' caia en 'parse_expression' y el diagnostico
-    # ('token inesperado en expresion: L_BRACE') no decia nada del 'case'.
+    # con un bloque valen 'case X { }' y 'case X: { }'; un bloque no es un
+    # 'statement', así que ':{' se atiende aquí
     if cursor.check(TokenType.COLON) \
             and cursor.peek(1).type is TokenType.L_BRACE:
         cursor.advance()
@@ -129,8 +118,7 @@ def parse_return_stmt(cursor: Cursor, ctx: ParserContext) -> ast.ReturnStmt:
 
 
 def _jump_out_of_loop(word: str, ctx: ParserContext) -> str:
-    """El texto del PAR013 de un ``break``/``continue`` sin bucle. Si hay un
-    bucle FUERA de la lambda que lo contiene, la causa es la lambda (A03)."""
+    """El texto del ``PAR013`` de un ``break``/``continue`` sin bucle; si lo corta una lambda, lo dice."""
     if ctx.lambda_hides_loop:
         return (f"'{word}' dentro de una lambda no llega al bucle de fuera: "
                 "la lambda es una funcion aparte y corta el bucle ('break' y "

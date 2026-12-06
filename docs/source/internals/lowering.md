@@ -8,9 +8,9 @@ Las **bajadas** entre representaciones: de AST a HIR (Python), de HIR a MIR
 | De → A | Lenguaje | Estado | Dónde | Responsabilidad |
 |---|---|---|---|---|
 | AST validado → HIR | Python | ✅ | [`compiler/hir/emmit_IR/`](../compiler/hir/emmit_IR/) | Serializa el programa con tipos, símbolos, hooks y destrucciones ya resueltos. Rechaza lo que no sabe serializar con `HIR005`. Ver [hir.md](hir.md). |
-| HIR → MIR | C++ | ✅ | [`backend/src/mir/`](../backend/src/mir/) | Control de flujo explícito (CFG), registros virtuales, `move`/`free`/`&` marcados para la verificación de propiedad. Ver [mir.md](mir.md). |
+| HIR → MIR | C++ | ✅ | [`backend/src/mir/`](../backend/src/mir/) | Control de flujo explícito (CFG), registros virtuales, `move`/`free`/`&` marcados para la verificación de propiedad. Ver [vm.md](vm.md). |
 | MIR → código de máquina | C++ | pendiente | — | El JIT. Hoy la VM **interpreta** el MIR directamente. |
-| HIR → WIR | TypeScript | ✅ (subconjunto) | [`web/src/wir/lower.ts`](../web/src/wir/lower.ts) | El target web: máquina de pila con control de flujo estructurado. Ver [web/README.md](../web/README.md). |
+| HIR → WIR | TypeScript | ✅ (subconjunto) | [`web/src/wir/lower.ts`](../web/src/wir/lower.ts) | El target web: máquina de pila con control de flujo estructurado. Ver [web.md](web.md). |
 
 ## `move`, `free` y el drop de ámbito en cada bajada
 

@@ -11,6 +11,8 @@ from .marks import MarksMixin
 
 
 class _PropiedadChecker(StatementsCheckMixin, ExpressionsCheckMixin, MarksMixin):
+    """Recorre el cuerpo de una función con el conjunto de rutas muertas."""
+
     __slots__ = ("ctx", "locals")
 
     def __init__(self, ctx: SemanticContext, fn_locals: Dict[str, Symbol]) -> None:
@@ -18,7 +20,6 @@ class _PropiedadChecker(StatementsCheckMixin, ExpressionsCheckMixin, MarksMixin)
         self.locals = fn_locals
 
 
-# Nombres que archivos anteriores de este paquete usan al ejecutar y que
-# no podían importar al cargar sin formar un ciclo: se los da este archivo.
+# 'expressions' lo usa en ejecución y no puede importarlo sin un ciclo
 from . import expressions as _expressions_module  # noqa: E402
 _expressions_module._PropiedadChecker = _PropiedadChecker

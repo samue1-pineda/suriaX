@@ -1,10 +1,8 @@
-"""e2e/test_runner — ``--test``: cada prueba aislada y un solo canal.
+"""``--test``: cada prueba con sus globales recién iniciadas, y aciertos y
+fallos por el MISMO canal, en orden.
 
-Decisión del mantenedor: cada prueba corre con sus globales RECIÉN iniciadas
-(el resultado no depende del orden) y los aciertos y los fallos salen por el
-MISMO canal, en orden. El código de salida no cambia (1 si alguna falla).
-Las globales de cada prueba mueren al terminarla (antes, una vez al final de
-la corrida), con la regla de ``run``: también tras un ``RT``.
+Las globales de cada prueba mueren al terminarla, con la regla de ``run``
+(también tras un ``RT``). El código de salida es 1 si alguna falla.
 """
 
 from __future__ import annotations
@@ -29,7 +27,6 @@ def _lines(out: str) -> list:
 
 
 def test_each_test_gets_fresh_globals():
-    """Antes la segunda prueba veía la global que cambió la primera."""
     code, out, err = run_source(
         "var int counter = 0;\n"
         'test "a" { counter = counter + 1; expect (counter == 1); }\n'
@@ -56,8 +53,8 @@ def test_library_globals_are_fresh_too():
 
 
 def test_passes_and_failures_share_one_channel_in_order():
-    """Un FAIL salía por la salida de error y un PASS por la estándar: en una
-    tubería se desordenaban respecto de lo que escribe la prueba."""
+    """Un mismo canal: en una tubería no se desordenan respecto de lo que
+    escribe la prueba."""
     code, out, err = run_source(
         "#from io #import stdp\n"
         'test "first" { stdp.println("in first"); expect (1 == 2); }\n'
@@ -71,7 +68,6 @@ def test_passes_and_failures_share_one_channel_in_order():
 
 
 def test_globals_die_at_the_end_of_each_test():
-    """Antes morían una sola vez, al final de toda la corrida."""
     code, out, err = run_source(_R + (
         "var R g = R{ id: 1 };\n"
         'test "one" { expect (g.id == 1); }\n'

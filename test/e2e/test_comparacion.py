@@ -1,21 +1,15 @@
-"""e2e/comparacion — que significan ``==`` y ``<`` sobre los tipos del usuario.
+"""Qué significan ``==`` y ``<`` sobre los tipos del usuario, ejecutado.
 
-Tres reglas, y las tres se fijan aqui ejecutando programas:
+- ``==`` sin ``__eq__`` es igualdad de VALOR, campo a campo (y variante más
+  payload en un enum suma); un ``__eq__`` declarado manda. Los PUNTEROS se
+  comparan por la dirección.
+- ``<``/``<=``/``>``/``>=`` sobre un tipo nominal los da su ``__cmp__``; un
+  enum sin datos se ordena por su valor.
+- Un genérico puede ordenar su ``T``; lo comprueba cada instancia.
+  ``Vector.sort`` es una mezcla ESTABLE.
 
- - ``==`` sin ``__eq__`` es igualdad de VALOR, campo a campo (y variante mas
-   payload en un enum suma). Antes caia a la identidad del objeto del
-   interprete: ``b = a; a == b`` daba ``false`` aunque ``b`` fuera una copia
-   exacta, y ``f == Forma.Circulo(3)`` tambien. Un ``__eq__`` declarado sigue
-   mandando. Los PUNTEROS se comparan por la direccion, no por lo apuntado.
- - ``<``/``<=``/``>``/``>=`` sobre un tipo nominal los da su ``__cmp__``
-   (negativo, cero o positivo). Un enum sin datos es un entero y se ordena
-   por su valor, como los primitivos.
- - un generico puede ordenar su ``T``; lo que se comprueba es cada instancia
-   (``SEM039`` en ``test_diagnostics_comparacion.py``). ``Vector.sort`` es el
-   primer consumidor: mezcla ESTABLE.
-
-El target web y la VM no conocen todavia ``__cmp__`` ni la igualdad de valor:
-estas pruebas son del interprete.
+La VM y el target web no conocen ``__cmp__`` ni la igualdad de valor: son
+pruebas del intérprete.
 """
 
 from __future__ import annotations
@@ -65,8 +59,7 @@ def _run(body: str, expected: str, extra: str = "") -> None:
 # --------------------------------------------------------------------------- #
 
 def test_una_copia_de_un_struct_es_igual_al_original():
-    """El caso que motivo el cambio: 'b = a' COPIA (semantica de valor), y
-    compararlos daba 'false' porque se comparaban dos objetos de Python."""
+    """'b = a' COPIA (semántica de valor): son iguales."""
     _run('    var P a = P{ x: 1, y: 2 };\n'
          '    var P b = a;\n'
          '    __write__(f"{a == b} {a != b}\\n");',
@@ -131,9 +124,7 @@ def test_un_campo_con_eq_propio_lo_usa_dentro_de_la_igualdad_de_valor():
 
 
 def test_un_campo_puntero_se_compara_por_la_direccion():
-    """Decision: un puntero dentro de un campo compara la DIRECCION, no lo
-    apuntado. Dos structs que apuntan a la misma variable son iguales; si
-    apuntan a dos variables que valen lo mismo, no."""
+    """Un puntero dentro de un campo compara la DIRECCIÓN, no lo apuntado."""
     _run('    var int n = 5;\n'
          '    var int m = 5;\n'
          '    var R a = R{ p: &n };\n'
@@ -145,8 +136,7 @@ def test_un_campo_puntero_se_compara_por_la_direccion():
 
 
 def test_dos_punteros_a_la_misma_variable_son_iguales():
-    """'&n == &n' daba false: cada '&' creaba un envoltorio nuevo y se
-    comparaban los envoltorios, no la celda."""
+    """Los dos '&' apuntan a la misma celda."""
     _run('    var int n = 1;\n'
          '    var int m = 1;\n'
          '    int ptr p = &n;\n'

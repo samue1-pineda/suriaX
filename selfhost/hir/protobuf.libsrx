@@ -1,19 +1,6 @@
-/- hir.protobuf — el formato de bytes de protobuf, lo justo para el `.phir`
-   (`compiler/hir/wire.py`, la parte que ESCRIBE).
-
- Un mensaje de protobuf es una lista de campos. Cada campo empieza con una
- ETIQUETA (su número y su tipo de wire) y sigue con su valor:
-
-   - varint (tipo 0): enteros, booleanos y enums, 7 bits por byte;
-   - 64 bits (tipo 1): un `double`, en little-endian;
-   - delimitado (tipo 2): un texto, un submensaje o una lista empaquetada,
-     precedido de su largo.
-
- Para que la salida sea IDÉNTICA a la de la V0, quien usa este módulo tiene
- que escribir los campos en orden de NÚMERO y omitir los escalares que valen
- su valor por defecto (salvo los de un `oneof`, que siempre se escriben).
- Esas reglas son del emisor (`hir.emisor`); aquí solo se codifica.
--/
+// hir.protobuf: el formato de bytes de protobuf que escribe el `.phir` (varint, 64 bits, delimitado).
+//
+// El orden de los campos y qué se omite lo decide el emisor (`hir.emisor`).
 
 #import array.vector as vec
 #import text

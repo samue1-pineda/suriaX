@@ -1,8 +1,4 @@
-"""backend/vm_diferencial: el corpus del repositorio, una prueba por programa (la VM contra el interprete).
-
-Parte de ``test_vm_diferencial.py`` (partido por tema); lo compartido esta en
-``vm_diferencial_support.py``.
-"""
+"""Diferencial VM contra intérprete: el corpus del repositorio, una prueba por programa."""
 
 import os
 import re

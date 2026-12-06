@@ -14,14 +14,10 @@ class CellsMixin:
     __slots__ = ()
 
     def _cell_of_path(self, frame: Frame, path) -> Optional[Cell]:
-        """La celda al final de ``path``, o ``None`` si algo por el camino ya
-        no esta vivo.
+        """La celda al final de ``path``, o ``None`` si algo por el camino ya no está vivo.
 
-        Comprueba el estado a CADA paso y nunca llama a ``read()``: esto corre
-        dentro de un ``finally``, asi que una excepcion aqui taparia la que
-        venia en curso (un 'throw' del programa, por ejemplo). Los estados no
-        son un error — son la respuesta: si el valor ya se movio o se libero,
-        no hay nada que destruir.
+        Nunca llama a ``read()``: corre dentro de un ``finally`` y una
+        excepción aquí taparía la que venía en curso.
         """
         cell = frame.cells.get(path[0])
         for campo in path[1:]:
@@ -37,14 +33,11 @@ class CellsMixin:
 
     @staticmethod
     def _pointee(value: Any, *, ln: int, col: int) -> Any:
-        """Lo que hay DETRAS de un ``E ptr``: el deref implicito de ``match``
-        y de ``.campo``.
+        """Lo que hay detrás de un ``E ptr`` (deref implícito de ``match`` y ``.campo``).
 
-        Un ``E ptr`` tiene dos formas en ejecucion: el prestamo de una celda
-        (``&x``, ``&b[0]``) y un BLOQUE de ``mem.reserve``. El bloque es su
-        elemento 0, igual que ``&b[0]``: antes solo se seguia el prestamo, y un
-        ``match`` sobre un nodo reservado con ``mem`` no entraba en ninguna
-        rama ni decia nada (un arbol calculaba 0)."""
+        Un ``E ptr`` es el préstamo de una celda o un bloque de ``mem.reserve``,
+        cuyo valor es su elemento 0.
+        """
         if isinstance(value, Pointer):
             return value.deref(ln=ln, col=col)
         if isinstance(value, Block):
@@ -52,12 +45,9 @@ class CellsMixin:
         return value
 
     def _local_path(self, expr, frame: Frame) -> Optional[Cell]:
-        """La celda de una ruta ESTATICA (``a`` o ``a.b.c``) cuya raiz es un
-        binding de esta llamada, o ``None``.
+        """La celda de una ruta estática (``a`` o ``a.b.c``) cuya raíz es local a esta llamada, o ``None``.
 
-        Exigir que la raiz sea local no es un detalle: marcar como movida la
-        celda de una global la dejaria inservible para el resto del programa.
-        Una global se presta, no se entrega.
+        Una global se presta, no se entrega: moverla la dejaría inservible.
         """
         partes = []
         nodo = expr
@@ -82,10 +72,7 @@ class CellsMixin:
         return cell
 
     def _local_cell(self, frame: Frame, name: str):
-        """La celda de ``name`` si vive en ESTA llamada, no en el frame global.
-
-        La distincion importa: marcar una global como movida al devolverla la
-        dejaria inservible para el resto del programa."""
+        """La celda de ``name`` si vive en esta llamada, no en el frame global."""
         globales = self.unit.globals_frame if self.unit is not None else None
         actual = frame
         while actual is not None and actual is not globales:
@@ -96,13 +83,7 @@ class CellsMixin:
         return None
 
     def _element_cell(self, base: Any, index: Any, *, ln: int, col: int) -> Cell:
-        """Celda del elemento ``base[index]`` (secc. 8.x — memoria contigua).
-
-        Opera sobre un :class:`Block` de ``__reserve__`` (el caso de los
-        vectores) o, por comodidad, sobre un puntero a UNA celda (índice 0).
-        Como ``&buf[i]``, lectura y escritura por índice comparten destino con
-        el resto del sistema de memoria (la celda es la única dueña del estado).
-        """
+        """Celda del elemento ``base[index]`` de un :class:`Block`, o de un puntero a una celda (solo ``[0]``)."""
         if isinstance(base, Block):
             return base.element(index, ln=ln, col=col)
         if isinstance(base, Pointer):
@@ -122,8 +103,7 @@ class CellsMixin:
             "__reserve__)", ln=ln, col=col)
 
     def _field_cell(self, base: Any, field: str, *, ln: int, col: int) -> Cell:
-        """Celda del campo ``base.field`` con DEREF IMPLÍCITO de punteros
-        (``s.text`` con ``s: String ptr`` — secc. 8.2)."""
+        """Celda del campo ``base.field``, desreferenciando punteros (``s.text`` con ``s: String ptr``)."""
         base = self._pointee(base, ln=ln, col=col)
         if base is None:
             raise NullDereferenceError(

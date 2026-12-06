@@ -1,6 +1,6 @@
 """Las etapas de una compilación, una responsabilidad por archivo.
 
-Cada archivo es un mixin de :class:`~driver.pipeline.compilation.Compilation`
+Cada archivo es un mixin de :class:`~compiler.driver.pipeline.compilation.Compilation`
 y trabaja sobre su estado (``self.config``, ``self.tokens``, ``self.table``...):
 
 ==============  ==========================================================

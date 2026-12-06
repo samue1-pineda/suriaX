@@ -1,19 +1,9 @@
-"""backend/backend_cpp: la VM lee el ESQUEMA 1 del HIR igual que el 2.
+"""La VM lee el ESQUEMA 1 del HIR igual que el 2.
 
-El esquema está versionado: ``--hir-schema 1`` emite el esquema inicial (cada
-tipo inline, sin pool) y el lector C++ lo NORMALIZA al cargarlo
-(``backend/src/schema_v1.cpp``), así que la VM, el MIR y las vistas tienen un
-solo camino. Lo que se prueba:
-
-- el mismo programa, emitido en los dos esquemas, se EJECUTA igual en la VM
-  (salida, errores y código de salida);
-- las vistas del lector C++ (``--summary``, ``--pretty``) sobre un ``.phir``
-  v1 son byte a byte las de Python sobre el MISMO archivo: los dos
-  normalizadores construyen el mismo pool, en el mismo orden;
-- un v1 que mezcla los esquemas y una versión desconocida se rechazan.
-
-Parte de ``test_backend_cpp.py`` (partido por tema); lo compartido está en
-``backend_cpp_support.py``. Se OMITE si la VM no está construida.
+El lector C++ normaliza el esquema 1 (tipos inline) al pool al cargarlo
+(``backend/src/schema_v1.cpp``). El mismo programa en los dos esquemas se
+ejecuta igual; las vistas del C++ sobre un v1 son las de Python sobre el mismo
+archivo; un v1 que mezcla esquemas y una versión desconocida se rechazan.
 """
 
 import os

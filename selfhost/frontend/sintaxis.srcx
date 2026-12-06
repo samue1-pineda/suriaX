@@ -1,11 +1,5 @@
-/- Árbol sintáctico: el parser del bootstrap leyendo un programa.
+// sintaxis: imprime el árbol que el parser de la V1 da de un programa, en el formato canónico.
 
-     suri selfhost/frontend/sintaxis.srcx
-
- Imprime el árbol en el mismo formato canónico que compara la prueba
- diferencial contra la V0: una línea por nodo, `campo: Clase linea:col`, con
- sus valores, sangrada por profundidad. Al final van los errores.
--/
 #import frontend.parser as ps
 
 fn fuente() -> str {

@@ -1,20 +1,16 @@
+"""Base de los diagnósticos: ``CompilerError``, ``SourceLocation``, la escala ``Severity`` y ``blocks``."""
+
 from __future__ import annotations
 from typing import Optional, Any
 
 
 class Severity:
-    """Niveles de severidad de un diagnostico (creciente en gravedad).
+    """Severidad de un diagnóstico, compartida por compilación y runtime.
 
-    Una sola escala compartida por compilacion y runtime, para que las
-    herramientas (extension/LSP, CI) decidan color y comportamiento sin
-    interpretar el codigo:
-
-      NOTE     informativo; no rompe nada ('los de siempre', p. ej. NOTA001).
-      WARNING  puede romper algo pero la compilacion continua.
-      CRITICAL detiene la compilacion directamente (la mayoria de LEX/PAR/
-               AST/SEM/HIR).
-      PANIC    como CRITICAL pero mayor gravedad: violaciones de MEMORIA
-               (use-after-free/move, doble free/move) y fallos internos.
+      NOTE     informativo (p. ej. NOTE001).
+      WARNING  la compilación continúa.
+      CRITICAL detiene la compilación (la mayoría de LEX/PAR/AST/SEM/HIR).
+      PANIC    como CRITICAL, para violaciones de memoria y fallos internos.
     """
     NOTE = "note"
     WARNING = "warning"
@@ -24,19 +20,14 @@ class Severity:
     #: orden para comparar/ordenar por gravedad.
     ORDER = {"note": 0, "warning": 1, "critical": 2, "panic": 3}
 
-    #: a partir de aqui un diagnostico DETIENE la compilacion.
+    #: a partir de aquí un diagnóstico detiene la compilación.
     BLOCKING = ORDER["critical"]
 
 
 def blocks(diagnostics) -> bool:
-    """¿Alguno de estos diagnosticos detiene la compilacion?
-
-    Es el UNICO sitio que decide que "detiene". Existe porque la escala de
-    severidad prometia desde el principio que un WARNING deja continuar y el
-    pipeline no lo cumplia: cualquier diagnostico acumulado ponia el codigo
-    de salida en error y el HIR no se emitia. Con eso, declarar algo como
-    aviso no servia de nada — y por eso no habia ni uno.
-    """
+    """¿Alguno de estos diagnósticos detiene la compilación? (severidad
+    ``CRITICAL`` o mayor; sin severidad cuenta como ``CRITICAL``). Es el único
+    sitio que lo decide."""
     return any(
         Severity.ORDER.get(getattr(d, "severity", Severity.CRITICAL),
                            Severity.BLOCKING) >= Severity.BLOCKING
@@ -45,12 +36,7 @@ def blocks(diagnostics) -> bool:
 
 
 class SourceLocation:
-    """Representa la ubicación de un problema en el código fuente.
-
-    Se usa para guardar información de archivo, línea y columna de forma
-    simple y reutilizable. Es la pieza base para mostrar mensajes más claros
-    en lexer, parser, semántica y backend.
-    """
+    """Archivo, línea y columna de un diagnóstico."""
 
     def __init__(self, line: int = 1, column: int = 1, file: Optional[str] = None):
         self.line = line
@@ -68,11 +54,7 @@ class SourceLocation:
 
 
 class SuriWarning(Warning):
-    """Advertencia del compilador.
-
-    No detiene la compilación, pero permite reportar problemas como tokens
-    sospechosos, escapes raros o construcciones ambiguas.
-    """
+    """Advertencia del compilador (``warnings.Warning``); no detiene la compilación."""
 
     def __init__(self, msg: Any, loc: Any = None, highlightig: bool = True):
         self.msg = str(msg) if msg is not None else ""
@@ -106,18 +88,11 @@ class SuriWarning(Warning):
 
 
 class CompilerError(Exception):
-    """Error base del compilador.
+    """Error base del compilador: código estable, mensaje, ubicación, fase y
+    severidad; ``to_dict()`` da la forma que usan el log y el canal de
+    diagnósticos."""
 
-    Esta clase sirve como plantilla para todos los errores del proyecto.
-    Permite:
-    - guardar un código estable para serialización,
-    - conservar ubicación del problema,
-    - formatear mensajes legibles,
-    - exponerse a logs, tests o JSON.
-    """
-
-    #: severidad por defecto de un error de compilacion (ver :class:`Severity`).
-    #: Las subclases de memoria la suben a ``PANIC``.
+    #: las subclases de memoria la suben a ``PANIC``
     severity: str = Severity.CRITICAL
 
     def __init__(
@@ -130,7 +105,6 @@ class CompilerError(Exception):
         phase: Optional[str] = None,
         loc: Any = None,
     ):
-        # Información básica del error.
         self.code = code
         self.message = str(message) if message is not None else ""
         self.line = line
@@ -138,10 +112,8 @@ class CompilerError(Exception):
         self.file = file
         self.phase = phase
 
-        # Ubicación del problema, ya sea como objeto o como datos simples.
         self.loc = self._coerce_location(loc, line=line, column=column, file=file)
 
-        # El mensaje que se mostrará al usuario o al depurador.
         super().__init__(self._build_message(self.message, self.loc))
 
     @staticmethod

@@ -26,30 +26,14 @@
 
 namespace suriax::mir::vm {
 
-// Un objeto del monton: los campos de un struct (o las celdas de un bloque de
-// 'mem'), por indice.
-//
-// El valor de un objeto es un HANDLE, no el objeto: asi cabe en un registro y
-// se pasa como un entero. El handle son dos mitades:
-//
-//     bits 0..31   el indice del objeto en el monton
-//     bits 32..62  su GENERACION
-//
-// Liberar un objeto devuelve su hueco a una lista y sube su generacion, asi
-// que el hueco se reutiliza sin que un handle viejo lo alcance: el objeto
-// nuevo tiene otra generacion y el acceso por el handle viejo es RT003 (uso
-// despues de liberar), no una lectura del objeto de otro. La generacion
-// empieza en 1: ningun handle vale 0 (una celda sin usar) ni -1 (un campo
-// cedido, un 'null'), y un entero pequeno nunca parece un handle.
-//
-// No hay recolector: cada objeto tiene UN dueno —ligar copia— y muere donde
-// muere su dueno. Es el modelo de propiedad del lenguaje; la VM solo cumple
-// lo que el MIR le dice ('Free', 'Copy').
+// Un objeto del monton: los campos de un struct o las celdas de un bloque de
+// 'mem', por indice. Su handle lleva el indice en los bits 0..31 y la
+// generacion en los bits 32..62; la generacion empieza en 1, asi que ningun
+// handle vale 0 ni -1.
 struct HeapObject {
     std::vector<Value> campos;
-    // Un bloque de 'byte' guarda sus celdas AQUI, una por byte, y no en
-    // 'campos' (8 bytes cada una): es lo que hace que un archivo de 1 MB
-    // ocupe 1 MB. Es tambien el 'uint8_t*' que ve un '#extern cpp'.
+    // Un bloque de 'byte' guarda sus celdas aqui, una por byte (es el
+    // 'uint8_t*' que ve un '#extern cpp').
     std::vector<std::uint8_t> octetos;
     std::uint32_t generacion = 1;
     std::int32_t layout = -1;        // su FORMA (Program::layouts)

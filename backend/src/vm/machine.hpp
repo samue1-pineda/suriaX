@@ -313,7 +313,7 @@ private:
     static std::size_t chars_until(const std::string& s, std::size_t bytes);
 
     // Las primitivas de 'stdlib/text', con el contrato del interprete
-    // ('runtime/interpreter/intrinsics.py'): indices en caracteres, mismos
+    // ('runtime/interpreter/intrinsics/'): indices en caracteres, mismos
     // mensajes en las mismas excepciones.
     bool text_call(const std::string& nombre, const Inst& inst,
                           Frame& frame, RunStatus& status);

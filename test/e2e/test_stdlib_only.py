@@ -1,14 +1,9 @@
-"""e2e/stdlib-only — el frontend NO depende de módulos externos.
+"""El compilador entero corre sin módulos externos.
 
-Contrato del proyecto (``docs/source/getting_started.md`` secc. 3): compilar y ver los
-diagnósticos EN CONSOLA debe funcionar con una instalación pelada de Python.
-Desde que el ``.phir`` se escribe a mano contra el propio ``hir.proto``
-(``src/HIR/{schema,wire}.py``), eso vale para el compilador ENTERO: ni
-siquiera la fase HIR necesita ``protobuf``, y tampoco un ``protoc`` del
-sistema.
-
-Se comprueba de verdad: se lanza el compilador en un subproceso donde
-``yaml``/``google.protobuf`` están BLOQUEADOS a nivel de importación.
+Compilar, ver los diagnósticos y emitir el HIR funciona con una instalación
+pelada de Python: el ``.phir`` se escribe con el codec propio
+(``compiler/hir/{schema,wire}``). Se lanza el compilador con
+``yaml``/``google.protobuf`` bloqueados a nivel de importación.
 """
 
 from __future__ import annotations
@@ -83,19 +78,8 @@ def test_directivas_test_funcionan_sin_dependencias():
 
 
 def test_el_hir_se_emite_SIN_protobuf():
-    """``--emit-hir`` funciona con ``google.protobuf`` oculto.
-
-    Antes abortaba pidiendo instalarlo, y como emitir el HIR es parte de
-    compilar, la dependencia era de hecho obligatoria para todo — además de
-    exigir un ``protoc`` del sistema cuya versión tuviera que ser compatible
-    con el runtime de pip. Desde que el ``.phir`` se escribe a mano contra el
-    propio ``hir.proto`` (``src/HIR/{schema,wire}.py``), el compilador entero
-    no necesita nada instalado.
-
-    Que esos bytes sean protobuf DE VERDAD lo comprueba
-    ``test_hir_reproducible.test_el_codec_propio_coincide_con_google_protobuf``
-    (y, de punta a punta, el backend C++, que enlaza libprotobuf y los lee).
-    """
+    """``--emit-hir`` funciona con ``google.protobuf`` oculto. Que esos bytes
+    sean protobuf de verdad lo comprueba ``test_hir_reproducible``."""
     code, out, err = _run_without_deps(
         "fn main() -> int { return 0; };", "--emit-hir",
     )

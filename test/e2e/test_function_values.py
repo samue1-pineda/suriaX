@@ -1,4 +1,4 @@
-"""e2e/funciones_valor — funciones con nombre como valores, sin capturas.
+"""Funciones con nombre como valores, sin capturas.
 
 Una función del módulo, de una librería (``lib.f``) o un método de
 ``@impl`` (``Tipo.metodo``) es un valor de tipo ``fn(A, B) -> R``: se guarda
@@ -6,9 +6,9 @@ en una variable, un campo o un vector, se pasa, se devuelve y se llama. No
 captura nada, así que se copia libremente y no tiene destructor. ``==`` es
 identidad y un f-string la escribe ``<fn nombre>``.
 
-Se comprueba la SALIDA EXACTA del intérprete. También el arreglo de P4 (un
-``E ptr`` que viene de ``mem.reserve`` es su elemento 0, también en ``match``)
-y el de un método que pisaba a una función homónima.
+Se comprueba la SALIDA EXACTA del intérprete; también que un ``E ptr`` que
+viene de ``mem.reserve`` es su elemento 0 (también en ``match``) y que un
+método no pisa a una función homónima.
 """
 
 from __future__ import annotations
@@ -119,8 +119,7 @@ def test_a_library_function_is_a_value():
 
 
 def test_a_generic_receives_behaviour_as_a_function():
-    """Lo que antes se intentaba con ``f.aplica(x)`` sobre un ``F`` (SEM043):
-    el comportamiento se pasa como función, con los tipos escritos."""
+    """El comportamiento se pasa como función, con los tipos escritos."""
     _output(IO + "#import array.vector as vec\n"
             "fn mapa<A, B>(vec.Vector<A> ptr v, fn(A) -> B f) -> vec.Vector<B> {\n"
             "    var vec.Vector<B> r = vec.dynamic<B>(v.len());\n"
@@ -166,8 +165,7 @@ def test_calling_a_null_optional_function_is_rt004():
 
 
 def test_a_method_does_not_shadow_a_same_named_function():
-    """``fn distancia`` y ``@impl Punto { fn distancia }`` conviven; el
-    intérprete indexaba las dos por nombre y la llamada ejecutaba el método."""
+    """``fn distancia`` y ``@impl Punto { fn distancia }`` conviven."""
     _output(IO + "fn distancia(int a) -> int { return a + 1; }\n"
             "struct { int x; } Punto;\n"
             "@impl Punto {\n"
@@ -182,7 +180,7 @@ def test_a_method_does_not_shadow_a_same_named_function():
 
 
 # --------------------------------------------------------------------------- #
-# P4: un puntero a un bloque de mem es su elemento 0
+# un puntero a un bloque de mem es su elemento 0
 # --------------------------------------------------------------------------- #
 
 TREE = (IO + "#import mem\n"
@@ -203,7 +201,6 @@ TREE = (IO + "#import mem\n"
 
 
 def test_match_on_a_block_enters_its_arm():
-    """Antes no entraba en ninguna y el árbol calculaba 0 en silencio."""
     _output(TREE + "fn main() -> int {\n"
             "    var Expr raiz = Expr.Por(caja(Expr.Suma(caja(Expr.Num(2)), "
             "caja(Expr.Num(3)))), caja(Expr.Num(4)));\n"

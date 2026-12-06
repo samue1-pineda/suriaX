@@ -1,24 +1,10 @@
-"""Fuente unica de verdad de la precedencia de operadores infijos.
+"""Precedencia y asociatividad de los operadores infijos, de menor a mayor.
 
-Cubre exactamente la cadena de precedencia de ``docs/source/reference/grammar.ebnf``
-(de ``expression`` a ``factor``), de menor a mayor:
+    asignación < ?? < or < and < igualdad < comparación < | < ^ < &
+        < desplazamiento < term (+ -) < factor (* / %)
 
-    assignment(=, +=, -=, *=, /=, %=) < ?? < or < and < equality(==,!=)
-        < comparison(<,<=,>,>=) < or de bits(|) < xor(^) < y de bits(&)
-        < desplazamiento(<<,>>) < term(+,-) < factor(*,/,%)
-
-``unary`` (``not``/``-``/``~``/``&``) y ``postfix``
-(``.``/``()``/``[]``) NO son parte de esta tabla: se resuelven de forma
-estructural (recursion right-nested / bucle de encadenamiento) en
-``expressions/nud/`` antes de entrar al bucle binario de ``pratt.py``, ya
-que ligan mas fuerte que cualquier operador binario y no admiten mezclarse
-por precedencia numerica.
-
-``ASSIGN`` no esta en el EBNF formal como parte de ``expression`` (el EBNF
-solo la usa dentro de ``var_decl``), pero la reasignacion (``i = i + 1;``,
-``p.x = 3;``) aparece en todos los ejemplos del lenguaje y no tiene otra
-regla que la cubra. Se modela aqui como el operador de menor precedencia y
-asociativo a la derecha (decision ya tomada en ARQUITECTURA.md secc. 5).
+Los unarios y los sufijos no están aquí: ligan más fuerte que cualquier
+binario y los resuelve ``expressions/nud/``.
 """
 
 from __future__ import annotations
@@ -37,13 +23,11 @@ class Assoc(Enum):
     RIGHT = auto()
 
 
-# TokenType -> (binding_power, asociatividad). Escala con huecos (multiplos de
-# 10) para poder insertar niveles nuevos sin renumerar los existentes.
+# TokenType -> (binding_power, asociatividad); escala con huecos para insertar
+# niveles sin renumerar
 BINDING_POWER: Dict[TokenType, Tuple[int, Assoc]] = {
     TokenType.ASSIGN: (10, Assoc.RIGHT),
-    # asignacion COMPUESTA: mismo nivel y misma asociatividad que '='. Es
-    # azucar ('n += 2' -> 'n = n + 2'), asi que se desazucara en 'build_led'
-    # y no llega al AST.
+    # asignación compuesta: mismo nivel que '='; 'build_led' la desazucara
     TokenType.PLUS_ASSIGN: (10, Assoc.RIGHT),
     TokenType.MINUS_ASSIGN: (10, Assoc.RIGHT),
     TokenType.STAR_ASSIGN: (10, Assoc.RIGHT),
@@ -55,10 +39,8 @@ BINDING_POWER: Dict[TokenType, Tuple[int, Assoc]] = {
     TokenType.SHIFT_LEFT_ASSIGN: (10, Assoc.RIGHT),
     TokenType.SHIFT_RIGHT_ASSIGN: (10, Assoc.RIGHT),
 
-    # 'x ?? d' (desenvolver un 'T?' con un defecto): por DEBAJO de 'or' y por
-    # encima de la asignacion, y asociativo a la DERECHA, como en C# y Swift.
-    # 'a ?? b ?? c' es 'a ?? (b ?? c)': el primero que no sea null. Por estar
-    # debajo de 'or', 'x ?? a or b' es 'x ?? (a or b)'.
+    # '??' bajo 'or' y asociativo a la derecha, como en C# y Swift:
+    # 'a ?? b ?? c' es 'a ?? (b ?? c)'
     TokenType.NULL_COALESCE: (15, Assoc.RIGHT),
 
     TokenType.OR: (20, Assoc.LEFT),
@@ -73,8 +55,8 @@ BINDING_POWER: Dict[TokenType, Tuple[int, Assoc]] = {
     TokenType.GREATER: (50, Assoc.LEFT),
     TokenType.GREATER_EQUAL: (50, Assoc.LEFT),
 
-    # BITS, entre las comparaciones y la suma, como en Python y Rust (no como
-    # en C, donde 'a & b == c' es 'a & (b == c)'): | < ^ < & < desplazamientos
+    # bits entre las comparaciones y la suma, como en Python y Rust (en C
+    # 'a & b == c' es 'a & (b == c)')
     TokenType.PIPE: (52, Assoc.LEFT),
     TokenType.CARET: (54, Assoc.LEFT),
     TokenType.ADDRESS: (56, Assoc.LEFT),     # '&' infijo
@@ -91,12 +73,7 @@ BINDING_POWER: Dict[TokenType, Tuple[int, Assoc]] = {
 
 
 def next_min_bp(bp: int, assoc: Assoc) -> int:
-    """Binding power minimo para el operando derecho de un operador infijo.
-
-    Izquierda-asociativo: +1 evita que el mismo nivel se anide a la derecha
-    (fuerza left-fold). Derecha-asociativo (``=``): se mantiene igual, para
-    que ``a = b = c`` anide como ``a = (b = c)``.
-    """
+    """Binding power mínimo del operando derecho: ``bp + 1`` si asocia a la izquierda, ``bp`` si a la derecha."""
     return bp + 1 if assoc is Assoc.LEFT else bp
 
 

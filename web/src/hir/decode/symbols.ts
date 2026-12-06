@@ -1,13 +1,8 @@
-/**
- * Tipos y símbolos: el pool de tipos, la tabla de símbolos y los hooks.
- */
+// Lector de los tipos, la tabla de símbolos y los hooks.
 import { type HookEntry, HookKind, type HookRef, type SymbolInfo, SymbolKind, type SymbolTable, type Type, TypeKind } from "../schema.ts";
 import { Reader } from "../wire.ts";
 import { emptySymbol } from "./common.ts";
 
-// --------------------------------------------------------------------------- //
-// tipos y símbolos
-// --------------------------------------------------------------------------- //
 
 export function decodeType(r: Reader): Type {
   let kind: TypeKind = TypeKind.TYPE_UNSPECIFIED;

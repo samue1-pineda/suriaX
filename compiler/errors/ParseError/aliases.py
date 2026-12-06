@@ -1,4 +1,4 @@
-"""Alias de compatibilidad con los nombres viejos (camelCase)."""
+"""Alias camelCase de los errores de sintaxis."""
 
 from __future__ import annotations
 
@@ -8,7 +8,6 @@ from .directives import InvalidExternBlockError, InvalidLibraryNameError, Unknow
 from .punctuation import MissingColonError, MissingCommaError, MissingSemicolonError, UnclosedBraceError, UnclosedBracketError, UnclosedParenthesisError, UnexpectedColonError, UnexpectedCommaError
 
 
-# Alias de compatibilidad.
 syntaxError = SyntaxError
 
 

@@ -1,4 +1,4 @@
-"""match/case, compuesto de sus partes. La clase que compone los sub-mixins de este paquete."""
+"""``PatternsMixin``: compone los mixins de ``patterns/`` en una base de ``ScopeResolver``."""
 
 from __future__ import annotations
 

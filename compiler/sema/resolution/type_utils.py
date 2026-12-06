@@ -21,12 +21,10 @@ def _comparable(t: Type) -> Type:
 
 
 def _arithmetic(t: Type, operador: str) -> bool:
-    """¿'operador' se aplica a valores de tipo 't'?
+    """¿``operador`` se aplica a valores de tipo ``t``?
 
-    Un ``byte`` es un DATO (un octeto de un archivo, de un protocolo), no un
-    numero con el que se calcula: se compara y se enmascara (``&``, ``|``,
-    ``^``, ``~``), que nunca sale de 0..255. Sumar o desplazar se hace en
-    ``int`` (``cast<int>(b)``): asi un desborde no puede pasar sin verse."""
+    Un ``byte`` solo se enmascara (``&``, ``|``, ``^``); para calcular, ``cast<int>``.
+    """
     if t.kind is TypeKind.BYTE:
         return operador in _BYTE_BITS
     if operador in _BITS:
@@ -37,9 +35,8 @@ def _arithmetic(t: Type, operador: str) -> bool:
 
 
 def _read_only_view(t: Optional[Type]) -> Optional[Type]:
-    """El tipo con el que una lambda VE lo que captura: un ``ptr mutable``
-    (tambien dentro de un ``?``) pasa a ``ptr``. Lo capturado se lee; la
-    mutabilidad de un puntero puede perderse, nunca ganarse."""
+    """El tipo con que una lambda ve lo capturado: ``ptr mutable`` (también
+    bajo ``?``) pasa a ``ptr``."""
     if t is None:
         return None
     if t.kind is TypeKind.POINTER and t.mut:
@@ -51,17 +48,16 @@ def _read_only_view(t: Optional[Type]) -> Optional[Type]:
 
 
 def _print_of_primitive(t: Type) -> Symbol:
-    """El ``HookRef`` de ``print(x)`` con ``x`` un PRIMITIVO: el dueño es el
-    primitivo (``int``) y no hay cuerpo que llamar. Cada motor lo escribe
-    como un f-string escribe ``{x}``, sin salto de linea."""
+    """El ``HookRef`` de ``print(x)`` con ``x`` primitivo: el dueño es el
+    primitivo y cada motor lo escribe como ``{x}`` en un f-string."""
     return Symbol(name="__print__", kind=SymbolKind.HOOK, ln=0, col=0,
                   type=_VOID, hook_kind=HookKind.PRINT,
                   hook_owner=format_type(t))
 
 
 def _bound_print(param: str) -> Symbol:
-    """El ``HookRef`` de ``print(x)`` con ``x: T`` y ``T: Print``: el dueño es
-    el PARAMETRO, y cada motor lo despacha con el tipo de la instancia."""
+    """El ``HookRef`` de ``print(x)`` con ``x: T`` y ``T: Print``: el dueño
+    es el parámetro y se despacha por la instancia."""
     return Symbol(name="__print__", kind=SymbolKind.HOOK, ln=0, col=0,
                   type=_VOID, hook_kind=HookKind.PRINT, hook_owner=param)
 
@@ -76,14 +72,14 @@ def _mentions_self(t: Optional[Type]) -> bool:
 
 
 def _leaf_equal(a: Optional[str], b: Optional[str]) -> bool:
-    """¿Dos nombres nominales nombran el mismo tipo, salvo calificacion?"""
+    """¿Dos nombres nominales nombran el mismo tipo, salvo calificación?"""
     if a is None or b is None:
         return False
     return a.rsplit(".", 1)[-1] == b.rsplit(".", 1)[-1]
 
 
 def _kind_text(symbol: Symbol) -> str:
-    """Como se llama, para un mensaje, la clase de un simbolo."""
+    """Cómo se llama, para un mensaje, la clase de un símbolo."""
     return {
         SymbolKind.IMPORT: "un modulo",
         SymbolKind.ENUM_ITEM: "un item de enum sin datos (un valor, no un "
@@ -106,10 +102,8 @@ def _pointer_core(t: Optional[Type]) -> Optional[Type]:
 
 
 def _optional_content(t: Optional[Type]) -> Optional[Type]:
-    """El ``T`` de un sujeto ``T?`` (``error T?`` incluido: el error es
-    transparente en la ruta de exito), o ``None`` si el sujeto no es un
-    opcional. Un PUNTERO a un ``T?`` (``T? ptr``) no cuenta: el ``match``
-    lo desreferencia y compara como siempre."""
+    """El ``T`` de un sujeto ``T?`` o ``error T?``, o ``None``. Un ``T? ptr``
+    no cuenta: el ``match`` lo desreferencia."""
     t = unwrap(t, TypeKind.ERROR, keep_bare=True)
     if t is None or t.kind is not TypeKind.NULLABLE:
         return None
@@ -117,30 +111,24 @@ def _optional_content(t: Optional[Type]) -> Optional[Type]:
 
 
 def _is_bare_param(t: Optional[Type], genericos) -> bool:
-    """¿``t`` ES uno de los parametros de tipo ``genericos`` (``T``, no
+    """¿``t`` es uno de los parámetros de tipo ``genericos`` (``T``, no
     ``Caja<T>`` ni ``T ptr``)?"""
     return t is not None and t.kind is TypeKind.NOMINAL and not t.args \
         and t.name in genericos
 
 
 def _is_type_param(declarado: Optional[Type], type_params) -> bool:
-    """¿El tipo DECLARADO de un parametro es un parametro de tipo (``T``)?"""
+    """¿El tipo declarado de un parámetro es un parámetro de tipo (``T``)?"""
     return (declarado is not None and declarado.kind is TypeKind.NOMINAL
             and declarado.name in (type_params or ()))
 
 
 def _map_by_receiver(metodo: Symbol, receptor: Optional[Type]) -> dict:
-    """``parametro -> argumento`` leyendo el RECEPTOR declarado del metodo.
+    """``parámetro -> argumento`` emparejando el receptor declarado del
+    método (``Vector<T> ptr self``) con el receptor real.
 
-    ``_substitution`` saca el mapa del SIMBOLO del tipo, y eso funciona
-    mientras el tipo se pueda resolver por su nombre. Desde el consumidor de
-    una libreria no se puede: el tipo llega canonicalizado (``Vector``) y en
-    ese scope lo unico que resuelve es el cualificado (``vec.Vector``), asi
-    que un metodo de un generico de libreria devolvia su ``T`` sin ligar.
-
-    El metodo, en cambio, SI dice de que parametros habla: su primer
-    parametro es ``Vector<T> ptr mutable self``, y esa ``T`` es el nombre a
-    ligar. Se emparejan por posicion con los argumentos del receptor real.
+    Sirve donde el tipo del receptor no resuelve por su nombre (desde el
+    consumidor de una librería).
     """
     if receptor is None or not receptor.args or not metodo.param_types:
         return {}
@@ -152,8 +140,7 @@ def _map_by_receiver(metodo: Symbol, receptor: Optional[Type]) -> dict:
 
 
 def _core(t: Optional[Type]) -> Optional[Type]:
-    """El nominal 'nucleo' de ``t``, desenvolviendo ``ptr``/``?``. Es donde
-    viven los argumentos de tipo de un generico."""
+    """El nominal núcleo de ``t``, sin ``ptr``/``?``."""
     return unwrap(t, TypeKind.POINTER, TypeKind.NULLABLE)
 
 

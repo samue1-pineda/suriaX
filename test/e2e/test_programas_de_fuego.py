@@ -1,25 +1,10 @@
-"""e2e/programas_de_fuego — programas REALES y complejos, de punta a punta.
+"""Programas REALES y complejos, de punta a punta.
 
 Las pruebas por construcción aislada no encuentran lo que se rompe al
-COMBINAR: un genérico de librería en la firma de una función, recursión mutua
-dentro de una librería, un ``v[i] = x`` sobre un puntero a un vector. Los tres
-programas de ``test/e2e/fuego/`` se escribieron para eso, y encontraron seis
-fallos que ninguna prueba cubría (las regresiones van abajo, una por fallo).
-
-    fuego/inventario.srcx   structs con métodos y hooks, enum con payload,
-                            Vector<T> de structs, ordenamiento, búsqueda
-                            binaria, nullables, excepciones filtradas, cadenas
-    fuego/algoritmos.srcx   criba sobre un bloque de 'mem', memo, matrices,
-                            recursión, César, pila GENÉRICA propia, lista
-                            enlazada con punteros nullables
-    fuego/proyecto/         paquete propio con submódulos, tipos, enum con
-                            payload y hooks cruzando unidades, y la propiedad
-                            bajo estrés (return temprano en bucles, throw que
-                            cruza destructores, move de campos y en ramas)
-
-La salida esperada de cada uno (``.salida``) se verificó a mano al escribirla.
-Se corren sobre una COPIA en un temporal: compilar deja 'dumps/' y 'log/'
-junto al fuente, y eso no puede ensuciar el árbol del repositorio.
+COMBINAR; los programas de ``test/e2e/fuego/`` (inventario, algoritmos y un
+proyecto con paquete propio) sí, y cada fallo que encontraron tiene abajo una
+prueba mínima. La salida esperada (``.salida``) se verificó a mano. Se corren
+sobre una copia en un temporal.
 """
 
 from __future__ import annotations
@@ -102,8 +87,7 @@ def test_los_bloques_test_del_programa_pasan_con_el_runner_del_interprete():
             encoding="utf-8", errors="replace", timeout=300, cwd=copia)
         assert emit.returncode == 0, emit.stderr
         # las unidades de librería quedan JUNTO al .phir principal, que es
-        # donde las busca el runner (antes iban a 'dumps/' y había que
-        # copiarlas a mano)
+        # donde las busca el runner
         assert os.path.isfile(os.path.join(copia, "array.vector.phir")), \
             sorted(os.listdir(copia))
         proc = subprocess.run(
@@ -123,9 +107,8 @@ _VEC = "#import array.vector as vec\n"
 
 
 def test_un_generico_de_libreria_en_el_retorno_de_una_funcion():
-    """'fn hace() -> vec.Vector<int>' devolvía 'vec.Vector<int>' sin
-    canonizar, y guardarlo en un 'var vec.Vector<int>' (canónico:
-    'vector.Vector<int>') era AST006 entre dos nombres del MISMO tipo."""
+    """'fn hace() -> vec.Vector<int>' devuelve el tipo canónico: guardarlo en
+    un 'var vec.Vector<int>' no es AST006."""
     code, _out, err = run_source(
         _VEC + "fn hace() -> vec.Vector<int> { return vec.make<int>(2); }\n"
         "fn main() -> int { var vec.Vector<int> v = hace(); v.push(7); "
@@ -166,14 +149,9 @@ public fn nuevo() -> Estado { return Estado{ pos: 0 }; }
 
 
 def test_una_libreria_con_recursion_mutua_y_casts_de_su_enum_compila_como_unidad():
-    """Dos fallos que solo aparecían al emitir el '.phir' de la LIBRERÍA (su
-    segundo análisis, como unidad propia 'rec'):
-
-    - 'a' llama a 'b', declarada después: la firma de 'b' no estaba enlazada
-      aún y 'Estado ptr mutable' no unificaba con 'rec.Estado ptr mutable';
-    - 'cast<int>(t)' sobre su propio enum buscaba 'rec.TType' como RUTA de
-      import y daba SEM016.
-    """
+    """Al emitir el '.phir' de la librería (su análisis como unidad propia):
+    'a' llama a 'b', declarada después, y 'cast<int>(t)' sobre su propio enum
+    no se toma por una ruta de import."""
     code, out, err = run_project({
         "rec.libsrx": _LIB_RECURSIVA,
         "main.srcx": "#import rec\nfn __write__(str s) -> void;\n"
@@ -186,9 +164,8 @@ def test_una_libreria_con_recursion_mutua_y_casts_de_su_enum_compila_como_unidad
 
 
 def test_los_errores_de_una_unidad_de_libreria_se_muestran():
-    """Antes solo salía "la unidad 'x' tiene errores; su .phir no se emitió",
-    sin decir CUÁLES. Se provoca con la librería rota a propósito y se llama
-    directo al constructor de unidades."""
+    """Los errores de una unidad de librería se dicen uno por uno. Se provoca
+    con la librería rota y se llama directo al constructor de unidades."""
     for p in (_REPO, os.path.join(_REPO, "compiler")):
         if p not in sys.path:
             sys.path.insert(0, p)
@@ -217,8 +194,8 @@ def test_los_errores_de_una_unidad_de_libreria_se_muestran():
 
 
 def test_indexar_a_traves_de_un_puntero_a_un_vector_usa_sus_hooks():
-    """'v[i] = x' con 'v: Vector<T> ptr mutable': la Semántica lo tipaba con
-    el hook y el intérprete lo indexaba como memoria cruda (RT013)."""
+    """'v[i] = x' con 'v: Vector<T> ptr mutable' usa los hooks, no la memoria
+    cruda."""
     assert_output(
         _VEC + "fn __write__(str s) -> void;\n"
         "fn pon(vec.Vector<int> ptr mutable v) -> void { v[1] = 99; }\n"

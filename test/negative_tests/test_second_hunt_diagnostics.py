@@ -1,13 +1,10 @@
-"""negative_tests/segunda caza: los diagnosticos del carril de semantica.
-
-Cada prueba es un hallazgo de ``audit/caza2`` (``c_errorstfix.md`` §3b):
-H01 (tipo del indice), H02 (aridad de las nativas), H04 (miembro de un
-primitivo), A07 (firma de ``__eq__``), A01 (global con tipo de una libreria
-con alias), A05 (``match`` sobre un ``E ptr``), A06 (cotas de un tipo, por
-instancia), H05 (tapar lo que liga un patron) y los mensajes A03, A04 y H06.
+"""Diagnósticos de la Semántica: tipo del índice, aridad de las nativas,
+miembros de un primitivo, firma de ``__eq__``, globales con tipo de una
+librería con alias, ``match`` sobre un ``E ptr``, cotas por instancia, tapar
+lo que liga un patrón, y mensajes.
 
 Van por ``analyze`` y no por ``assert_ok``/``error_codes``: usan sintaxis y
-reglas que la V1 todavia no conoce (``print`` variadico, por ejemplo).
+reglas que la V1 no conoce (``print`` variádico, por ejemplo).
 """
 
 import os
@@ -37,10 +34,10 @@ _V = "    var vec.Vector<int> v = vec.dynamic<int>(2);\n    v.push(10);\n"
 
 # --------------------------------------------------------------------------- #
 # H01: el tipo del indice
-# --------------------------------------------------------------------------- #
+# el tipo del índice
 
 def test_index_type_is_checked_against_index_hook():
-    """``v["a"]`` era ICE000 y ``v[1.0]`` un EXC002 "fuera de rango"."""
+    """``v["a"]`` y ``v[1.0]`` se rechazan contra la firma de ``__index__``."""
     for index in ('"a"', "1.0", "true", "'c'"):
         codes = _codes(_main(_V + f"    var int a = v[{index}];\n", before=_VEC))
         assert codes == ["AST006"], (index, codes)
@@ -72,7 +69,7 @@ def test_element_write_message_uses_contraction():
 
 # --------------------------------------------------------------------------- #
 # H02: aridad de print/len/hash
-# --------------------------------------------------------------------------- #
+# aridad de print/len/hash
 
 def test_print_without_arguments_is_sem008():
     assert _codes(_main("    print();\n")) == ["SEM008"]
@@ -126,7 +123,7 @@ def test_user_print_function_keeps_its_own_arity():
 
 # --------------------------------------------------------------------------- #
 # H04: metodo o campo sobre un primitivo
-# --------------------------------------------------------------------------- #
+# método o campo sobre un primitivo
 
 def test_member_on_primitive_is_sem042_with_hint():
     cases = [
@@ -144,7 +141,7 @@ def test_member_on_primitive_is_sem042_with_hint():
 
 # --------------------------------------------------------------------------- #
 # A07: firma de __eq__
-# --------------------------------------------------------------------------- #
+# firma de __eq__
 
 def test_eq_hook_second_parameter_must_be_owner_ptr():
     src = ("struct { int id; } Q;\n"
@@ -164,7 +161,7 @@ def test_eq_hook_with_valid_signature_compiles():
 
 # --------------------------------------------------------------------------- #
 # A01: global con tipo de una libreria importada con alias
-# --------------------------------------------------------------------------- #
+# global con tipo de una librería importada con alias
 
 def test_global_typed_with_aliased_library_type_unifies():
     src = ("#import excepciones as exc\n"
@@ -178,7 +175,7 @@ def test_global_typed_with_aliased_library_type_unifies():
 
 # --------------------------------------------------------------------------- #
 # A05: SEM030 sobre un 'E ptr'
-# --------------------------------------------------------------------------- #
+# SEM030 sobre un 'E ptr'
 
 def test_match_on_enum_pointer_warns_missing_variants():
     src = ("enum E { A(int), B, C };\n"
@@ -193,7 +190,7 @@ def test_match_on_enum_pointer_warns_missing_variants():
 
 # --------------------------------------------------------------------------- #
 # A06: Ord/Hash de un tipo acotado, por instancia
-# --------------------------------------------------------------------------- #
+# Ord/Hash de un tipo acotado, por instancia
 
 _BOXES = ("struct { T v; } Box<T: Ord>;\n"
           "struct { T v; } HBox<T: Hash>;\n"
@@ -240,7 +237,7 @@ def test_print_bound_and_type_declarations_stay_sem043():
 
 # --------------------------------------------------------------------------- #
 # H05: tapar lo que liga un patron
-# --------------------------------------------------------------------------- #
+# tapar lo que liga un patrón
 
 def test_shadowing_a_case_binding_is_sem002():
     src = ("enum F { C(int), N };\n" + _main(
@@ -267,7 +264,7 @@ def test_nested_block_inside_case_may_shadow():
 
 # --------------------------------------------------------------------------- #
 # A03, A04, H06: mensajes
-# --------------------------------------------------------------------------- #
+# mensajes
 
 def test_break_and_expect_inside_lambda_name_the_lambda():
     src = (_VEC + "fn main() -> int {\n" + _V +

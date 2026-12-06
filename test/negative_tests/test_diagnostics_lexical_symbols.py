@@ -1,8 +1,4 @@
-"""negative_tests/diagnostics: lexicos, sintacticos, simbolos y scopes.
-
-Parte de ``test_diagnostics.py`` (partido por tema); lo compartido esta en
-``diagnostics_support.py``.
-"""
+"""Diagnósticos léxicos, sintácticos, de símbolos y de scopes."""
 
 import os
 import sys
@@ -63,8 +59,6 @@ def test_tipo_no_declarado():
 
 
 def test_miembro_de_un_nombre_no_declarado():
-    """Regresión (H7): 'noexiste.x' era un ICE000 —el SEM001 estaba en una
-    rama que no corría nunca y la siguiente línea usaba None—. Ahora es el
-    error del nombre, en su posición, y nada más."""
+    """'noexiste.x' es el error del nombre, en su posición, y nada más."""
     assert error_codes("fn main() -> int { var int e = noexiste.x; return e; }") \
         == ["SEM001"]

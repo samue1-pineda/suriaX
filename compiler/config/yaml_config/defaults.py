@@ -17,15 +17,12 @@ def default_config() -> dict:
     """
     return {
         "version": 2,
-        # target de ejecución. Todos parten del MISMO HIR (el contrato que
-        # desacopla el frontend de sus consumidores, ver ARCHITECTURE.md):
-        #   native  -> HIR -> MIR -> la VM de C++ (suriax-hir): COMPILADO
+        # target de ejecución, todos desde el mismo HIR:
+        #   native  -> HIR -> MIR -> la VM de C++ (suriax-hir)
         #   wasm    -> el target web, artefacto .wasm
-        #   interp  -> HIR -> intérprete tree-walk en Python (runtime/interpreter/)
-        # Por defecto se COMPILA: '--run' (y 'python main.py archivo.srcx',
-        # que lo agrega) ejecuta en la VM. Para interpretar por defecto se
-        # escribe 'target: interp', y '--run compiler|interpreter' manda
-        # sobre el yaml. Sin la VM construida se interpreta con un aviso.
+        #   interp  -> HIR -> intérprete tree-walk (runtime/interpreter/)
+        # '--run compiler|interpreter' manda sobre el yaml; sin la VM
+        # construida se interpreta con un aviso.
         "target": "wasm" if deps.IS_WEB else "native",  # native | wasm | interp
         "platform": (
             "win32" if deps.IS_WIN32 else "linux" if deps.IS_LINUX else
@@ -33,30 +30,18 @@ def default_config() -> dict:
         ),
         "optimization": "O0",  # O0 | O1 | O2 | O3
 
-        # --- toolchain: lo que hace falta para COMPILAR, no para usar el
-        # compilador. Todo lo de aqui es del compilador (suriaX); las
-        # herramientas que lo rodean (suriniX) no ponen nada en esta seccion.
-        #
-        # El target nativo es la VM de bytecode con JIT; LLVM no esta en la
-        # ruta de generacion de codigo (ver ARCHITECTURE.md), asi que aqui no
-        # hay nada suyo que configurar.
+        # --- toolchain: lo que hace falta para compilar (solo del compilador)
         "toolchain": {
             "linker": deps.detect_linker(),
             "sysroot": os.environ.get("SURIAX_SYSROOT", ""),
 
-            # --- '#extern cpp' / '#extern c': un COMPILADOR, no un build
-            # system. Traer codigo de C++ no puede exigirle al usuario un
-            # CMake ni un Makefile: se detecta el compilador que ya tiene y
-            # se invoca. Vacio = detectar; escrito = usar ese y no buscar.
+            # --- '#extern cpp' / '#extern c': el compilador de C/C++ del
+            # sistema, sin build system. Vacío = detectar.
             "cxx_compiler": deps.detect_cxx(),
             "c_compiler": deps.detect_cc(),
-            # rutas de cabeceras para los bloques '#extern' (cada una entra
-            # como '-I<ruta>'). Aqui va lo que un tercero instalo en un sitio
-            # que el compilador no mira por defecto.
+            # rutas de cabeceras para los bloques '#extern' ('-I<ruta>')
             "include_c_paths": [],
-            # banderas que el USUARIO anade a la compilacion de sus bloques.
-            # Es donde vive '-lGL', '-lX11' o '-pthread': dependen de la
-            # maquina y de lo que el bloque use, no del lenguaje.
+            # banderas del usuario para sus bloques ('-lGL', '-lX11', '-pthread')
             "cxx_flags": [],
             "c_flags": [],
         },
@@ -76,28 +61,26 @@ def default_config() -> dict:
         # --- salidas del compilador (cada tipo en su carpeta) ---
         "output": {
             "dumps_dir": "./dumps",   # volcados: AST .json, tokens .txt
-            "build_dir": "./build",   # artefactos del build (futuro suriniX)
+            "build_dir": "./build",   # artefactos del build
         },
         "logging": {
             "dir": "./log",          # <fuente>.log (por archivo) + notes.jsonl / errors.jsonl
             "enabled": True,
         },
         "cache": {
-            "dir": "./build/cache",  # entrada al runtime system / suriniX
+            "dir": "./build/cache",  # caché de build (compiler/config/cache.py)
             "enabled": True,
         },
 
         # --- intérprete tree-walk (target 'interp'): consume el HIR ---
-        # Knobs modificables por el usuario. Solo tienen efecto con
-        # 'target: interp' (o 'python compiler/main.py archivo.srcx --run').
-        # Diseño: runtime/interpreter/ARQUITECTURA.md.
+        # solo tienen efecto al ejecutar en el intérprete
         "interpreter": {
             "entry": "main",         # función de entrada a ejecutar
-            "trace_memory": False,   # traza regiones/move en runtime (educativo)
+            "trace_memory": False,   # traza move/free en runtime
             "max_steps": 0,          # 0 = sin límite; guarda contra bucles infinitos
         },
 
-        # --- visualización: qué etapas volcar (objetivo educativo) ---
+        # --- visualización: qué etapas volcar ---
         "visualization": {
             "stages": [],        # p.ej. ["tokens", "ast", "hir", "mir", "bytecode"]
             "format": "text",    # text | json | dot
@@ -120,10 +103,9 @@ def default_config() -> dict:
         #   extensions:
         #     - path: "plugins/physics.py"
         #
-        # 'project' lo DECLARA la extensión ('PROJECT = "MiJuego"' en su .py,
-        # no el nombre de los archivos); escribirlo a mano solo tiene efecto
-        # en un proyecto que no declara ninguna. El descubrimiento corre ANTES
-        # del léxico y vive en 'compiler/htims/' — este paquete solo define el esquema.
+        # 'project' lo declara la extensión ('PROJECT' en su .py); escribirlo
+        # aquí solo cuenta si ninguna lo declara. El descubrimiento es de
+        # compiler/htims; aquí solo está el esquema.
         "project": "",
         "extensions": [],
 
@@ -142,7 +124,7 @@ def generate_config(path: Optional[str] = None, *, overwrite: bool = False) -> s
 
     No sobreescribe un archivo existente salvo ``overwrite=True``.
     """
-    import yaml  # local: pyyaml es una dependencia verificada aparte
+    import yaml  # local: pyyaml es opcional
 
     target = path or os.path.join(os.getcwd(), CONFIG_FNAME)
     if os.path.exists(target) and not overwrite:

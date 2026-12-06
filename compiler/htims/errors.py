@@ -1,19 +1,9 @@
-"""Diagnósticos de la capa HTIMS — familia ``EXT0xx``.
+"""Diagnósticos de HTIMS (familia ``EXT0xx``, todos críticos).
 
-**Por qué esta clase no hereda de ``compiler/errors``.** El HTIMS corre
-ANTES del léxico y no forma parte del frontend: si importara
-``error_handler`` quedaría atado al paquete ``compiler/``, justo la frontera que
-este módulo existe para respetar (ver ``readme.md``). En vez de heredar,
-:class:`ExtensionError` reproduce el CONTRATO que el resto del compilador ya
-consume — ``.code``, ``.message``, ``.line``, ``.column``, ``.file``,
-``.phase``, ``.severity``, ``.loc.strformat()`` y ``.to_dict()`` — de modo
-que el reporter de la CLI (``cli/report.py``), ``CompilerLog.error_batch`` y el canal
-``--emit-diagnostics`` lo tratan exactamente igual que a un ``LexError``.
-Un cambio en la jerarquía del frontend no rompe este módulo, y viceversa.
-
-Toda la familia es CRÍTICA: un manifiesto malformado o un directorio que no
-existe es un proyecto mal configurado, no una advertencia que se pueda
-arrastrar (decisión de diseño; ver ``readme.md`` secc. "Severidad").
+:class:`ExtensionError` no hereda de ``compiler.errors`` (HTIMS no importa
+el frontend) pero reproduce su contrato (``.code``, ``.message``, ``.loc``,
+``.to_dict()``...), así que el reporter, el log y ``--emit-diagnostics`` lo
+tratan como a cualquier otro diagnóstico.
 """
 
 from __future__ import annotations
@@ -24,7 +14,7 @@ from typing import Any, Optional
 PHASE = "extensions"
 
 # --------------------------------------------------------------------------- #
-# catálogo de códigos — un código = una causa, sin solapamiento
+# catálogo de códigos (un código = una causa)
 # --------------------------------------------------------------------------- #
 #: manifiesto: forma del archivo
 EXT001 = "EXT001"  # el manifiesto existe pero no se pudo leer (I/O, no UTF-8)
@@ -54,9 +44,8 @@ EXT029 = "EXT029"  # contrato con C++ incompleto o sin declarar explícitamente
 
 
 class Location:
-    """Ubicación de un diagnóstico. Espejo mínimo de
-    ``error_handler.error.SourceLocation`` (mismo ``strformat``), sin heredar
-    de él para no cruzar la frontera con ``compiler/``."""
+    """Ubicación de un diagnóstico; espejo de ``compiler.errors.error.SourceLocation``
+    (mismo ``strformat``)."""
 
     __slots__ = ("line", "column", "file")
 
@@ -75,12 +64,8 @@ class Location:
 
 
 class ExtensionError(Exception):
-    """Diagnóstico de la capa de extensiones.
-
-    Es una excepción por conveniencia (permite un ``raise`` puntual), pero el
-    flujo normal la ACUMULA en una lista y la reporta en bloque: un manifiesto
-    con tres errores los muestra los tres, no el primero.
-    """
+    """Diagnóstico de la capa de extensiones. Es una excepción, pero el flujo
+    normal la acumula en una lista y reporta todas."""
 
     severity: str = "critical"
     phase: str = PHASE
@@ -98,8 +83,7 @@ class ExtensionError(Exception):
         super().__init__(f"{message}\n{self.loc}")
 
     def to_dict(self) -> dict[str, Any]:
-        """Forma serializable — MISMAS claves que ``CompilerError.to_dict()``
-        (logs JSONL, canal ``--emit-diagnostics``, tests)."""
+        """Forma serializable, con las mismas claves que ``CompilerError.to_dict()``."""
         return {
             "code": self.code,
             "message": self.message,

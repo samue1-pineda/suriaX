@@ -1,9 +1,5 @@
-"""unit/lang_info — la especificación del lenguaje que consume el LSP
-(``--emit-lang-info``) y el canal de diagnósticos (``--emit-diagnostics``).
-
-Fija el CONTRATO con la extensión: si algo de esto cambia de forma, la
-extensión hay que actualizarla (justo lo que el JSON busca evitar en el
-vocabulario, ver ``extension_v0.0.3.md`` §4).
+"""La especificación del lenguaje que consume el LSP (``--emit-lang-info``) y el
+canal de diagnósticos (``--emit-diagnostics``): el contrato con la extensión.
 """
 
 from __future__ import annotations
@@ -38,12 +34,8 @@ def test_categorias_nuevas_presentes():
 
 
 def test_los_simbolos_publicados_son_los_que_el_lexer_reconoce():
-    """La lista de símbolos se DERIVA del scanner, no se copia.
-
-    Regresión: era un espejo escrito a mano que decía ser "espejo estable del
-    scanner" y dejó de serlo en cuanto el lexer aprendió ``%``, ``+=`` y
-    ``++`` — la extensión seguía sin conocerlos y nada lo detectaba. Esta
-    prueba fija que la derivación siga siendo la fuente."""
+    """La lista de símbolos se DERIVA del scanner, no se copia: un espejo
+    escrito a mano se queda atrás en cuanto el lexer aprende un símbolo."""
     from compiler.lexer.scanners.operators import _DOUBLE, _SINGLE
 
     publicados = set(build_language_info()["symbols"])
@@ -98,11 +90,8 @@ def test_emit_diagnostics_reporta_codigos_con_posicion():
 
 
 def test_emit_diagnostics_reporta_las_regiones_como_error_de_sintaxis():
-    """Las regiones se retiraron en v0.2.0. El canal LSP las marcaba antes con
-    ``HIR005`` mediante una detección aparte que recorría el AST sin construir
-    el HIR; esa maquinaria se borró con el modelo. Hoy las reporta el PARSER,
-    que es más temprano y más barato — pero el canal tiene que seguir
-    devolviendo exit 0 y posiciones utilizables por el editor."""
+    """Las palabras de las regiones las reporta el PARSER; el canal devuelve
+    exit 0 y posiciones utilizables por el editor."""
     src = ("fn main() -> int { region r { var int x = 5; }; "
            "new(shrd region r2); return 0; };\n")
     code, out, _err = run_source(src, args=["--emit-diagnostics"])
@@ -122,7 +111,7 @@ def test_emit_diagnostics_archivo_limpio_no_reporta_nada():
 
 
 # --------------------------------------------------------------------------
-# v4: la sintaxis (para colorear) y los snippets, sacados del compilador
+# la sintaxis (para colorear) y los snippets, sacados del compilador
 # --------------------------------------------------------------------------
 
 def test_la_version_del_contrato_es_la_4():

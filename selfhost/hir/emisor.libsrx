@@ -1,25 +1,9 @@
-/- hir.emisor — el árbol analizado -> los bytes del `.phir`
-   (`compiler/hir/emmit_IR.py` + la serialización de `wire.py`).
-
- La salida tiene que ser IDÉNTICA, byte a byte, a la de la V0. Dos reglas
- de protobuf mandan, y por ellas el emisor trabaja en DOS pasadas:
-
- 1. El POOL DE TIPOS (`Module.types`) numera cada tipo en el orden en que la
-    V0 lo encuentra al recorrer el árbol (`selfhost/hir/contrato.md`, sección 2).
-    `numera_*` repite ESE recorrido y solo asigna números.
- 2. Los bytes van en orden de NÚMERO DE CAMPO del esquema, que no es el del
-    recorrido (en `FunctionDecl`, `params` es el 2, `body` el 4 y
-    `return_type_id` el 7). `msg_*` escribe cada mensaje en ese orden, con
-    los números que asignó la pasada 1.
-
- Y las reglas de presencia de proto3: un escalar que vale su defecto no se
- escribe, salvo si es de un `oneof` (el valor de un literal, el texto de una
- parte de f-string); un submensaje se escribe aunque esté vacío si la V0 lo
- marcó presente (`SetInParent`: el cuerpo de una función, un bloque, un
- `return;`, un `break`, un `&x`).
-
- SUBCONJUNTO: ver `semantica.resolver`.
--/
+// hir.emisor: el árbol analizado -> los bytes del `.phir`, idénticos a los de la V0.
+//
+// Dos pasadas: `numera_*` numera el pool de tipos en el orden en que la V0
+// recorre el árbol, y `msg_*` escribe cada mensaje en orden de número de
+// campo. Un escalar con su valor por defecto no se escribe, salvo en un
+// `oneof`; un submensaje que la V0 marcó presente se escribe aunque esté vacío.
 
 #import frontend.arbol as ar
 #import semantica.nodos as nd
@@ -40,13 +24,9 @@ struct {
     vec.Vector<int> mapa;    // universo -> posición en el pool (-1 = todavía no)
 } Numeracion;
 
-/- Los bytes del `.phir` del programa `raiz`, ya analizado en `r`.
-   `fuente` es la ruta tal como la recibió el compilador (`source_file`). -/
-/- El primer nodo (en orden del fuente) que este emisor NO sabe emitir, o
-   -1. Un programa válido para la V0 puede usar algo que la V1 todavía no
-   compila (`selfhost/readme.md`, el subconjunto): sin esta comprobación salía
-   como una sentencia VACÍA y el `.phir` quedaba incompleto sin aviso.
-   `no_emitible` es lo que marcó el resolver (`min`, una conversión implícita). -/
+/- El primer nodo (en orden del fuente) que este emisor no sabe emitir, o
+   -1: sin esta comprobación saldría como una sentencia vacía y el `.phir`
+   quedaría incompleto sin aviso. `no_emitible` es lo que marcó el resolver. -/
 public fn no_soportado(vec.Vector<ar.Nodo> ptr a, int n, res.Analisis ptr r) -> int {
     if (que_falta(nd.clase(a, n)) != "" or r.no_emitible.contains(n)) { return n; };
     var vec.Vector<int> hs = ar.hijos(a, n);
@@ -73,6 +53,8 @@ public fn que_falta(str clase) -> str {
     return "";
 }
 
+/- Los bytes del `.phir` del programa `raiz`, ya analizado en `r`.
+   `fuente` es la ruta tal como la recibió el compilador (`source_file`). -/
 public fn emite(vec.Vector<ar.Nodo> ptr a, int raiz, res.Analisis ptr r, str fuente)
         -> vec.Vector<byte> {
     var Numeracion num = Numeracion{ pool: vec.dynamic<int>(16),

@@ -1,9 +1,5 @@
-"""unit/tipos — resolución de tipos, tabla de símbolos, hooks y conversiones.
-
-Cubre el AST-tipado (``restype``) y las estructuras que la Semántica publica
-hacia el HIR: símbolos, hooks por ``(dueño, kind)`` y la tabla de casts por
-``(origen, destino)``.
-"""
+"""Resolución de tipos, tabla de símbolos, hooks por ``(dueño, kind)`` y la
+tabla de casts por ``(origen, destino)``."""
 
 from __future__ import annotations
 
@@ -156,11 +152,8 @@ def test_error_es_transparente_en_la_ruta_de_exito():
 # un tipo OPACO ('const type T;') vale en todas las posiciones de un nominal
 # --------------------------------------------------------------------------- #
 # 'const type' es la vía para que un tipo NO primitivo exista sin cablearlo en
-# el compilador: es lo que usa 'stdlib/d_types' para int8/float32 y lo que usará
-# cualquier handle del sistema. La cobertura estaba repartida (la gramática
-# probaba su visibilidad, 'ancho_fijo' su __sizeof__), pero ninguna prueba
-# fijaba que el tipo se comporte como un nominal CUALQUIERA allí donde se
-# escriba un tipo — que es justo lo que lo hace utilizable.
+# el compilador ('stdlib/d_types' lo usa para int8/float32): tiene que
+# comportarse como un nominal cualquiera allí donde se escriba un tipo.
 
 _OPACO = "const type H;\n"
 
@@ -273,11 +266,8 @@ def test_pedirle_el_nombre_al_enum_y_no_a_un_item_lo_dice():
 # --------------------------------------------------------------------------- #
 # no hay VERACIDAD: una condición es 'bool' o no es
 # --------------------------------------------------------------------------- #
-# 'if (1)' era una coerción implícita, justo lo que el lenguaje prohíbe en
-# todos los demás sitios. Y las consecuencias se veían: el frontend lo
-# aceptaba, el intérprete lo ejecutaba con la veracidad de Python y el target
-# web lo rechazaba porque WASM exige un i32 en la condición. Tres respuestas
-# para el mismo programa.
+# 'if (1)' sería una coerción implícita, justo lo que el lenguaje prohíbe en
+# todos los demás sitios (y WASM exige un i32 en la condición).
 
 def test_una_condicion_que_no_es_bool_se_rechaza():
     for condicion in ("1", "0", '"x"', "1.5", "'c'"):

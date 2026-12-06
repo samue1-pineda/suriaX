@@ -1,13 +1,7 @@
-"""La documentación no se queda vieja sola: aquí se le pide cuentas.
-
-Estos tests existen porque pasó. ``stdlib/HOOKS.md`` daba ``__index__`` por
-pendiente cuando ya ejecutaba, no mencionaba ``__index_set__`` ni ``__eq__``,
-y afirmaba que los dunders cross-módulo no funcionaban — tres cosas falsas que
-nadie detectó porque ningún test miraba la documentación.
-
-Lo que se comprueba es lo VERIFICABLE mecánicamente: que los inventarios
-(hooks del lenguaje, banderas de la CLI, códigos de salida) estén completos.
-La prosa sigue siendo responsabilidad de quien escribe.
+"""La documentación no se queda vieja sola: los inventarios (hooks del
+lenguaje, banderas de la CLI, códigos de salida y de error, tokens, versión)
+se comparan con el código. La prosa sigue siendo responsabilidad de quien
+escribe.
 """
 
 from __future__ import annotations
@@ -44,8 +38,7 @@ def _leer(rel: str) -> str:
 # --------------------------------------------------------------------------- #
 
 #: El glosario de hooks es la tabla de la sección "Métodos especiales: los
-#: hooks" de la referencia del lenguaje (antes vivía en ``stdlib/HOOKS.md``, que
-#: ahora solo apunta ahí).
+#: hooks" de la referencia del lenguaje.
 _GLOSARIO = "docs/source/reference/datamodel.rst"
 
 
@@ -108,8 +101,7 @@ def _flags_del_argparse(rel: str) -> set[str]:
     fuente = _leer(rel)
     encontradas = set(re.findall(r'add_argument\(\s*"(--[a-z0-9-]+)"', fuente))
     # Guarda contra el falso verde: si el argparse se mueve de archivo, este
-    # test pasaria comparando el conjunto VACIO contra la documentacion. Pasó
-    # al separar la CLI del driver.
+    # test pasaría comparando el conjunto VACÍO contra la documentación.
     assert encontradas, f"no se encontro ningun 'add_argument' en {rel}"
     return encontradas
 
@@ -138,12 +130,9 @@ def test_flags_md_documenta_las_banderas_del_interprete():
 
 
 def test_los_codigos_de_salida_documentados_existen_en_el_codigo():
-    """Cada código que docs/source/flags.md promete tiene que existir en el compilador.
-
-    Los códigos dejaron de ser números sueltos dentro de ``compiler/main.py``: viven
-    como constantes con nombre en ``driver/options.py``, que es lo que
-    consulta cualquier front (la CLI de hoy, ``suri run`` mañana). Se
-    comparan contra ESAS, no contra un grep de literales."""
+    """Cada código que docs/source/flags.md promete tiene que existir en el
+    compilador: se compara contra las constantes de ``driver/options.py``, no
+    contra un grep de literales."""
     from compiler.driver import options
 
     flags = _leer("docs/source/flags.md")
@@ -178,12 +167,8 @@ def test_los_codigos_del_driver_estan_documentados():
 # --------------------------------------------------------------------------- #
 
 def test_la_version_tiene_una_sola_fuente():
-    """``version.py`` es la fuente única de la versión del proyecto.
-
-    Regresión: estaba escrita a mano en ``CMakeLists.txt`` (``0.1.4``) y en
-    ``docs/source/conf.py`` (``0.2.0``). Dos números para el mismo
-    commit, y ninguna forma de saber cuál mentía. Esta prueba exige que los
-    consumidores la LEAN en vez de repetirla."""
+    """``version.py`` es la fuente única de la versión del proyecto: los
+    consumidores la LEEN en vez de repetirla."""
     import re
 
     from version import VERSION
@@ -209,13 +194,8 @@ def test_la_version_tiene_una_sola_fuente():
 
 
 def test_ningun_documento_escribe_la_version_a_mano():
-    """Los documentos de portada NO repiten el número de versión.
-
-    Regresión de la que salió ``version.py``: ``README.md`` decía 0.1.4,
-    ``README_ES.md`` 0.1.5 y el ROADMAP 0.2.0, los tres a la vez y para el
-    mismo commit. Un número escrito a mano en un documento no tiene forma de
-    enterarse de que subió la versión, así que envejece siempre; el estado
-    se anuncia con la medalla, que lee ``version.py``.
+    """Los documentos de portada NO repiten el número de versión: el estado se
+    anuncia con la medalla, que lee ``version.py``.
 
     Se prohíbe la FORMA con la que el proyecto anuncia su versión actual
     (``V.1.2.3``), no cualquier número: "las regiones se retiraron en
@@ -282,24 +262,15 @@ def _codigos_documentados() -> set[str]:
 
 
 def test_todo_codigo_del_compilador_esta_documentado():
-    """El catálogo dice ser la referencia COMPLETA de todas las familias.
-
-    Este test existe porque no lo era: la familia ``EXT`` entera —18 códigos—
-    figuraba en la tabla de familias y no tenía ni una fila.
-    """
+    """El catálogo dice ser la referencia COMPLETA de todas las familias."""
     faltan = sorted(_codigos_del_compilador() - _codigos_documentados())
     assert not faltan, (
         f"códigos sin documentar en docs/source/errors.rst: {faltan}")
 
 
 def test_el_catalogo_no_documenta_codigos_inexistentes():
-    """El otro lado: un código retirado del compilador tiene que salir del
-    catálogo. Pasó con ``SEM012``/``SEM020``/``PAR022`` al quitar las regiones
-    y con ``SEM025`` al implementar el drop de campos.
-
-    Los ``WEB`` viven en TypeScript (``web/src/``), fuera del alcance de este
-    recuento; se excluyen a propósito y no por descuido.
-    """
+    """Un código retirado del compilador tiene que salir del catálogo. Los
+    ``WEB`` viven en TypeScript (``web/src/``) y se excluyen a propósito."""
     documentados = {c for c in _codigos_documentados() if not c.startswith("WEB")}
     inexistentes = sorted(documentados - _codigos_del_compilador())
     assert not inexistentes, (
@@ -312,18 +283,10 @@ def test_el_catalogo_no_documenta_codigos_inexistentes():
 # --------------------------------------------------------------------------- #
 
 def test_el_workflow_de_docs_escucha_a_todas_sus_fuentes():
-    """``docs.yml`` se dispara con TODO lo que ``conf.py`` publica.
-
-    ``conf.py`` copia al sitio archivos que viven junto al código que
-    documentan (``stdlib/HOOKS.md``, ``web/README.md``, la ARQUITECTURA del
-    intérprete...). El filtro ``paths`` del workflow nombraba solo
-    ``docs/``, ``docs/`` y los ``.md`` de la raíz, así que editar
-    cualquiera de los otros NO reconstruía la página: el repositorio quedaba
-    al día y lo publicado no, que es el peor de los dos estados porque nada
-    lo señala.
-
-    La lista de ``paths`` no se puede generar (YAML no ejecuta código), así
-    que se comprueba.
+    """``docs.yml`` se dispara con TODO lo que ``conf.py`` publica, también
+    los archivos que viven junto al código: si no, el repositorio queda al día
+    y lo publicado no, sin que nada lo señale. La lista de ``paths`` no se
+    puede generar (YAML no ejecuta código), así que se comprueba.
     """
     import re
 
@@ -386,9 +349,8 @@ def test_la_gramatica_no_usa_reglas_sin_definir():
 
 
 def test_la_gramatica_nombra_las_palabras_reservadas_del_lexer():
-    """La EBNF quedó desactualizada una vez; esto ata su vocabulario al del
-    lexer (``KEYWORDS``): una palabra reservada nueva, o una retirada, la
-    obliga a cambiar."""
+    """Ata el vocabulario de la EBNF al del lexer (``KEYWORDS``): una palabra
+    reservada nueva, o una retirada, la obliga a cambiar."""
     sys.path.insert(0, os.path.join(_REPO_ROOT, "compiler"))
     from compiler.syntax.t_types import KEYWORDS
     reglas = _gramatica()
@@ -402,9 +364,8 @@ def test_la_gramatica_nombra_las_palabras_reservadas_del_lexer():
 
 
 def test_el_glosario_de_tokens_documenta_todos_los_tokens():
-    """``docs/source/internals/t_types.md`` llegó a omitir 33 tokens (las excepciones,
-    ``with``, ``byte``, los operadores de bits...). Cada valor de
-    ``TokenType`` tiene que aparecer por su nombre."""
+    """Cada valor de ``TokenType`` aparece por su nombre en
+    ``docs/source/internals/t_types.md``."""
     sys.path.insert(0, os.path.join(_REPO_ROOT, "compiler"))
     from compiler.syntax.t_types import TokenType
     doc = _leer("docs/source/internals/t_types.md")

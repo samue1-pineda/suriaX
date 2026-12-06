@@ -1,23 +1,17 @@
 #!/usr/bin/env python3
 """Banco de medida del HIR: tiempo, tamaño y desglose de bytes.
 
-No es un test (no falla ni pasa): es el instrumento con el que se decide si
-una optimización del emisor sirve. Existe porque la primera ronda de la
-etapa 1 (``docs/source/internals/hir_schema_v2.md``) llegó a la conclusión CONTRARIA a la del
-perfil — ``cProfile`` penaliza el código con muchas llamadas diminutas, que
-es exactamente lo que hace el emisor, y tres optimizaciones "obvias"
-resultaron ser pérdidas de entre el 5 % y el 14 % al medirlas con reloj.
+No es un test: es el instrumento con el que se decide si una optimización del
+emisor sirve, midiendo con reloj y no con ``cProfile``.
 
 Uso::
 
     python utils/bench/bench_hir.py                  # corpus del repo + sintéticos
     python utils/bench/bench_hir.py archivo.srcx     # un archivo concreto
 
-Lo que imprime, por unidad: tiempo de emisión, de serialización, de
-re-parseo (lo que paga el lector) y de la vista de texto, el tamaño del
-``.phir`` y en qué se van sus bytes (tipos, cadenas, posiciones), con el
-factor de repetición de cada partida — que es lo que justifica o descarta un
-*pool* en el esquema.
+Imprime, por unidad: tiempo de emisión, de serialización, de re-parseo y de la
+vista de texto, el tamaño del ``.phir`` y en qué se van sus bytes (tipos,
+cadenas, posiciones) con el factor de repetición de cada partida.
 """
 from __future__ import annotations
 

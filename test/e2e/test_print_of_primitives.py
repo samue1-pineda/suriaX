@@ -1,14 +1,6 @@
-"""e2e/print de primitivos — ``print(x)`` con ``x`` un primitivo.
-
-Decisión del mantenedor: ``print(x)`` vale con PRIMITIVOS en todas partes y
-escribe el valor como lo escribe un f-string (``{x}``), sin salto de línea —
-lo mismo que hacía ya dentro de un genérico con ``T: Print``. Antes, fuera
-de un genérico, era ``SEM001``. ``len(3)`` sigue siendo un error (y un
-puntero a un primitivo no es un primitivo: ``print(p)`` también).
-
-El intérprete lo ejecuta; la VM lo rechaza con ``VM005`` (ver
-``backend/test_backend_cpp_lambdas.py``) y el target web ya lo traducía
-(``test/web/lambdas.test.ts``).
+"""``print(x)`` con ``x`` un primitivo escribe lo que escribe ``{x}`` en un
+f-string, sin salto de línea; ``len(3)`` y ``print`` de un puntero a un
+primitivo siguen siendo errores. La VM lo rechaza con ``VM005``.
 """
 
 from __future__ import annotations

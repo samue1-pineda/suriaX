@@ -14,17 +14,8 @@ tokens, el AST, el AST-tipado, la tabla de símbolos, el HIR y el WebAssembly.
                                  └──────────────────┘   .wat    └──────────────┘
 ```
 
-## Por qué hay servidor
-
-Porque el compilador es Python y las fases las produce **él**. La alternativa
-—reimplementar lexer, parser y semántica en TypeScript para que corrieran en
-el navegador— sería un segundo compilador que mantener sincronizado con este,
-y el proyecto ya sabe lo que cuesta tener dos respuestas para la misma
-pregunta (ver el diferencial entre consumidores del HIR).
-
-El servidor no añade dependencias: `http.server` de la biblioteca estándar.
-Lo único que invoca por proceso es el backend web (TypeScript) para el `.wat`,
-y si node no está, ese panel lo dice en vez de quedarse vacío.
+Cómo está hecho por dentro, y por qué (capas, estados, seguridad, la forma de
+cada fase): [`docs/source/internals/playground.md`](../../docs/source/internals/playground.md).
 
 ## Usarlo en tu máquina
 
@@ -216,8 +207,6 @@ datos = compile_source("fn main() -> int { return 0; }")
 datos["status"], datos["phases"]["hir"]["pretty"]
 ```
 
-Cómo está hecho por dentro, y por qué: [`ARQUITECTURA.md`](ARQUITECTURA.md).
-
 ## Qué se ve en cada fase
 
 | Fase | Forma | Por qué esa |
@@ -270,37 +259,6 @@ de su fase**, con las cuatro cosas que el proyecto exige de un error:
   justo donde el proyecto explicaba por qué existe cada diagnóstico.
 
 Las pestañas cuyas fases traen diagnósticos se marcan con ● antes de abrirlas.
-
-## Los colores
-
-**También en el editor**, con los mismos colores que las pestañas y por el
-mismo camino: mientras se escribe, el editor pide los tokens a
-`POST /api/lex` —solo el lexer, una pasada, menos de un milisegundo— y pinta
-con ellos. Un resaltador propio volvería a decidir qué es cada palabra, y
-entonces habría **dos respuestas para la misma pregunta**: el editor pintando
-`move` como un identificador y el compilador leyéndolo como una transferencia.
-
-Los tokens se colorean por la **categoría que declara el compilador**
-(`lang_info.token_categories`), no por una heurística de la página. Aquí hubo
-una expresión regular que decidía si `INT` era un tipo o un literal, y se
-equivocaba; `lang_info` existe precisamente *"para que la extensión coloree
-sin reimplementar la gramática"*, y un segundo consumidor con sus propias
-reglas volvería a inventar la respuesta.
-
-Las categorías son las **del lenguaje** —`memory`, `error_handling`,
-`declaration`— y no las genéricas de un resaltador cualquiera, así que el
-color enseña algo de suriaX: `move` y `free` se ven como lo que son.
-
-## El diseño
-
-Colores **planos**: ni un degradado, ni una animación, ni un icono dibujado.
-Lo que separa una zona de otra es una línea y un fondo sólido, que es como se
-ven las herramientas que uno usa ocho horas seguidas. La jerarquía la marcan
-el tamaño y el peso del texto.
-
-El color se reserva para lo que **significa** algo: la severidad de un
-diagnóstico y la clase de un token. Si todo tuviera color, el color no diría
-nada.
 
 ## Los enlaces de la barra
 

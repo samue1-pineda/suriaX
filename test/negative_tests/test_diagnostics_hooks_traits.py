@@ -1,8 +1,4 @@
-"""negative_tests/diagnostics: hooks, traits, visibilidad, regiones retiradas y @impl.
-
-Parte de ``test_diagnostics.py`` (partido por tema); lo compartido esta en
-``diagnostics_support.py``.
-"""
+"""Hooks, traits, visibilidad, regiones retiradas y @impl."""
 
 import os
 import sys
@@ -13,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from helpers import analyze, assert_has_code, assert_ok, error_codes  # noqa: E402
 
 # --------------------------------------------------------------------------- #
-# especificador hook/dunder (el compilador ya no adivina por la forma __x__)
+# especificador hook/dunder (el compilador no adivina por la forma __x__)
 # --------------------------------------------------------------------------- #
 
 def test_hook_desconocido_es_error():
@@ -68,15 +64,14 @@ def test_impl_trait_desconocido():
 
 def _codes(source: str) -> list:
     """Los códigos por ``analyze`` y no por ``error_codes``: lo que pasa por
-    ``error_codes`` entra en el corpus del diferencial compiler/V1, y la V1 todavía
-    no conoce los métodos llanos en un trait (paso 4)."""
+    ``error_codes`` entra en el corpus del diferencial con la V1, que no conoce
+    los métodos llanos en un trait."""
     _, _, errors = analyze(source)
     return [e.code for e in errors]
 
 
 def test_trait_method_with_plain_name_is_met_by_an_impl_method():
-    """Paso 4: un trait puede pedir un método de ``@impl`` (nombre llano).
-    Antes era SEM021 ("debe tener nombre dunder")."""
+    """Un trait puede pedir un método de ``@impl`` (nombre llano)."""
     assert _codes(
         "@trait struct { fn siguiente(self ptr) -> int; } iterable;\n"
         "@impl(iterable) struct { int pos; } L;\n"
@@ -134,13 +129,12 @@ def test_visibilidad_en_declaraciones_top_level_es_valida():
 
 
 # --------------------------------------------------------------------------- #
-# memoria: las construcciones de región ya no son del lenguaje (v0.2.0)
+# memoria: las construcciones de región ya no son del lenguaje
 # --------------------------------------------------------------------------- #
 
 def test_un_bloque_de_region_ya_no_parsea():
-    """No hay que dejar que 'region r { }' siga COMPILANDO por accidente: si
-    algún día 'region' vuelve a ser una sentencia, tiene que ser a propósito.
-    Hoy es un identificador seguido de un bloque, que no es sintaxis válida."""
+    """'region r { }' es un identificador seguido de un bloque, que no es
+    sintaxis válida: si 'region' vuelve a ser sentencia, que sea a propósito."""
     assert error_codes("fn f() -> void { region r { var int x = 1; }; };"), \
         "'region r { }' deberia dejar de parsear"
 

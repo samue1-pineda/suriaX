@@ -7,7 +7,7 @@ RunStatus Machine::call(std::size_t indice, const std::vector<Value>& args,
                Value& salida) {
     const Function& fn = program_.functions[indice];
     if (depth_ >= kMaxDepth) {
-        // las mismas palabras que el interprete: nombra la funcion
+        // Las mismas palabras que el interprete.
         return RunStatus::failure(
             "RT019: desbordamiento de pila al llamar a '" + fn.name + "': " +
                 std::to_string(depth_) + " llamadas anidadas (¿una recursión "
@@ -48,9 +48,8 @@ RunStatus Machine::call(std::size_t indice, const std::vector<Value>& args,
 RunStatus Machine::execute(const Function& fn, Frame& frame, Value& salida) {
     BlockId actual = 0;
     while (true) {
-        // el inicio de un bloque es un punto SEGURO para recoger
-        // cadenas: ninguna instruccion esta a medias con un puntero a
-        // una cadena en la mano
+        // El inicio de un bloque es un punto seguro para recoger cadenas:
+        // ninguna instruccion esta a medias con una cadena en la mano.
         if (barrido_pendiente_) sweep_strings();
         if (actual >= fn.blocks.size()) {
             return RunStatus::failure("salto a un bloque que no existe",
@@ -67,14 +66,10 @@ RunStatus Machine::execute(const Function& fn, Frame& frame, Value& salida) {
                     inst.line, inst.col);
             }
             RunStatus status = execute_inst(inst, frame);
-            // la instruccion que se paso de la memoria es la que se
-            // reporta: es la que reservo (o concateno) de mas. Antes se
-            // RECOGEN las cadenas que ya nadie usa (como una JVM antes de
-            // un OutOfMemoryError): sin eso, un programa correcto fallaria
-            // por basura que el barrido todavia no paso a buscar. Entre
-            // dos instrucciones todo valor vivo esta en un marco, una
-            // global o un campo; si la instruccion LANZO, el valor viaja
-            // en 'status' y no se barre: se vuelve a mirar en la siguiente.
+            // Se reporta la instruccion que se paso de la memoria, despues de
+            // recoger las cadenas que nadie usa (un programa correcto no
+            // debe fallar por basura que el barrido no paso a buscar). Si la
+            // instruccion lanzo, el valor viaja en 'status' y no se barre.
             if (excedida_ && status.ok && !status.thrown) {
                 sweep_strings();
                 if (memoria_.bytes <= limite_bytes_) excedida_ = false;
@@ -88,8 +83,8 @@ RunStatus Machine::execute(const Function& fn, Frame& frame, Value& salida) {
                     inst.line, inst.col);
             }
             if (status.thrown) {
-                // una llamada lanzo: si este bloque esta protegido, el
-                // control salta a su pad con el valor y su etiqueta.
+                // Una llamada lanzo: si este bloque esta protegido, el control
+                // salta a su pad con el valor y su etiqueta.
                 if (block.handler < 0) return status;
                 frame.slots[static_cast<std::size_t>(fn.throw_slot)]
                     .i = status.thrown_value;
@@ -120,8 +115,7 @@ RunStatus Machine::execute(const Function& fn, Frame& frame, Value& salida) {
                 return RunStatus{};
             case Term::Throw: {
                 const std::int64_t valor = frame.regs[block.value].i;
-                // -1 = relanzar lo que ya viajaba: la etiqueta original,
-                // no la del sitio que lo vuelve a soltar.
+                // -1 = relanzar lo que ya viajaba, con su etiqueta original.
                 const std::int64_t tag =
                     block.tag >= 0
                         ? block.tag

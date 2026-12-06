@@ -1,8 +1,4 @@
-"""e2e/libraries: submodulos que se importan entre si.
-
-Parte de ``test_libraries.py`` (partido por tema); lo compartido esta en
-``libraries_support.py``.
-"""
+"""Submódulos que se importan entre sí, y un fuente dentro de su paquete."""
 
 import os
 import sys
@@ -30,9 +26,8 @@ _USA_B = ('#from io #import stdp\n#import pk.b\n'
 
 
 def test_un_submodulo_importa_a_su_hermano():
-    """Regresion: 'pk/b' con '#import pk.a' se reportaba como import
-    circular (SEM010): cargar 'pk.b' marcaba el PAQUETE 'pk' como en carga,
-    y pedir 'pk.a' volvia a entrar en el. Ahora se carga solo el hermano."""
+    """'pk/b' con '#import pk.a' carga solo el hermano, no el paquete entero
+    (que sería un import circular)."""
     assert_project_output({**_pk_hermanos(), "main.srcx": _USA_B}, "2\n")
 
 
@@ -50,10 +45,9 @@ def test_un_ciclo_real_entre_submodulos_se_sigue_detectando():
 
 
 def test_un_fuente_dentro_de_su_paquete_importa_sus_submodulos():
-    """Regresion: un '.srcx' guardado DENTRO de la carpeta del paquete (como
-    'selfhost/aritmetica/calc.srcx') no encontraba 'pk.b': se buscaba 'pk/' junto
-    al fuente, y el fuente ya estaba dentro. El linker busca ahora tambien en
-    la raiz que CONTIENE al paquete del fuente."""
+    """Un '.srcx' guardado DENTRO de la carpeta del paquete (como
+    'selfhost/aritmetica/calc.srcx'): el linker busca también en la raíz que
+    CONTIENE al paquete del fuente."""
     assert_project_output({**_pk_hermanos(), "lib/pk/app.srcx": _USA_B},
                           "2\n", main="lib/pk/app.srcx")
 
@@ -85,11 +79,9 @@ _RECURSO = ('#from io #import stdp\n#import cont.caja as cj\n'
 
 
 def test_un_generico_de_libreria_se_queda_con_su_temporal():
-    """Regresion: 'cj.hace<R>(R{...})' destruia el temporal al terminar la
-    sentencia aunque la Caja lo hubiera guardado: la regla de transferencia
-    miraba el parametro 'T' SIN sustituir. Y la Caja, tipo de libreria
-    ('cj.Caja'), no destruia su campo al salir del bloque. Debe verse UNA
-    liberacion, despues de 'dentro'."""
+    """'cj.hace<R>(R{...})': la regla de transferencia mira el parámetro 'T'
+    sustituido, y la Caja de librería destruye su campo. Una sola
+    liberación, después de 'dentro'."""
     files = {**_CAJA, "main.srcx": _RECURSO + (
         'fn main() -> int {\n'
         '    if (true) {\n'
@@ -137,8 +129,8 @@ _FIG = {"lib/fig.libsrx": "enum Figura { Circulo(int), Cuadro(int), Nada };\n"
 
 
 def test_desestructurar_un_enum_de_libreria_por_su_ruta():
-    """Regresion: 'case fig.Figura.Circulo(r)' no ligaba 'r' (SEM001): las
-    variantes solo se reconocian con un identificador delante."""
+    """'case fig.Figura.Circulo(r)' liga 'r': la variante se reconoce por su
+    ruta."""
     files = {**_FIG, "main.srcx": (
         '#from io #import stdp\n#import fig\n'
         'fn area(fig.Figura f) -> int {\n'
@@ -154,8 +146,7 @@ def test_desestructurar_un_enum_de_libreria_por_su_ruta():
 
 
 def test_un_match_incompleto_sobre_un_enum_de_libreria_se_reporta():
-    """Regresion: SEM030 callaba SIEMPRE con enums de libreria (la rama se
-    trataba como opaca y el match quedaba sin comprobar)."""
+    """SEM030 también con enums de librería."""
     files = {**_FIG, "main.srcx": (
         '#import fig\n'
         'fn area(fig.Figura f) -> int {\n'
@@ -168,9 +159,8 @@ def test_un_match_incompleto_sobre_un_enum_de_libreria_se_reporta():
 
 
 def test_el_campo_de_un_struct_de_libreria_tiene_tipo():
-    """Regresion: el campo de un struct de libreria ('e.msg' con 'e' de tipo
-    'errs.Error') quedaba sin tipo, asi que 'len(e.msg)' fallaba EN EJECUCION
-    (RT006) y un campo mal escrito no se reportaba al compilar."""
+    """El campo de un struct de librería ('e.msg' con 'e' de tipo
+    'errs.Error') tiene tipo al compilar."""
     files = {"lib/errs.libsrx": "struct { str msg; } Error;\n#export as errs\n",
              "main.srcx": (
                  '#from io #import stdp\n#import errs\n'
@@ -199,10 +189,7 @@ def _pk_con_uno_roto(main: str) -> dict:
 
 
 def test_una_libreria_rota_dice_donde_esta_cada_error():
-    """Regresion: el SEM010 juntaba los errores en un mensaje con el archivo
-    de la librería y la línea del consumidor ('b.libsrx:2:1', una posición
-    que no existía), y detrás venía un SEM011 falso: "el paquete no tiene un
-    submódulo 'b'". Ahora cada error sale en SU sitio y el SEM010 en la
+    """Cada error de una librería rota sale en SU sitio, y el SEM010 en la
     línea del import."""
     err = run_project(_pk_con_uno_roto(
         "#import pk.a\n#import pk.b\nfn main() -> int { return a.uno(); };\n"))[2]

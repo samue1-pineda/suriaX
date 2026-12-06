@@ -8,6 +8,8 @@ from typing import List, Optional
 
 
 class DumpsMixin:
+    """Volcados de texto de cada fase para ``#test`` y ``--emit-stage``."""
+
     __slots__ = ()
 
     def _dump_tokens(self) -> None:
@@ -27,11 +29,7 @@ class DumpsMixin:
 
     def _dump_hir(self, program: ast.Program, table, sem_errors: List,
                   *, source_path: Optional[str]) -> None:
-        """Imprime el HIR en el formato de TEXTO de protobuf (educativo,
-        mismo objetivo que ``#test sem``); el binario real lo escribe
-        ``--emit-hir`` (``compiler/main.py``). Con errores previos (sintaxis o
-        semántica) el HIR NO se emite: la frontera no se cruza con un
-        programa inválido."""
+        """Imprime el HIR en el formato de texto de protobuf; con errores previos no lo emite."""
         if self.ctx.errors or sem_errors:
             print("=== #test hir — NO emitido: hay errores previos ===")
             for err in (*self.ctx.errors, *sem_errors):

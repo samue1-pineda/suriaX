@@ -1,19 +1,10 @@
 """El ``.phir`` es REPRODUCIBLE: mismo programa, mismos bytes.
 
-No lo era. Los campos ``map<string, Symbol>`` de la ``SymbolTable`` se
-serializan en un orden no especificado, así que compilar dos veces el mismo
-archivo producía artefactos con los mismos datos y distintos bytes (tres
-corridas seguidas, tres hashes distintos; fijar ``PYTHONHASHSEED`` no lo
-arreglaba, porque el orden lo decide la tabla hash de ``upb``, no la de
-Python).
-
-Eso rompe todo lo que compare artefactos: los golden ``.phir`` del backend
-web, una caché de build por hash, y cualquier diferencial que quiera
-demostrar que un cambio del emisor NO alteró la salida — que es justo la
-herramienta que necesita el plan de ``docs/source/internals/hir_schema_v2.md``.
-
-``emmit_IR.serialize`` es ahora el único sitio que serializa y usa la
-serialización determinista de protobuf. Este archivo lo mantiene así.
+Los ``map<string, Symbol>`` de la ``SymbolTable`` se serializan en un orden no
+especificado (lo decide la tabla hash de ``upb``, no ``PYTHONHASHSEED``), y
+eso rompería los golden, una caché por hash y cualquier diferencial del
+emisor. ``emmit_IR.serialize`` es el único sitio que serializa, y lo hace en
+forma determinista.
 """
 
 from __future__ import annotations
@@ -70,14 +61,9 @@ def _emitir(source: str = _PROGRAMA):
 
 
 def test_el_phir_reserializado_es_identico():
-    """La forma barata de detectar el fallo, y la única que funciona dentro
-    de un solo proceso.
-
-    Emitir dos veces seguidas NO lo detecta: el orden de un mapa es estable
-    mientras la tabla hash sea la misma. Pero un ``Module`` re-parseado
-    construye tablas NUEVAS, así que re-serializarlo solo devuelve los mismos
-    bytes si el orden no depende de ellas.
-    """
+    """Emitir dos veces en un proceso no detecta el fallo (el orden de un mapa
+    es estable mientras la tabla hash sea la misma); re-serializar un
+    ``Module`` re-parseado, sí, porque construye tablas nuevas."""
     from compiler.hir.emmit_IR import serialize
     from compiler.hir.stubs import load_hir_pb2
 
@@ -123,28 +109,13 @@ def test_dos_procesos_emiten_los_mismos_bytes():
 
 
 def test_el_codec_propio_coincide_con_google_protobuf():
-    """El `.phir` que escribimos es protobuf DE VERDAD, no un formato parecido.
+    """El `.phir` que escribimos es protobuf de verdad, no un formato parecido.
 
-    Desde que el HIR se serializa a mano (``src/HIR/wire/``, ver
-    ``PROTOBUF_BRIDGE.md``), el emisor y el lector del proyecto son del mismo
-    autor: podrían compartir un malentendido del formato y las pruebas de ida
-    y vuelta pasarían igual. Esta es la que no puede: los bytes los parsea
-    ``google.protobuf`` con el descriptor generado del ``.proto``, y se
-    comprueba que re-serializarlos dé el MISMO mensaje.
-
-    No compara bytes: el orden de las entradas de un ``map`` no es parte del
-    dato, y protobuf ni siquiera lo garantiza estable entre implementaciones
-    (este codec sí lo fija, por clave). Lo que tiene que coincidir es el
-    mensaje.
-
-    La referencia se genera AQUÍ, con ``protoc``, en un temporal: el proyecto
-    ya no genera stubs (ver ``src/HIR/stubs.py``). Antes esta prueba buscaba
-    el stub en ``compiler/hir/gen/``, que nada volvió a crear, y hacía
-    ``return`` — así que "pasaba" en todas partes, también en la CI, sin
-    haber comparado nunca un byte.
-
-    Se OMITE (visible, con el motivo) si falta ``google.protobuf`` o
-    ``protoc``: el compilador no los necesita, solo esta comprobación.
+    El emisor y el lector del proyecto (``compiler/hir/wire/``) son del mismo
+    autor y podrían compartir un malentendido: aquí los bytes los parsea
+    ``google.protobuf`` con un descriptor generado por ``protoc`` en un
+    temporal, y se compara el MENSAJE (el orden de un ``map`` no es parte del
+    dato). Se omite si falta ``google.protobuf`` o ``protoc``.
     """
     import importlib.util
     import shutil
@@ -192,15 +163,11 @@ def test_el_codec_propio_coincide_con_google_protobuf():
 
 
 def test_el_emisor_es_el_unico_que_serializa():
-    """Frontera: el conocimiento de ``google.protobuf`` se queda en el
-    paquete HIR (lo dice el docstring de ``module_to_text``, y durante un
-    tiempo ``compiler/main.py`` lo incumplía llamando a ``SerializeToString``)."""
+    """El conocimiento de ``google.protobuf`` se queda en el paquete HIR."""
     fuera = []
     # Fuera de la regla: las pruebas, la documentación y las herramientas que
-    # MIDEN la serialización (utils/bench/bench_hir.py la llama a propósito).
-    # Se compara la carpeta de PRIMER nivel: antes bastaba con que la ruta
-    # CONTUVIERA 'dev' o 'test', y una carpeta como 'latest/' se saltaba sin
-    # decirlo.
+    # MIDEN la serialización (utils/bench/bench_hir.py). Se compara la carpeta
+    # de PRIMER nivel de la ruta.
     excluidas = {".git", "node_modules", "docs", "dev", "test", "utils"}
     for carpeta, _dirs, files in os.walk(_REPO_ROOT):
         partes = os.path.relpath(carpeta, _REPO_ROOT).split(os.sep)

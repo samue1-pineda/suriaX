@@ -1,22 +1,9 @@
-"""El ROLLBACK al esquema 1 del HIR, en Python (emisor + lector).
+"""El esquema 1 del HIR en Python (emisor + lector): ``--hir-schema 1``.
 
-El esquema del HIR está VERSIONADO: el 2 (pool de tipos) rinde más que el 1
-(cada tipo inline), y precisamente por estar versionado el 1 puede seguir
-funcionando. ``--hir-schema 1`` lo emite y los lectores aceptan los dos. Ver
-la cabecera de ``compiler/hir/proto/hir.proto`` y ``compiler/hir/schema_v1/``.
-
-Lo que se sostiene aquí:
-
-- un ``.phir`` v1 no lleva ``Module.types`` ni ningún índice: cada tipo va
-  inline, en su campo;
-- normalizar el v1 da, BYTE A BYTE, el v2 del mismo programa (salvo
-  ``schema_version``): es el mismo módulo lógico, con el pool en el mismo
-  orden que el del emisor. Se comprueba sobre programas reales del repositorio;
-- la vista legible de los dos coincide (salvo la cabecera, que dice el esquema);
-- lo que no es un v1 limpio (con pool, con índices) y las versiones que nadie
-  conoce (0, 3) se rechazan con su mensaje.
-
-La ejecución (mismo programa, misma salida en los dos esquemas) está en
+Un ``.phir`` v1 no lleva ``Module.types`` ni índices; normalizarlo da, byte a
+byte, el v2 del mismo programa (salvo ``schema_version``), con el pool en el
+orden del emisor; las vistas legibles coinciden; y lo que no es un v1 limpio,
+o una versión desconocida, se rechaza. La ejecución está en
 ``test/e2e/test_hir_schema_v1.py``.
 """
 
@@ -238,9 +225,8 @@ def test_ida_y_vuelta_sobre_los_phir_reales_del_repositorio():
         module = _leer(datos)
         if module.schema_version != 2:
             continue   # los fixtures del propio esquema 1
-        # se compara contra la serialización CANÓNICA del archivo y no contra
-        # sus bytes: algún fixture viejo ('IO.stdp.phir') se generó con otro
-        # orden de entradas de map, mismos datos y otros bytes
+        # se compara contra la serialización CANÓNICA del archivo: el orden de
+        # las entradas de un map no es parte del dato
         canonico = serialize(module)
         v1 = serialize(to_schema_v1(module))
         assert _normalizado_como_v2(v1) == canonico, os.path.basename(ruta)

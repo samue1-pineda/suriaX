@@ -1,9 +1,4 @@
-"""API publica del paquete ``parser``.
-
-Expone :func:`parse`: el resto del compilador (fases futuras: Semantica,
-HIR) no debe conocer el cursor, el motor Pratt ni como esta organizada la
-gramatica interna -- solo esta funcion y el AST que devuelve.
-"""
+"""API pública del parser: ``parse(tokens)`` devuelve el AST y los errores recuperados."""
 
 from __future__ import annotations
 
@@ -20,11 +15,10 @@ from .parser import Parser
 
 
 def parse(tokens: List[Token]) -> Tuple[ast.Program, list]:
-    """Analiza ``tokens`` (ya producidos por el ``Lexer``).
+    """Analiza ``tokens`` y devuelve ``(programa, errores)``.
 
-    Devuelve ``(programa, errores)``: ``errores`` es la lista de
-    ``ParseError`` recuperados en modo panico (ver ``recovery.py``); el AST
-    devuelto es el mejor esfuerzo posible incluso si hubo errores.
+    ``errores`` son los ``ParseError`` recuperados en modo pánico; el
+    programa es el mejor esfuerzo aun con errores.
     """
     parser = Parser(tokens)
     program = parser.parse()

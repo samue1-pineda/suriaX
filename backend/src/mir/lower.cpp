@@ -5,12 +5,12 @@ namespace suriax::mir {
 using namespace suriax::mir::lowering;
 
 
-// Las variables de nivel de MODULO de toda la imagen. Se recogen ANTES de
-// bajar ningun cuerpo porque una funcion puede leer una global declarada mas
-// abajo, o de otra unidad.
+// Las variables de nivel de modulo de toda la imagen, recogidas antes de
+// bajar ningun cuerpo (una funcion puede leer una global de mas abajo o de
+// otra unidad).
 void collect_globals(const hir::Image& image, const hir::Program& resolved,
                       Program& program, const Shapes& formas) {
-    // (unidad, nombre) de todo lo que alguna funcion toma por direccion
+    // (unidad, nombre) de todo lo que alguna funcion toma por direccion.
     std::set<std::pair<std::string, std::string>> direcciones;
     for (const hir::Function& f : resolved.functions) {
         for (const std::string& n : f.direcciones) direcciones.emplace(f.unit, n);
@@ -34,10 +34,10 @@ void collect_globals(const hir::Image& image, const hir::Program& resolved,
     for (const std::unique_ptr<hir::Unit>& u : image.units()) de(u->module(), u->alias());
 }
 
-// El tipo NOMINAL (sin 'ptr' ni '?') del objeto de un '&obj.campo', antes
-// de bajar nada. Dentro de un '&' el HIR no anota el tipo del objeto, asi que
-// un nombre se busca en los slots de su funcion (o en las globales de su
-// unidad) y 'a.b' baja por el campo 'b' que declara el struct de 'a'.
+// El tipo nominal del objeto de un '&obj.campo', antes de bajar nada. Dentro
+// de un '&' el HIR no anota el tipo del objeto: un nombre se busca en los
+// slots de su funcion (o en las globales de su unidad) y 'a.b' baja por el
+// campo 'b' del struct de 'a'.
 const pb::Type* object_type(const pb::Expr& e, const hir::Function& f,
                                 const pb::Module& m, const Shapes& formas) {
     const auto desnudo = [](const pb::Type* t) -> const pb::Type* {
@@ -78,10 +78,8 @@ const pb::Type* object_type(const pb::Expr& e, const hir::Function& f,
 
 Program lower(const hir::Image& image, const hir::Program& resolved) {
     Program program;
-    // VM002: un enum GENERICO ('enum Res<T, E> { Ok(T), Err(E) }') lleva
-    // payloads de tipo 'T' que la VM no sustituye (el ancho, la destruccion y
-    // el texto saldrian del 'T' sin ligar). Se rechaza donde se declara, en
-    // cualquier unidad cargada.
+    // VM002: un enum generico ('enum Res<T, E> { Ok(T), Err(E) }') lleva
+    // payloads 'T' que la VM no sustituye. Se rechaza donde se declara.
     {
         std::vector<const hir::Unit*> todas;
         for (const std::unique_ptr<hir::Unit>& u : image.units()) todas.push_back(u.get());
@@ -104,8 +102,8 @@ Program lower(const hir::Image& image, const hir::Program& resolved) {
     Instances instancias(image, resolved, program, formas);
     program.entry = resolved.entry;
     collect_globals(image, resolved, program, formas);
-    // los campos escalares tomados por direccion, ANTES de calcular ninguna
-    // forma: la forma de su struct los cuenta como propios
+    // Los campos escalares tomados por direccion, antes de calcular ninguna
+    // forma: su struct los cuenta como propios.
     for (const hir::Function& f : resolved.functions) {
         if (f.direcciones_de_campo.empty()) continue;
         const pb::Module& m = module_of(image, f.unit);
@@ -134,13 +132,9 @@ Program lower(const hir::Image& image, const hir::Program& resolved) {
         program.functions.push_back(std::move(fn));
     }
 
-    // Las sentencias de nivel de MODULO -> una funcion sintetica que la VM
-    // corre antes de la entrada. Librerias primero y el main al final: el
-    // MISMO orden que el interprete, porque una global puede depender de otra
-    // de otra unidad.
-    //
-    // Sin esto las globales existian pero nadie las inicializaba: 'const int
-    // DOBLE = BASE * 2' valia cero.
+    // Las sentencias de nivel de modulo -> una funcion sintetica que la VM
+    // corre antes de la entrada. Librerias primero y el main al final, como
+    // el interprete: una global puede depender de otra de otra unidad.
     {
         Function init;
         init.name = "__module_init";
@@ -153,8 +147,7 @@ Program lower(const hir::Image& image, const hir::Program& resolved) {
         const hir::Function& origen = resolved.functions[i];
         if (origen.decl == nullptr || origen.prototype) continue;
         Function& destino = program.functions[i];
-        // El pool de tipos es el de la UNIDAD de la funcion: un 'type_id' no
-        // significa lo mismo en dos unidades distintas.
+        // El pool de tipos es el de la unidad de la funcion.
         const pb::Module& module = module_of(image, origen.unit);
         Lowering lowering(module, resolved, destino, program, image, origen.unit,
                           formas, instancias);
@@ -185,8 +178,8 @@ Program lower(const hir::Image& image, const hir::Program& resolved) {
         instancias.dump();
     }
 
-    // Las INSTANCIAS de los genericos, hasta que no quede ninguna pedida:
-    // bajar una puede pedir otras ('dynamic<C>' llama a 'reserve<C>').
+    // Las instancias de los genericos, hasta que no quede ninguna pedida
+    // ('dynamic<C>' llama a 'reserve<C>').
     const auto bajar_instancias = [&]() {
         while (instancias.has_pending()) {
             const Instances::Pending p = instancias.next_pending();
@@ -204,10 +197,9 @@ Program lower(const hir::Image& image, const hir::Program& resolved) {
         }
     };
     bajar_instancias();
-    // Cada FORMA sabe su '__free__': la instancia para su tipo concreto
-    // ('Caja<R>' corre el '__free__' de 'Caja' instanciado con 'R'). Lo usa
-    // 'Destruir'. Pedir una instancia puede bajar funciones que crean formas
-    // nuevas: hasta que no quede ninguna sin mirar.
+    // Cada forma sabe su '__free__' (la instancia para su tipo concreto), que
+    // usa 'Destruir'. Pedir una instancia puede crear formas nuevas: hasta que
+    // no quede ninguna sin mirar.
     for (std::size_t hecha = 0;;) {
         for (; hecha < program.layouts.size(); ++hecha) {
             pb::Type tipo;
@@ -221,9 +213,8 @@ Program lower(const hir::Image& image, const hir::Program& resolved) {
         if (!instancias.has_pending()) break;
         bajar_instancias();
     }
-    // Todo PROTOTIPO de la imagen es una primitiva, aunque nadie lo llame:
-    // '#extern cpp' dice de cada uno si se liga o por que no, como el
-    // interprete (que los recorre todos al ligar).
+    // Todo prototipo de la imagen es una primitiva aunque nadie lo llame:
+    // '#extern cpp' dice de cada uno si se liga o por que no.
     for (const hir::Function& f : resolved.functions) {
         if (!f.prototype || f.decl == nullptr) continue;
         if (std::find(program.hosts.begin(), program.hosts.end(), f.name) != program.hosts.end()) {

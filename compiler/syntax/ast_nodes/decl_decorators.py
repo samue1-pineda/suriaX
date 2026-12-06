@@ -11,15 +11,11 @@ from .decl_functions import FunctionDecl
 
 @dataclass(slots=True)
 class DecoratorDecl(Declaration):
-    """``@name [ "(" args ")" ] decl`` -- decorador GENERALIZADO.
+    """``@name [ "(" args ")" ] decl``: un decorador sobre una ``fn``, un ``struct`` o un ``enum``.
 
-    ``target`` es la declaración decorada: una función (``@inline fn``), un
-    ``struct`` (``@impl(iterable) struct``) o un ``enum``. ``args`` son los
-    nombres entre paréntesis (``@impl(iterable)`` -> ``["iterable"]``); vacío
-    para un decorador sin argumentos. El parser solo transporta el hecho; qué
-    hace cada decorador es de la Semántica (``@impl`` verifica conformidad de
-    trait, ver ``TraitDecl``). ``@trait`` NO produce un ``DecoratorDecl``: tiene
-    cuerpo propio y produce un :class:`TraitDecl`."""
+    ``args`` son los nombres entre paréntesis (``@impl(iterable)`` ->
+    ``["iterable"]``). ``@trait`` no produce este nodo sino un ``TraitDecl``.
+    """
     name: str
     target: Union[FunctionDecl, "StructDecl", "EnumDecl"]
     args: List[str] = field(default_factory=list)
@@ -29,23 +25,17 @@ class DecoratorDecl(Declaration):
 
 
 def undecorated(item: "ASTNode") -> "ASTNode":
-    """La declaracion que hay debajo de un decorador (``@impl(X) struct`` ->
-    el ``struct``), o ``item`` tal cual si no esta decorado. Es la forma
-    comun de recorrer los items de un programa sin preguntar por el decorador
-    en cada fase."""
+    """La declaración bajo un decorador (``@impl(X) struct`` -> el ``struct``), o ``item`` si no está decorado."""
     return item.target if isinstance(item, DecoratorDecl) else item
 
 
 @dataclass(slots=True)
 class ImplDecl(Declaration):
-    """``@impl Tipo { fn m(...) ... }`` -- bloque de MÉTODOS de ``Tipo``.
+    """``@impl Tipo { fn m(...) ... }``: bloque de métodos con receptor explícito.
 
-    Azúcar de agrupación: cada ``fn`` del bloque es un método con RECEPTOR
-    EXPLÍCITO (primer parámetro ``Tipo ptr [mutable] self``), registrado como
-    un ``dunder`` de nombre LLANO (``(Tipo, "push")``) para despacharse como
-    ``x.push(...)``. El parser lo APLANA en sus ``methods`` (cada uno un
-    ``FunctionDecl`` con ``specifier="dunder"`` y ``dunder=name``): las fases
-    posteriores nunca ven un ``ImplDecl``, solo los métodos ya marcados."""
+    El parser lo aplana en ``FunctionDecl`` con ``specifier="dunder"``; las
+    fases siguientes no ven un ``ImplDecl``.
+    """
     type_name: str
     methods: List[FunctionDecl] = field(default_factory=list)
     type_params: List[str] = field(default_factory=list)
@@ -60,9 +50,7 @@ class ImplDecl(Declaration):
 
 @dataclass(slots=True)
 class TraitMethod(ASTNode):
-    """Un método REQUERIDO por un trait: un prototipo (sin cuerpo) cuyos
-    parámetros son solo TIPOS (sin nombre). ``self`` en un tipo representa el
-    tipo que implementará el trait (:class:`SelfTypeExpr`)."""
+    """Un método requerido por un trait: prototipo cuyos parámetros son solo tipos, sin nombre."""
     name: str
     params: List[TypeExpr] = field(default_factory=list)
     return_type: Optional[TypeExpr] = None
@@ -72,18 +60,11 @@ class TraitMethod(ASTNode):
 
 @dataclass(slots=True)
 class TraitDecl(Declaration):
-    """``@trait`` -> contrato con nombre = conjunto de firmas de método dunder.
+    """``@trait``: un contrato con nombre, un conjunto de firmas de método.
 
-    Dos formas (ambas producen este nodo):
-
-     - **struct**: ``@trait [vis] struct { <trait_method>... } Nombre;`` --
-       agrupa varios métodos bajo ``Nombre``.
-     - **suelta**: ``@trait [vis] [dunder] fn __x__(<tipos>) -> T;`` -- un
-       trait de UN método, cuyo nombre ES el del método (``__x__``).
-
-    Un tipo declara que lo cumple con ``@impl(Nombre) struct { ... } T;``; la
-    Semántica (``semantic/traits.py``) verifica que ``T`` provea cada método
-    con la firma exacta (``self`` -> ``T``)."""
+    Forma struct (``@trait struct { ... } Nombre;``) o suelta
+    (``@trait fn __x__(<tipos>) -> T;``, que se llama como su método).
+    """
     name: str
     methods: List[TraitMethod] = field(default_factory=list)
     visibility: Optional[str] = None

@@ -82,9 +82,7 @@ def _exists(ruta: Any) -> bool:
 
 
 def _make_dir(ruta: Any) -> None:
-    """``mkdir -p``: crea la carpeta y las que le falten; si ya existe, nada.
-    Un archivo con ese nombre, o una ruta que no se puede crear, es
-    ``ErrorDeArchivo`` (el mismo mensaje que la VM)."""
+    """``mkdir -p``; ``ErrorDeArchivo`` si hay un archivo con ese nombre o no se puede crear."""
     ruta = str(ruta)
     try:
         os.makedirs(ruta, exist_ok=True)
@@ -123,13 +121,8 @@ def _entry_at(ruta: Any, i: Any) -> str:
     return nombres[i]
 
 
-# --- stdlib/sistema/archivos: borrar, renombrar, fecha de modificación -------- #
-
 def _delete(ruta: Any) -> None:
-    """Un archivo, o una carpeta VACÍA. Una carpeta con cosas dentro no se
-    borra: vaciarla es una decisión del programa, no un efecto secundario.
-    Lo que no existe tampoco: borrar algo que no estaba suele ser un error
-    de ruta, y decirlo cuesta menos que buscarlo después."""
+    """Borra un archivo o una carpeta vacía; lo que no existe es ``ErrorDeArchivo``."""
     ruta = str(ruta)
     if not os.path.lexists(ruta):
         raise FileAccessError(f"no existe '{ruta}'")
@@ -145,10 +138,7 @@ def _delete(ruta: Any) -> None:
 
 
 def _rename(origen: Any, destino: Any) -> None:
-    """Mueve ``origen`` a ``destino`` de UNA vez: quien mire ve el archivo
-    viejo o el nuevo, nunca uno a medias. Si ``destino`` existe (y es un
-    archivo) se reemplaza. Es la forma de escribir un archivo sin que un
-    fallo a medio camino lo deje roto: escribir un temporal y renombrarlo."""
+    """Mueve ``origen`` a ``destino`` de forma atómica, reemplazando un archivo que ya esté."""
     origen, destino = str(origen), str(destino)
     if not os.path.lexists(origen):
         raise FileAccessError(f"no existe '{origen}'")
@@ -160,8 +150,7 @@ def _rename(origen: Any, destino: Any) -> None:
 
 
 def _modified_ms(ruta: Any) -> int:
-    """Cuándo cambió por última vez, en MILISEGUNDOS desde 1970 (UTC): la
-    misma unidad que ``tiempo.ahora()``, para poder compararlos."""
+    """Cuándo cambió por última vez, en milisegundos desde 1970 (UTC), como ``tiempo.ahora()``."""
     ruta = str(ruta)
     try:
         return os.stat(ruta).st_mtime_ns // 1_000_000

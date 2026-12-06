@@ -1,16 +1,10 @@
-"""negative_tests/diagnostics: 'sort_by', 'filter', 'func.map', 'func.fold'
-y los ARGUMENTOS de una llamada a un método.
+"""'sort_by', 'filter', 'func.map', 'func.fold' y los ARGUMENTOS de una
+llamada a un método.
 
-Antes, ``x.metodo(args)`` solo comprobaba la propiedad (``move``): ni la
-aridad ni el tipo de cada argumento. ``v.push("hola")`` sobre un
-``Vector<int>``, ``v.push(1, 2)`` o ``v.sort_by(f)`` con una ``f`` de otro
-tipo compilaban y fallaban (o no) al ejecutar. Ahora es ``SEM008`` (aridad)
-y ``AST006`` (tipo), como en una llamada a una función.
-
-Lo que COPIA un elemento con destructor ('filter', y hoy 'func.map' y
-'func.fold', que le pasan a 'f' una copia) es ``SEM038`` en la llamada.
-
-Se comprueban el CÓDIGO y la POSICIÓN (línea, columna), nunca el texto.
+``x.metodo(args)`` comprueba la aridad (``SEM008``) y el tipo de cada
+argumento (``AST006``), como una llamada a una función. Lo que COPIA un
+elemento con destructor ('filter', 'func.map', 'func.fold') es ``SEM038`` en
+la llamada. Se comprueban el código y la posición, nunca el texto.
 """
 
 import os
@@ -151,8 +145,8 @@ def test_fold_with_the_wrong_initial_value_or_function_is_ast006():
 
 
 def test_map_and_fold_on_elements_with_a_destructor_are_sem038():
-    """Hoy 'f' recibe un puntero a una COPIA del elemento ('&' sobre un
-    escalar de un bloque es RT011), y la copia de un 'R' son dos dueños."""
+    """'f' recibe un puntero a una COPIA del elemento, y la copia de un 'R'
+    son dos dueños."""
     _expect("#import array.vector as vec\n"
             "#import func\n"
             "struct { int id; } R;\n"
@@ -171,7 +165,6 @@ def test_map_and_fold_on_elements_with_a_destructor_are_sem038():
 # --------------------------------------------------------------------------- #
 
 def test_a_method_argument_of_the_wrong_type_is_ast006():
-    """Antes compilaba y era un ICE000 del intérprete al comparar."""
     _expect(_with_main("    v.push(\"hola\");\n"
                        "    var int g = v.get(\"a\");"),
             [("AST006", 11, 12), ("AST006", 12, 23)])

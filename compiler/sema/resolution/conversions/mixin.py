@@ -1,4 +1,4 @@
-"""Conversiones, compuestas de sus partes. La clase que compone los sub-mixins de este paquete."""
+"""``ConversionsMixin``: compone los mixins de ``conversions/`` en una base de ``ScopeResolver``."""
 
 from __future__ import annotations
 

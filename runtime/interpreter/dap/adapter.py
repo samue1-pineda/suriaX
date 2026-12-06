@@ -18,10 +18,8 @@ class Adaptador(TransportMixin, SessionMixin, ExecutionMixin, BreakpointsMixin, 
     def __init__(self, entrada, salida, lee_banderas=None) -> None:
         self._entrada = entrada
         self._salida = salida
-        # quien arranca el adaptador le da la función que entiende las
-        # banderas de 'launch' (la CLI: ``cli.depurar.banderas``). El
-        # depurador es del compilador y no conoce a la terminal; sin ella,
-        # una sesión no admite banderas.
+        # quien lo arranca da la función que entiende las banderas de
+        # 'launch'; sin ella, una sesión no admite banderas
         self._lee_banderas = lee_banderas
         self._escribe = threading.Lock()
         self._seq = 0
@@ -32,19 +30,14 @@ class Adaptador(TransportMixin, SessionMixin, ExecutionMixin, BreakpointsMixin, 
         self._hilo: Optional[threading.Thread] = None
         self._terminar = False
         self._fin = threading.Event()
-        # lo que el editor puede pedir desplegar mientras está detenido:
-        # número -> función que da la lista de variables. Se vacía al seguir,
-        # como manda el protocolo (una referencia vale solo durante la parada).
+        # número -> función que da las variables; se vacía al seguir (una
+        # referencia DAP vale solo durante la parada)
         self._refs: Dict[int, Any] = {}
         self._marcos: List[nucleo.Marco] = []
-        # por defecto, como el filtro que el editor trae marcado: parar donde
-        # el programa va a terminar por un error.
+        # por defecto, el filtro que el editor trae marcado
         self._errores: Optional[str] = nucleo.SIN_ATRAPAR
         self._banderas: Dict[str, dict] = {"compilar": {}, "ejecutar": {}}
 
-    # ------------------------------------------------------------------ #
-    # el bucle
-    # ------------------------------------------------------------------ #
     def atiende(self) -> int:
         """Lee peticiones hasta que el editor se va. Devuelve el código de
         salida del adaptador (no el del programa)."""
@@ -69,7 +62,6 @@ class Adaptador(TransportMixin, SessionMixin, ExecutionMixin, BreakpointsMixin, 
         return 0
 
 
-# Nombres que archivos anteriores de este paquete usan al ejecutar y que
-# no podían importar al cargar sin formar un ciclo: se los da este archivo.
+# 'narrator' usa estos nombres al ejecutar y no puede importarlos sin un ciclo
 from . import narrator as _narrator_module  # noqa: E402
 _narrator_module.Adaptador = Adaptador

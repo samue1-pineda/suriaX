@@ -1,16 +1,8 @@
 """Errores INTERNOS del compilador (ICE000): un fallo del compilador, no del programa.
 
-Lo que se protege aquí:
-
-- un fallo interno sale con su PROPIO código de salida (6), no con el 1 de
-  "tu programa tiene errores";
-- el informe es el de Python: la traza de la excepción original (dónde y por
-  qué dentro del compilador) más la fase y el archivo que se procesaba;
-- un error DEL PROGRAMA que antes reventaba como traceback (un fuente que no
-  es UTF-8) es un diagnóstico normal, no un ICE.
-
-Los fallos se provocan sustituyendo UNA función del compilador por otra que
-lanza: es la forma de tener un "bug" reproducible sin romper el código real.
+Un fallo interno sale con su propio código de salida (6), con la traza de la
+excepción original más la fase y el archivo. Los fallos se provocan
+sustituyendo UNA función del compilador por otra que lanza.
 """
 
 from __future__ import annotations
@@ -175,8 +167,7 @@ def test_la_cli_muestra_el_ICE_y_sale_con_6():
 
 
 def test_emit_stage_ante_un_fallo_interno_no_devuelve_exito():
-    """Antes devolvía 0 con 'no se pudo volcar la fase': un fallo del
-    compilador que el visualizador leía como éxito."""
+    """Un fallo del compilador no puede leerse como éxito."""
     from compiler.driver import inspect as driver_inspect
     from compiler.parse import parser as modulo_parser
 
@@ -189,10 +180,8 @@ def test_emit_stage_ante_un_fallo_interno_no_devuelve_exito():
 
 
 def test_un_fallo_al_construir_el_indice_no_escapa_del_canal():
-    """``emit_index`` construía el índice FUERA de la guarda del canal: un
-    fallo ahí salía como excepción, y el canal del editor promete no lanzar
-    nunca. Ahora es un ``ICE000`` entre los diagnósticos, con el índice
-    vacío, y los diagnósticos del programa siguen ahí."""
+    """El canal del editor promete no lanzar nunca: un fallo al construir el
+    índice es un ``ICE000`` entre los diagnósticos, con el índice vacío."""
     from compiler.driver import inspect as driver_inspect
     from compiler.sema import index as modulo_indice
 
@@ -207,9 +196,8 @@ def test_un_fallo_al_construir_el_indice_no_escapa_del_canal():
 
 
 def test_el_canal_analiza_el_texto_que_recibe_y_no_el_del_disco():
-    """Quien tiene el texto en memoria —un servidor de lenguaje con el
-    buffer del editor— lo pasa como argumento. Antes solo podía darlo por la
-    entrada estándar, que en un servidor es el canal del protocolo."""
+    """Quien tiene el texto en memoria (un servidor de lenguaje) lo pasa como
+    argumento: la entrada estándar es, en un servidor, el canal del protocolo."""
     from compiler.driver import inspect as driver_inspect
 
     with tempfile.TemporaryDirectory(prefix="suriax-ice-") as tmp:
@@ -231,7 +219,7 @@ def test_el_canal_analiza_el_texto_que_recibe_y_no_el_del_disco():
 # --------------------------------------------------------------------------- #
 
 def test_un_fuente_que_no_es_utf8_es_LEX008_y_no_un_traceback():
-    """Un error del PROGRAMA: antes tumbaba la CLI con un traceback crudo."""
+    """Un error del PROGRAMA, no un traceback."""
     with tempfile.TemporaryDirectory(prefix="suriax-ice-") as tmp:
         ruta = _fuente_temporal(tmp, b"fn main() -> int { return 0; };\n\xff\xfe\n")
         proc = subprocess.run([sys.executable, os.path.join(_V0, "main.py"), ruta],

@@ -1,13 +1,5 @@
-"""``#extern cpp`` EJECUTABLE: el bloque se compila y sus prototipos se ligan.
-
-El viaje del bloque hasta una unidad de traducción ya lo cubre
-``test_backend_cpp.py``; esto cubre el otro tramo — que ese C++ se construya y
-que suriaX pueda LLAMARLO. Sin él, `#extern cpp` era código que cruzaba la
-frontera y se quedaba mirando.
-
-Todo aquí se OMITE si no hay compilador de C++: es una dependencia del
-sistema, no del compilador, y un `.srcx` sin `#extern` sigue compilando sin
-ella.
+"""``#extern cpp`` ejecutable: el bloque se compila y sus prototipos se ligan
+y se llaman desde suriaX. Sin compilador de C++ en el sistema, se omite.
 """
 
 import os
@@ -150,13 +142,8 @@ _MAIN_FAC = "#import fac\nfn main() -> int { return fac.por_factor(6); };\n"
 
 
 def test_una_libreria_declara_las_banderas_que_su_cpp_necesita():
-    """``requires("-DFACTOR=7")``: quien trae el C++ dice de qué depende.
-
-    Antes las banderas salían SOLO del yaml del consumidor, así que usar una
-    librería que enlaza X11 obligaba a enterarse de que existe X11 y a
-    repetirlo en cada proyecto. Aquí el consumidor no declara toolchain
-    ninguno y aun así compila.
-    """
+    """``requires("-DFACTOR=7")``: quien trae el C++ dice de qué depende, y el
+    consumidor no declara toolchain ninguno."""
     if not _hay_cxx():
         omitir("no hay compilador de C++ (g++/clang++)")
     code, _out, err = run_project(
@@ -174,8 +161,7 @@ def test_sin_declararlas_el_cpp_de_la_libreria_no_compila():
     code, _out, err = run_project(
         {"lib/fac.libsrx": sin, "main.srcx": _MAIN_FAC}, args=["--run"])
     assert code != 42, (code, err)
-    # no compila, y POR la bandera que falta (el #error de la librería); antes
-    # bastaba cualquiera de los dos textos, y un C++ roto por otra causa pasaba
+    # no compila, y POR la bandera que falta (el #error de la librería)
     assert "no compila" in err and "no llego al compilador" in err, err
 
 
@@ -225,10 +211,8 @@ def test_la_tabla_de_tipos_dice_lo_mismo_que_la_de_htims():
 # --------------------------------------------------------------------------- #
 # ¿COMBINABLE, o solo invocable?
 # --------------------------------------------------------------------------- #
-# El README promete "c++ interoperability". Llamar a una función no es
-# interoperar: interoperar es que los DATOS crucen en los dos sentidos. Estas
-# pruebas son esa demostración, y también dicen dónde se acaba — un límite
-# conocido vale más que una promesa sin medir.
+# Interoperar es que los DATOS crucen en los dos sentidos, no solo llamar a una
+# función. Estas pruebas lo demuestran y dicen dónde se acaba.
 
 _MEMORIA = '''\
 #import mem

@@ -1,34 +1,10 @@
 #!/usr/bin/env python3
-"""Diferencial de suriaX (utils/diff): esquema 1 frente a 2 del HIR, y
-compilador V0 frente a V1, en tres targets (intérprete, VM y web).
+"""Diferencial de suriaX: esquema 1 frente a 2 del HIR, y compilador V0 frente
+a V1, en tres targets (intérprete, VM y web).
 
-Para cada programa de ``utils/diff/programs/`` se emiten TRES ``.phir``, cada uno
-con sus unidades de librería en su carpeta:
-
-- ``s1``: la V0 con ``--hir-schema 1`` (el esquema inicial: tipos inline);
-- ``s2``: la V0 con ``--hir-schema 2`` (el de hoy: pool de tipos);
-- ``v1``: el compilador V1 (escrito en suriaX, en la VM), que emite el 2.
-
-Se mide la EMISIÓN de cada uno y el tamaño; y con cada ``.phir`` y en cada
-target, la LECTURA (cargar y ligar sin ejecutar) y la EJECUCIÓN, con la
-salida y el código comparados con la REFERENCIA (el intérprete con ``s2``).
-Cada celda queda OK, NOT SUPPORTED (un rechazo explícito con código) o ERROR
-(una divergencia de verdad).
-
-La comparación PRINCIPAL es ``s1`` frente a ``s2`` (el esquema); la de
-compiladores (``s2`` frente a ``v1``) es un apartado aparte.
-
-Cada medida se repite ``--reps`` veces (30 por defecto); la primera se
-descarta; se informa la MEDIANA de las restantes, con mínimo, máximo y rango
-intercuartílico. Si la corrida de calentamiento dice que una celda pasaría de
-``--cell-budget`` segundos, esa celda (y solo esa) hace menos corridas, y se
-dice en ``RESULTS.md``.
-
-Escribe ``utils/diff/results.json`` (los datos crudos) y, desde esos mismos
-datos y siempre juntos, ``utils/diff/RESULTS.md`` y las figuras ``figure.svg``,
-``size_change.svg`` y ``methodology.svg`` (ver ``figure.py`` y
-``methodology.py``): todo sale de la misma corrida. Los artefactos van a
-``utils/diff/work/`` (ignorado por git).
+Escribe ``utils/diff/results.json`` y, desde esos mismos datos, ``RESULTS.md``
+y las figuras; los artefactos van a ``utils/diff/work/``. La metodología está
+en ``utils/diff/README.md``.
 
 Uso (desde la raíz del repositorio):
     python utils/diff/run_diff.py --reps 3          # prueba rápida

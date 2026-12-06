@@ -1,22 +1,8 @@
-// Normalizacion del ESQUEMA 1 del HIR (tipos inline, sin pool) a la forma de
-// hoy (pool 'Module.types' + indices 'type_id'). Espejo de
-// 'compiler/hir/schema_v1.normalize_v1': mismo resultado, mismo orden del pool.
-//
-// Por que existe: el esquema esta VERSIONADO, y el 1 tiene que poder seguir
-// ejecutandose (ver la cabecera de hir.proto). El lector lo NORMALIZA al
-// cargar y desde ahi la VM, el MIR y las vistas tienen un solo camino, el del
-// esquema 2: nada de lo que viene despues sabe que existio el 1.
-//
-// El ORDEN del pool es el del emisor: el tipo de cada nodo entra antes que el
-// de sus hijos, y en una funcion/lambda los parametros, luego el retorno y
-// luego el cuerpo. No cambia lo que el programa significa (un indice es una
-// direccion en una tabla), pero hace que el pool salga igual que el del
-// emisor y que las vistas ('--pretty', '--summary') de un v1 coincidan con
-// las de Python sobre el mismo archivo.
-//
-// El recorrido es EXPLICITO, con un 'switch' sin 'default' por cada 'oneof'
-// (regla A-3): un nodo nuevo que no se anada aqui es un aviso del compilador
-// de C++, no un tipo que se queda sin normalizar en silencio.
+// Normalizacion del esquema 1 del HIR (tipos inline, sin pool) a la forma del
+// 2 (pool 'Module.types' + indices 'type_id'). Espejo de
+// 'compiler/hir/schema_v1': mismo resultado y mismo orden del pool (el tipo
+// de cada nodo antes que el de sus hijos; en una funcion o lambda, los
+// parametros, el retorno y el cuerpo).
 #include <string>
 #include <unordered_map>
 
@@ -37,7 +23,7 @@ public:
                     " entradas): el archivo mezcla los dos esquemas";
             return false;
         }
-        // 0 = sin tipo: el tipo VACIO, igual que en el emisor
+        // 0 = sin tipo, igual que en el emisor.
         const pb::Type& vacio = *module_.add_types();
         ids_.emplace(type_key(vacio), 0);
         for (int i = 0; i < module_.items_size(); ++i) decl(*module_.mutable_items(i));
@@ -66,7 +52,7 @@ private:
         }
     }
 
-    // un campo de tipo singular: el inline pasa al pool y su indice al nodo
+    // Un campo de tipo singular: el inline pasa al pool y su indice al nodo.
     template <class M>
     void fold(M& msg, std::uint32_t current_id, const char* field) {
         if (current_id != 0) {
@@ -146,7 +132,7 @@ private:
                 if (e.move_expr().has_operand()) expr(*e.mutable_move_expr()->mutable_operand());
                 break;
             case pb::Expr::kLambdaExpr: {
-                // el orden del emisor: parametros, retorno, cuerpo
+                // El orden del emisor: parametros, retorno, cuerpo.
                 pb::LambdaExpr& l = *e.mutable_lambda_expr();
                 for (int i = 0; i < l.params_size(); ++i) {
                     pb::Parameter& p = *l.mutable_params(i);
@@ -233,7 +219,7 @@ private:
                 pb::TryStmt& t = *s.mutable_try_stmt();
                 if (t.has_try_block()) block(*t.mutable_try_block());
                 for (int i = 0; i < t.catches_size(); ++i) {
-                    // 'CatchClause.type' siempre fue inline
+                    // 'CatchClause.type' siempre fue inline.
                     pb::CatchClause& c = *t.mutable_catches(i);
                     if (c.has_block()) block(*c.mutable_block());
                 }
@@ -258,7 +244,7 @@ private:
             case pb::Decl::NODE_NOT_SET:
                 break;
             case pb::Decl::kFunction: {
-                // el orden del emisor: parametros, retorno, cuerpo
+                // El orden del emisor: parametros, retorno, cuerpo.
                 pb::FunctionDecl& f = *d.mutable_function();
                 for (int i = 0; i < f.params_size(); ++i) {
                     pb::Parameter& p = *f.mutable_params(i);

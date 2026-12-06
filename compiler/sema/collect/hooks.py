@@ -12,8 +12,7 @@ from ..symbol_table import Symbol, SymbolKind
 from .registry import _canonical, _declare_type_params
 
 
-#: hooks que un enum SIN payload no puede declarar: lo que harian ya lo hace
-#: el entero que es.
+#: hooks que un enum sin payload no puede declarar: ya es un entero
 _SIMPLE_ENUM_NATIVE_HOOKS = frozenset({"eq", "cmp", "hash"})
 
 
@@ -21,13 +20,8 @@ def _value_hooks_on_simple_enums(program: ast.Program,
                                      ctx: SemanticContext) -> None:
     """``__eq__``/``__cmp__``/``__hash__`` sobre un enum sin payload: SEM006.
 
-    En ejecucion un enum sin payload ES un entero (``Color.AZUL`` vale 2), en
-    los dos motores. Dentro de un generico nada distingue ese entero de un
-    ``int``, asi que ningun motor puede llamar al hook: se comparaba, se
-    ordenaba y se hasheaba como el entero que es y el hook no corria nunca,
-    sin que nada lo dijera. Un hook que se acepta y no se llama es un error
-    silencioso; se rechaza al declararlo. Se mira al terminar la pasada
-    porque el ``enum`` puede declararse despues que su hook.
+    Ese enum es un entero en ejecución y ningún motor llamaría al hook. Se
+    mira al final de la pasada: el enum puede declararse después del hook.
     """
     simples = set()
     for item in program.items:
@@ -56,9 +50,10 @@ def _value_hooks_on_simple_enums(program: ast.Program,
 
 
 def _collect_dunder(fn: ast.FunctionDecl, ctx: SemanticContext) -> None:
-    """``dunder fn __x__(T ptr self, ...)``: método especial LIBRE, indexado
-    por ``(T, __x__)`` (los "hooks del usuario"). Su primer parámetro define el
-    tipo dueño; sin uno nominal no se puede asociar a un tipo."""
+    """Registra ``dunder fn __x__(T ptr self, ...)`` bajo ``(T, __x__)``.
+
+    Sin primer parámetro nominal es ``InvalidDunderSignatureError``.
+    """
     owner = core_nominal_name(_canonical(fn.params[0].restype, ctx)) if fn.params else None
     if owner is None:
         ctx.error(SemanticError.InvalidDunderSignatureError(
@@ -67,10 +62,8 @@ def _collect_dunder(fn: ast.FunctionDecl, ctx: SemanticContext) -> None:
             line=fn.ln, column=fn.col,
         ))
         return
-    # METODO GENERICO ('fn map<U>(...)' dentro de '@impl Caja<T>'): sus
-    # parametros propios se declaran como los de una funcion. No pueden
-    # repetir los del '@impl': 'T' ya nombra el argumento del receptor, y un
-    # segundo 'T' ligaria a otra cosa con el mismo nombre.
+    # un método genérico no puede repetir los parámetros de su '@impl':
+    # 'T' ya nombra el argumento del receptor
     repetidos = set(fn.type_params) & set(fn.impl_type_params or ())
     for nombre in sorted(repetidos):
         ctx.error(SemanticError.DuplicateSymbolError(
@@ -98,15 +91,9 @@ def _collect_dunder(fn: ast.FunctionDecl, ctx: SemanticContext) -> None:
 
 
 def _collect_hook(fn: ast.FunctionDecl, ctx: SemanticContext) -> None:
-    # 'hook' promete un nombre del SET FIJO; si no lo es, es un error explicito
-    # (antes un '__foo__' desconocido se ignoraba en silencio — ahora el
-    # usuario afirmo que es un hook).
     vocabulario = getattr(ctx, "hook_specs", None) or HOOK_SPECS
     if fn.dunder is None or fn.dunder not in vocabulario:
-        # el set que se lista es el de ESTE proyecto: el fijo del compilador
-        # mas lo que declare su 'extends.srcx'. Decirle al usuario que
-        # '__gravity__' no existe sin mencionar que su propio proyecto puede
-        # declararlo seria enviarlo al sitio equivocado.
+        # se lista el vocabulario de este proyecto, incluido 'extends.srcx'
         disponibles = sorted("__" + n + "__" for n in vocabulario)
         aportados = sorted("__" + n + "__" for n, spec in vocabulario.items()
                            if getattr(spec, "declared", None) is not None)
@@ -127,12 +114,8 @@ def _collect_hook(fn: ast.FunctionDecl, ctx: SemanticContext) -> None:
         ))
         return
 
-    # Un dueño CALIFICADO nombra el tipo de otra unidad: es un hook HUÉRFANO
-    # y no se admite. Los hooks de un tipo viven con el tipo, y el motivo es
-    # que la tabla de despacho es una sola: si dos librerías le colgaran un
-    # '__free__' al mismo tipo ajeno, cuál corre dependería del orden de
-    # carga, en silencio. Antes esto no fallaba — se registraba bajo el
-    # nombre calificado, nadie lo buscaba ahí y el hook no corría nunca.
+    # un dueño calificado es de otra unidad: con una sola tabla de despacho,
+    # dos librerías colgando hooks al mismo tipo dependerían del orden de carga
     if "." in owner:
         ctx.error(SemanticError.InvalidHookSignatureError(
             f"'{fn.name}' se declara para '{owner}', que es de otra unidad. "
@@ -144,18 +127,13 @@ def _collect_hook(fn: ast.FunctionDecl, ctx: SemanticContext) -> None:
     owner = ctx.qualify(owner)
 
     spec = vocabulario[fn.dunder]
-    # La FIRMA tambien se canonicaliza: viaja al HIR y el runtime indexa las
-    # conversiones por la identidad estructural del par (origen, destino).
-    # Registrarla sin calificar y consultarla calificada era no encontrarla.
+    # la firma se canonicaliza: el runtime indexa las conversiones por el par
     symbol = Symbol(
         name=fn.name, kind=SymbolKind.HOOK, ln=fn.ln, col=fn.col,
         type=_canonical(fn.return_restype, ctx),
         param_types=tuple(_canonical(p.restype, ctx)
                           for p in fn.params if p.restype is not None),
         hook_kind=spec.kind, hook_owner=owner, visibility=fn.visibility,
-        # los hooks del vocabulario fijo se identifican por su 'kind'; uno
-        # declarado por el proyecto, por su NOMBRE (el compilador no puede
-        # enumerar lo que aun no existe). Ver compiler/htims/readme.md.
         hook_name=fn.name if spec.kind is HookKind.EXTENDED else None,
         hook_module=(getattr(spec.declared, "module", None)
                      if spec.declared is not None else None),
@@ -164,14 +142,8 @@ def _collect_hook(fn: ast.FunctionDecl, ctx: SemanticContext) -> None:
     )
 
     if spec.kind is HookKind.CAST:
-        # __cast__ va a la TABLA DE CONVERSIONES, clave (origen, destino):
-        # un tipo puede declarar tantas conversiones como pares distintos
-        # (int->int8, int8->int, str->Estado...). Duplicado = mismo PAR.
-        #
-        # Las dos puntas se CANONICALIZAN: la firma se anota sintacticamente
-        # ('int8'), pero el tipo se llama 'dt_variables.int8' en cuanto
-        # alguien lo nombra desde fuera. Sin esto la clave del registro y la
-        # de la consulta serian distintas y la conversion no se encontraria.
+        # clave (origen, destino), las dos canónicas: desde fuera 'int8' es
+        # 'dt_variables.int8'
         source = _canonical(fn.params[0].restype, ctx) if fn.params else None
         target = _canonical(fn.return_restype, ctx)
         if source is None or target is None:  # pragma: no cover - tipos sin resolver
@@ -193,20 +165,14 @@ def _collect_hook(fn: ast.FunctionDecl, ctx: SemanticContext) -> None:
             line=fn.ln, column=fn.col,
         ))
         return
-    # el Symbol del hook, como el de cualquier funcion: lo que el resolver
-    # sabe de su cuerpo (las copias de un generico) se guarda en el
     ctx.fn_symbols[id(fn)] = symbol
 
 
 def _returned_literal(fn: ast.FunctionDecl) -> Optional[int]:
     """El entero que devuelve un cuerpo ``{ return <literal>; }``, o ``None``.
 
-    Es lo unico que el frontend lee del CUERPO de una funcion, y solo de
-    ``__min__``/``__max__``: el rango de un tipo tiene que conocerse en
-    compilacion o no sirve para rechazar un literal. La forma exigida es
-    deliberadamente rigida —un solo ``return`` de un literal entero, con el
-    signo opcional— porque cualquier cosa mas seria evaluar codigo, y esta
-    fase no evalua nada.
+    Solo para ``__min__``/``__max__``. La forma es rígida a propósito: algo
+    más sería evaluar código.
     """
     if fn.body is None or len(fn.body.statements) != 1:
         return None
@@ -222,8 +188,7 @@ def _returned_literal(fn: ast.FunctionDecl) -> Optional[int]:
     return None
 
 
-# Nombres que archivos anteriores de este paquete usan al ejecutar y que
-# no podían importar al cargar sin formar un ciclo: se los da este archivo.
+# 'functions' los usa en ejecución y no puede importarlos sin un ciclo
 from . import functions as _functions_module  # noqa: E402
 _functions_module._collect_dunder = _collect_dunder
 _functions_module._collect_hook = _collect_hook

@@ -4,8 +4,7 @@ from __future__ import annotations
 
 
 
-#: por qué se detuvo el programa (los nombres son los del protocolo DAP, que
-#: es quien los popularizó; aquí son solo etiquetas).
+#: por qué se detuvo el programa (los nombres de DAP, aquí solo etiquetas)
 ENTRADA = "entry"
 
 

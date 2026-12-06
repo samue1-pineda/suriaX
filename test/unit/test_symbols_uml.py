@@ -1,6 +1,4 @@
-"""unit/symbols_uml — la tabla de símbolos -> diagrama de clases Mermaid
-(``--dump-symbols-table``), el formato que consume la web de /documentation.
-"""
+"""La tabla de símbolos como diagrama de clases Mermaid (``--dump-symbols-table``)."""
 
 from __future__ import annotations
 
@@ -66,9 +64,8 @@ def test_funciones_libres_en_su_caja():
 
 
 # --- lo que la tabla guarda ADEMÁS de los tipos -----------------------------
-# Un programa de funciones libres producía una sola caja <<module>>, y eso se
-# leía como "la tabla de símbolos no maneja nada más". Estas pruebas fijan que
-# el resto de lo que la tabla SÍ conoce llegue al diagrama.
+# Estas pruebas fijan que llegue al diagrama todo lo que la tabla conoce, no
+# solo los tipos.
 
 SRC_COMPLETO = """
 #from io #import stdp

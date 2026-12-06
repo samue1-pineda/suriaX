@@ -20,11 +20,10 @@ def _program_exception_classes() -> dict:
 
 
 def _as_program_exception(fallo: Thrown, evaluator: Evaluator):
-    """Un ``throw`` de una excepción del runtime (``excepciones.
-    IndiceFueraDeRango``, la que lanza ``Vector``) como el error que es: con
-    su código (``EXC002``), no como ``RT020: throw IndiceFueraDeRango{...}``.
-    Es el MISMO tipo que lanza el acceso a un bloque, y sin atrapar tiene que
-    decir lo mismo. ``None`` si lo lanzado es otra cosa."""
+    """Un ``throw`` de ``excepciones.<Tipo>`` como el error con su código (``EXC002``), no como RT020.
+
+    ``None`` si lo lanzado es otra cosa.
+    """
     name = fallo.tipo[1] if fallo.tipo is not None else None
     cls = _program_exception_classes().get(name or "")
     value = fallo.value
@@ -51,6 +50,5 @@ def _describe_uncaught(fallo, evaluator: Evaluator) -> str:
             error.set_file(fallo.unit, evaluator.unit_file(fallo.unit))
         return f"error no capturado — {error}"
     if isinstance(fallo, ExcepcionDelPrograma):
-        # una excepción del runtime (EXCxxx) que ningún 'catch' atrapó
         return f"excepción no capturada — {fallo}"
     return f"error de runtime — {fallo}"

@@ -1,8 +1,4 @@
-"""backend/vm_diferencial: la memoria de la VM (liberacion, cadenas, celdas, nullables).
-
-Parte de ``test_vm_diferencial.py`` (partido por tema); lo compartido esta en
-``vm_diferencial_support.py``.
-"""
+"""Diferencial VM contra intérprete: liberación, cadenas, celdas y nullables."""
 
 import os
 import sys
@@ -91,9 +87,8 @@ fn main() -> int {
 
 
 def test_un_escalar_por_direccion_vive_en_una_celda():
-    """'&n' sobre un escalar: el local, el parametro o la global pasa a una
-    CELDA del monton (su handle es la direccion y 'p[0]' la lee), y la celda
-    muere con su ambito. Antes el MIR lo rechazaba."""
+    """'&n' sobre un escalar: el local, el parámetro o la global pasa a una
+    CELDA del montón, que muere con su ámbito."""
     _comparar(_en_linea("""\
 #from io #import stdp
 var int contador = 0;

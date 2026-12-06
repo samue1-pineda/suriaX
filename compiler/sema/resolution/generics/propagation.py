@@ -15,19 +15,10 @@ class PropagationMixin:
     __slots__ = ()
 
     def check_copies(self) -> None:
-        """Que COPIA y que ORDENA cada generico, y que instancia no puede.
+        """Decide qué instancias de genéricos no son válidas (SEM038, SEM039...).
 
-        Tres pasos, los mismos para las dos preguntas:
-
-        1. Lo DIRECTO de cada cuerpo pasa a su Symbol.
-        2. Se propaga: si ``f<T>`` llama a ``g<U>`` con ``U = T`` y ``g``
-           copia (u ordena) su ``U``, ``f`` copia (u ordena) su ``T``
-           (``Vector.grow`` copiaba a traves de ``mem.copy``). Hasta que nada
-           cambie, con tope: una recursion polimorfica (``f<T>`` que llama a
-           ``f<Caja<T>>``) no terminaria.
-        3. Cada instancia con tipos CONCRETOS: si lo que copia tiene
-           destructor, SEM038 en la llamada; si lo que ordena no se ordena,
-           SEM039 en la llamada.
+        Pasa lo que hace cada cuerpo a su Symbol, lo propaga por las llamadas
+        entre genéricos y comprueba cada instancia con sus tipos concretos.
         """
         ctx = self.ctx
         for fn_id, lista in ctx.copias.items():
@@ -43,9 +34,8 @@ class PropagationMixin:
                 simbolo = ctx.fn_symbols.get(fn_id)
                 if simbolo is not None:
                     setattr(simbolo, field, tuple(dict.fromkeys(lista)))
-        # una copia de 'Caja<T>' copia un 'T'; un orden de 'Caja<T>' NO
-        # ordena un 'T' (lo ordena el '__cmp__' de Caja, si lo tiene): solo
-        # sube al llamador el orden de un parametro DESNUDO.
+        # copiar 'Caja<T>' copia un 'T'; ordenarla no ordena un 'T' (usa su
+        # '__cmp__'): del resto solo sube un parámetro desnudo
         self._propagate("copias", type_service.mentions_param)
         self._propagate("ordenes", _is_bare_param)
         self._propagate("elem_borrows", _is_bare_param)
@@ -91,10 +81,8 @@ class PropagationMixin:
 
     def _check_instance_needs(self, genericos, llamado: Symbol, mapa: dict,
                               nombre: str, ln: int, col: int) -> None:
-        """Paso 3 de :meth:`check_copies` para lo que PRESTA
-        (``elem_borrows``) y lo que pide ``hash`` (``hashes``): con el tipo
-        concreto de ESTA instancia, el mismo error que fuera de un generico,
-        en la llamada y diciendo donde lo hace el generico."""
+        """Comprueba ``elem_borrows``, ``hashes`` y ``sizes`` de una instancia
+        con el mismo error que fuera de un genérico, en la llamada."""
         for tipo, donde in llamado.elem_borrows:
             concreto = type_service.substitute(tipo, mapa)
             if genericos and _is_bare_param(concreto, genericos):
@@ -141,9 +129,8 @@ class PropagationMixin:
             break
 
     def _propagate(self, campo: str, sigue_abierto) -> None:
-        """Paso 2 de :meth:`check_copies` para ``campo`` (``copias`` u
-        ``ordenes`` del Symbol): lo que el llamado deja abierto en terminos de
-        los parametros del llamador pasa al llamador."""
+        """Propaga ``campo`` del llamado al llamador cuando queda abierto en
+        términos de los parámetros del llamador; con tope de iteraciones."""
         for _ in range(32):
             cambio = False
             for llamador, genericos, llamado, mapa, *_resto in self.ctx.instancias:
@@ -158,8 +145,7 @@ class PropagationMixin:
                     if cubierto is not None \
                             and concreto.kind is TypeKind.NOMINAL \
                             and self._has_bound(concreto.name, cubierto, env):
-                        # el llamador promete esa cota: cada instancia suya
-                        # ya la cumplio en su llamada
+                        # el llamador promete esa cota: ya se comprobó al llamarlo
                         continue
                     if sigue_abierto(concreto, genericos) \
                             and (concreto, donde) not in actuales:

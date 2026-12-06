@@ -1,8 +1,4 @@
-"""backend/vm_diferencial: colecciones y destruccion por tipo de los elementos.
-
-Parte de ``test_vm_diferencial.py`` (partido por tema); lo compartido esta en
-``vm_diferencial_support.py``.
-"""
+"""Diferencial VM contra intérprete: colecciones y destrucción por tipo de los elementos."""
 
 import os
 import sys

@@ -1,13 +1,4 @@
-"""Operadores: unarios, binarios, comparaciones, '??' y qué tipos se ordenan.
-
-Parte de la resolución de scopes: un mixin de
-``resolver.ScopeResolver``, que comparte su estado (``self.ctx``,
-``self.locals``...). Movido sin cambios desde ``scope_resolver.py``.
-"""
-
-# Este paquete reemplaza al modulo operators.py de un solo archivo:
-# cada responsabilidad vive en su propio archivo y aqui se reexporta todo,
-# asi que un 'import' de este paquete sigue funcionando igual.
+"""Operadores: unarios, binarios, comparaciones y ``??``."""
 
 from __future__ import annotations
 

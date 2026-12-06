@@ -6,12 +6,7 @@ import os
 
 
 def fuente_de(unidad) -> str:
-    """El archivo fuente de una unidad cargada.
-
-    El módulo guarda su ruta PÚBLICA (``<stdlib>/io/stdp.libsrx``, o relativa
-    a la raíz del proyecto) para que el ``.phir`` sea reproducible; aquí se
-    deshace, porque un punto de parada se pone sobre un archivo de verdad.
-    """
+    """El archivo fuente real de una unidad cargada (el ``.phir`` guarda su ruta pública)."""
     publica = unidad.module.source_file or unidad.path
     if os.path.isabs(publica):
         return publica

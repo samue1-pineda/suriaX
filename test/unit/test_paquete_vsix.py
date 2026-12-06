@@ -1,13 +1,7 @@
-"""unit/paquete_vsix — el ``.vsix`` de la extensión, sin vsce ni npm.
+"""El ``.vsix`` de la extensión (``tooling/vscode/empaquetar.py``), sin vsce ni npm.
 
-``tooling/vscode/empaquetar.py`` arma el paquete con la biblioteca estándar.
-Aquí se fija QUÉ viaja (exactamente la lista de abajo: un archivo nuevo en
-la extensión tiene que decidirse, no colarse), que el zip tiene la forma de
-un paquete OPC que VS Code instala y que es reproducible.
-
-Que VS Code lo instala de verdad se comprobó a mano, en una carpeta de
-extensiones desechable (``code --install-extension X.vsix --extensions-dir
-<temporal>``): no se hace aquí porque necesita el editor instalado.
+Se fija qué viaja (una lista exacta: un archivo nuevo tiene que decidirse),
+que el zip es un paquete OPC que VS Code instala, y que es reproducible.
 """
 
 from __future__ import annotations

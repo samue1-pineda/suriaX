@@ -1,21 +1,12 @@
-"""bootstrap/bootstrap_parser — el parser escrito en suriaX contra el de la V0.
+"""El parser escrito en suriaX (``selfhost/frontend/``) contra el de la V0.
 
-``selfhost/frontend/`` (tokens, lexer, arbol, cursor, tipos, expresiones,
-directivas, sentencias, declaraciones, parser) es el frontend del bootstrap:
-el análisis sintáctico de suriaX escrito en suriaX. La prueba es
-DIFERENCIAL: el mismo fuente pasa por los dos parsers y se compara el árbol
-entero, nodo por nodo, en un volcado CANÓNICO que los dos saben escribir:
+Se compara el árbol entero en un volcado canónico que los dos saben escribir
+(``campo: Clase linea:col escalar=valor ...``, una línea por nodo, sangrada
+por profundidad; sin los campos que llena la Semántica). Para un programa
+inválido se comparan los errores léxicos y el PRIMER error de sintaxis.
 
-    campo: Clase linea:col escalar=valor ...
-
-(una línea por nodo, sangrada por profundidad; los campos que llena la
-Semántica, como ``restype``, no cuentan). Para un programa inválido se
-comparan los errores léxicos y el PRIMER error de sintaxis: la recuperación
-posterior no es parte del contrato.
-
-Fuera de la prueba, por diseño: ``#extern cpp { ... }`` (el bloque crudo de
-C++) y el anidamiento extremo (en la V0 es PAR025; en suriaX agota la pila,
-RT019).
+Fuera de la prueba, por diseño: ``#extern cpp { ... }`` y el anidamiento
+extremo (en la V0 es PAR025; en suriaX agota la pila, RT019).
 """
 
 from __future__ import annotations
@@ -282,9 +273,7 @@ def test_la_libreria_del_vector():
 
 
 def test_el_parser_se_lee_a_si_mismo():
-    """El parser en suriaX leyendo su propio fuente: la primera vez que el
-    compilador en suriaX entiende la ESTRUCTURA de código del compilador en
-    suriaX."""
+    """El parser en suriaX leyendo su propio fuente."""
     with open(os.path.join(_FRONTEND, "expresiones.libsrx"), encoding="utf-8") as fh:
         _compara(fh.read())
 
@@ -350,8 +339,8 @@ V1_SIN_PRUEBAS = ("la V1 todavía no conoce 'expect' ni 'errfinally' (ni que un 
 
 
 def test_las_pruebas_del_lenguaje():
-    """Una prueba con ``expect`` y sus cláusulas: el árbol de la V1 tiene que
-    ser el de la V0. PENDIENTE: se omite diciéndolo, no en silencio."""
+    """El árbol de la V1 de una prueba con ``expect`` tiene que ser el de la
+    V0. Pendiente: se omite diciéndolo."""
     from helpers import omitir
     omitir(V1_SIN_PRUEBAS)
     _compara('test "una prueba" { expect (1 == 1) { } } errfinally { } finally { }')

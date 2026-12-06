@@ -1,11 +1,8 @@
-"""e2e/interpreter_termination — cómo termina un programa en el intérprete.
+"""Cómo termina un programa en el intérprete.
 
-- Un error que nadie atrapa (``throw``, ``EXCxxx`` o un ``RT``) ya
-  desenrolló la pila y destruyó los locales, y ahora destruye también las
-  globales (antes no: un ``File`` global no se volcaba). Decisión del
-  mantenedor: un ``RT`` también, no es un ``std::abort``.
-- Un error de ejecución dentro de una LIBRERÍA dice su archivo: antes salía
-  ``RT020: throw ... (102:30)`` con una línea de otro archivo.
+Un error que nadie atrapa (``throw``, ``EXCxxx`` o un ``RT``) desenrolla la
+pila y destruye los locales y después las globales. Un error de ejecución
+dentro de una librería dice su archivo.
 """
 
 from __future__ import annotations
@@ -67,7 +64,7 @@ fn main() -> int {
 
 def test_a_runtime_error_destroys_globals_too():
     """Un ``RT`` desenrolla todo, como un ``throw`` sin atrapar: los locales
-    y después las globales (decisión del mantenedor)."""
+    y después las globales."""
     code, out, err = _run(_R + """\
 #import array.vector as vec
 var R g = R{ id: 1 };
@@ -87,8 +84,8 @@ fn main() -> int {
 
 
 def test_a_global_file_is_written_after_an_uncaught_throw():
-    """El caso de la caza: el ``__free__`` del ``File`` global (que vuelca y
-    cierra) no corría si el programa terminaba con un error sin atrapar."""
+    """El ``__free__`` del ``File`` global (que vuelca y cierra) corre aunque
+    el programa termine con un error sin atrapar."""
     fuente = ("#import sistema.archivos as arch\n"
               "var arch.File log = arch.open(\"salida.txt\", \"w\");\n"
               "fn main() -> int { log.write(\"antes del fallo\\n\"); throw 1; }\n")
@@ -155,9 +152,8 @@ def test_an_error_in_the_program_keeps_the_short_position():
 
 def test_a_stdlib_throw_names_the_program_call():
     """Un ``throw`` de la stdlib sin atrapar nombra la LLAMADA del programa
-    (``v.at_mut(5)``, línea 6), no una línea de ``<stdlib>/array/vector.libsrx``
-    que no le dice nada a quien llamó (H03). Una librería del PROYECTO sí
-    nombra su archivo: ver ``test_a_throw_in_a_library_names_its_file``."""
+    (``v.at_mut(5)``, línea 6), no una línea de ``<stdlib>/...``. Una
+    librería del PROYECTO sí nombra su archivo."""
     code, out, err = _run(
         "#import array.vector as vec\n"
         "struct { int n; } Caja;\n"

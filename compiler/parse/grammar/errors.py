@@ -1,17 +1,10 @@
-"""Manejo de errores por EXCEPCIONES: ``throw``, ``try``/``catch`` (EBNF).
+"""Excepciones: ``throw`` y ``try``/``catch``/``finally``.
 
 ::
     throw_stmt = "throw" expression ";"
     try_stmt   = "try" block { catch_clause } [ "finally" block ]
                  (al menos un catch o el finally)
 
-``throw`` inicia la propagacion de un valor por la pila de llamadas; el
-``try`` mas cercano en el camino la intercepta, liga el valor al nombre del
-``catch`` y ejecuta su bloque. El binding del ``catch`` vive solo en su
-bloque (scope propio, ver ``semantic/scope_resolver``).
-
-El tipo ``error`` (``error T`` / ``error``) se parsea en ``grammar/types/``
-(es una anotacion de tipo, no una sentencia).
 """
 
 from __future__ import annotations
@@ -63,11 +56,8 @@ def parse_try_stmt(cursor: Cursor, ctx: ParserContext) -> ast.TryStmt:
 def _parse_catch(cursor: Cursor, ctx: ParserContext) -> ast.CatchClause:
     """``"catch" "(" [ type ] NAME ")" block``.
 
-    El tipo es OPCIONAL y se decide con un lookahead de un token: si tras el
-    '(' hay un nombre seguido del ')' de cierre, ese nombre es el binding
-    ('catch (e)'); si hay algo mas, lo primero es un tipo y lo segundo el
-    binding ('catch (Fallo e)'). No hace falta retroceder — la unica forma
-    ambigua tiene exactamente un token dentro de los parentesis.
+    Un nombre seguido de ``)`` es el binding (``catch (e)``); si hay más, lo
+    primero es el tipo (``catch (Fallo e)``). Basta un token de lookahead.
     """
     tok = cursor.expect(TokenType.CATCH)
     cursor.expect(TokenType.L_PAREN)

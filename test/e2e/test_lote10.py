@@ -1,6 +1,6 @@
-"""e2e/lote10 — literales con base, 'byte', archivos binarios, 'text' y
-el formato de un f-string, con la salida que se espera (el diferencial de
-'test/backend' compara los dos motores; aqui se fija QUE deben dar).
+"""Literales con base, 'byte', archivos binarios, 'text' y el formato de un
+f-string, con la salida esperada (el diferencial de 'test/backend' compara los
+dos motores; aquí se fija qué deben dar).
 """
 
 from __future__ import annotations

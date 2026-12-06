@@ -1,16 +1,9 @@
-"""e2e/enum_suma — variantes con payload: el enum como tipo SUMA.
+"""Variantes con payload: el enum como tipo SUMA.
 
-Un ``enum`` de suriaX tenía una sola lectura: enteros con nombre, estilo C.
-Eso alcanza para un conjunto de estados y no alcanza para lo que motiva
-tenerlos — describir un árbol, donde cada nodo *es una de estas formas* y cada
-forma lleva lo suyo. Sin eso no se escribe un AST, y sin un AST no hay
-compilador escrito en el propio lenguaje.
-
-Lo que se fija aquí es la propiedad completa: construir una variante, llevar
-su payload, y recuperarlo DESESTRUCTURANDO en un ``match``. La sintaxis del
-patrón es la misma que la de la construcción (``Nodo.Literal(v)``), así que lo
-que cambia no es la forma sino quién liga: al construir, ``v`` es un valor que
-se lee; al hacer match, un nombre que se declara.
+Construir una variante, llevar su payload y recuperarlo desestructurando en un
+``match``. El patrón se escribe como la construcción (``Nodo.Literal(v)``): al
+construir ``v`` es un valor que se lee; en el ``match``, un nombre que se
+declara.
 """
 
 from __future__ import annotations
@@ -107,8 +100,7 @@ ARBOL = ("enum Expr {\n"
 
 def test_un_arbol_recursivo_se_evalua():
     """El match desreferencia el sujeto igual que ``.campo``: un árbol se
-    escribe con punteros, así que exigir un deref explícito habría hecho
-    inescribible justo el caso que motiva los tipos suma."""
+    escribe con punteros."""
     _run('    var Expr dos = Expr.Num(2);\n'
          '    var Expr tres = Expr.Num(3);\n'
          '    var Expr suma = Expr.Suma(&dos, &tres);\n'
@@ -161,9 +153,8 @@ _RECURSO = ('struct { int id; } R;\n'
 
 
 def test_un_payload_con_destructor_se_destruye_con_su_variante():
-    """Era SEM029: destruir un enum suma exige saber QUÉ variante es en
-    ejecución. Destruir por tipo lo hace: la variante que haya al morir
-    decide qué se destruye (y 'Fin' no tiene nada)."""
+    """Destruir por tipo: la variante que haya al morir decide qué se destruye
+    (y 'Fin' no tiene nada)."""
     _run('    var E a = E.V(R{ id: 1 });\n    var E b = E.Fin;\n'
          '    a = E.V(R{ id: 2 });\n    E.V(R{ id: 3 });\n'
          '    __write__("fin\\n");\n    return 0;',

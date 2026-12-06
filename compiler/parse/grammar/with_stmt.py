@@ -1,4 +1,4 @@
-"""``with``: un recurso, un guardián o un receptor con ámbito.
+"""``with``: un recurso, un guardián o un receptor con ámbito, desazucarado a un ``Block``.
 
     with_stmt = "with" "(" with_item { "," with_item } ")" block
               | "with" name { "." name } "(" ("var" | "const") type NAME
@@ -6,28 +6,7 @@
     with_item = ("var" | "const") type NAME "=" expression
               | expression
 
-Es AZÚCAR del parser, como la asignación compuesta: sale un ``Block`` con las
-declaraciones y, dentro, el cuerpo. No hay un protocolo nuevo (el
-``__enter__``/``__exit__`` de Python): lo que hace el ``with`` al salir lo
-hace RAII, el ``__free__`` de cada valor, por cualquier camino.
-
-- ``with (var File f = open("x.txt", "w")) { ... }``: un RECURSO con nombre.
-- ``with open(var File f, "x.txt", "w") { ... }``: lo mismo escrito como una
-  llamada cuyo primer argumento declara el resultado; vale para cualquier
-  función, no solo para ``open``.
-- ``with (cambiar_idioma("en")) { ... }``: un GUARDIÁN sin nombre. Vive hasta
-  el final del bloque y su ``__free__`` deshace el cambio (el *scope guard*
-  de C++). Es el único sitio del lenguaje donde un binding no escribe su
-  tipo: no hay nombre que anotar, y el tipo es el del valor.
-- ``with (ventana) { .ancho = 900; .show(); }``: un RECEPTOR. Dentro del
-  bloque, ``.campo`` es un campo (o un método) del valor del ``with``. Con un
-  lugar (``ventana``, ``a.b``) el receptor ES ese lugar, sin copiarlo: un
-  struct es un valor, y cambiar una copia no cambiaría la ventana.
-
-``.campo`` exige un ``with`` de un solo valor alrededor (``PAR028``): con dos,
-no diría de cuál. Con el punto delante un nombre del receptor no se confunde
-con una variable local, que es por lo que el ``with`` de nombres pelados de
-Pascal (y de JavaScript) cambiaba de significado en silencio.
+``.campo`` exige un ``with`` de un solo valor alrededor (``PAR028``).
 """
 
 from __future__ import annotations
@@ -89,10 +68,10 @@ def _item(cursor: Cursor, ctx: ParserContext) -> _Item:
         return decl, ast.Identifier(ln=name.ln, col=name.col, name=name.lexeme)
     value = pratt.parse_expression(cursor, ctx)
     if _repetible(value):
-        # un LUGAR: el receptor es el lugar mismo, y nadie nuevo es su dueño
+        # un lugar: el receptor es el lugar mismo, sin copia ni dueño nuevo
         return None, value
-    # un TEMPORAL (un guardian): vive hasta el final del bloque con un nombre
-    # que nadie puede escribir ('#' no forma parte de un nombre)
+    # un temporal (guardián): vive hasta el final del bloque con un nombre que
+    # nadie puede escribir ('#' no forma parte de un nombre)
     ctx.with_count += 1
     nombre = f"with#{ctx.with_count}"
     decl = ast.VarDecl(ln=start.ln, col=start.col, qualifier="var", type=None,

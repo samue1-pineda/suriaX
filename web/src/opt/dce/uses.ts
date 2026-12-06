@@ -1,11 +1,6 @@
-/**
- * LECTURAS de variables: cuántas veces se usa cada nombre en un bloque.
- */
+// Lecturas de variables para el DCE: cuántas veces se usa cada nombre en un bloque.
 import type { Block, Expr, IfStmt, Stmt } from "../../hir/schema.ts";
 
-// --------------------------------------------------------------------------- //
-// lecturas de variables
-// --------------------------------------------------------------------------- //
 
 export interface NameUse {
   /** Cuántas veces se LEE cada nombre (el destino de una asignación cuenta). */
@@ -19,12 +14,9 @@ function bump(map: Map<string, number>, name: string): void {
 }
 
 /**
- * Cuenta usos de nombres en un cuerpo de función.
- *
- * El destino de una asignación se cuenta como LECTURA a propósito: si `x`
- * se asigna en algún sitio, conservar su declaración es lo correcto (la
- * alternativa —borrar la variable y todas sus escrituras— exige un análisis
- * de flujo que esta pasada no hace).
+ * Cuenta usos de nombres en un cuerpo de función. El destino de una
+ * asignación cuenta como lectura: borrar la variable con sus escrituras
+ * exigiría un análisis de flujo que esta pasada no hace.
  */
 export function collectUses(block: Block, uses: NameUse): void {
   for (const stmt of block.statements) collectStmtUses(stmt, uses);

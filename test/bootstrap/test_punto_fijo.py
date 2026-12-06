@@ -1,24 +1,9 @@
-"""bootstrap/punto_fijo — la V1 se compila a sí misma y da LO MISMO.
+"""El punto fijo: la V1 se compila a sí misma y da lo mismo.
 
-Es la meta del bootstrap, en las tres etapas clásicas:
-
-1. la V0 compila la V1 (``src/``): ``A``, una unidad ``.phir`` por módulo y
-   por librería;
-2. ``A``, corriendo en la VM, compila el MISMO fuente: ``B``. ``B == A``
-   byte a byte dice que la V1 hace lo que hace la V0;
-3. ``B`` —la V1 compilada por sí misma— compila otra vez: ``C``. ``C == B``
-   dice que el compilador autocompilado es estable: el punto fijo.
-
-Cada etapa compara TODAS las unidades (la V1 y cada librería que importa) y
-la lista de unidades. La V1 pasa del límite de pasos por defecto de la VM, así
-que corre con ``--pasos 0``; ``--memoria`` deja medido su pico de memoria y que
-no fuga nada.
-
-Cada etapa tiene un límite de tiempo: ``SURIAX_LIMITE_ETAPA`` (segundos; 600
-por defecto, unas 50 veces lo que tarda en una VM Release). Con una VM de
-SANITIZADOR la prueba se OMITE: con ASan en Debug cada etapa tarda unas 2 h
-(medido: 7005 s; con optimización, 776 s). El punto fijo bajo ASan se corre a
-mano en cada hito (decisión del mantenedor); ver ``audit/pruebas.md``.
+Etapas: la V0 compila la V1 (A); A, en la VM, compila el mismo fuente (B, y
+``B == A``); B compila otra vez (C, y ``C == B``). Cada etapa compara todas
+las unidades. Límite por etapa: ``SURIAX_LIMITE_ETAPA`` (segundos, 600 por
+defecto). Con una VM de sanitizador se omite.
 """
 
 from __future__ import annotations

@@ -1,22 +1,4 @@
-"""Detección de plataforma y verificación de dependencias del compilador.
-
-Módulo del paquete ``config/`` (ver ``compiler/config/readme.md``). Responsabilidades:
-
- - **detección de plataforma** (Windows / Linux / macOS / web-playground);
- - **verificación de dependencias** del core (protobuf, pybind11, pyyaml)
-   con mensajes claros y, si falta algo, aborto controlado;
- - **estimación de toolchain** (triple, linker, artefacto) que consume
-   ``yaml_config.py``.
-
-LLVM ya NO se detecta: el target nativo es la VM de bytecode con JIT y LLVM
-no está en la ruta de generación de código (ver ``ARCHITECTURE.md``).
-Comprobar una dependencia que nada usa solo servía para que ``--check``
-saliera en rojo en una máquina perfectamente capaz de compilar.
-
-Nota de filosofía: el usuario final no necesita estas dependencias; el
-binario distribuido las trae resueltas. Esto importa al construir/ejecutar
-el compilador desde el código fuente. Ver ``docs/source/getting_started.md``.
-"""
+"""Detección de plataforma y del toolchain, y verificación de dependencias opcionales (pyyaml, protobuf, pybind11)."""
 
 from __future__ import annotations
 
@@ -60,21 +42,16 @@ def _check_python_module(module: str) -> Optional[str]:
 
 
 def check_dependencies() -> dict[str, dict]:
-    """Verifica todas las dependencias del core y devuelve un reporte.
+    """Verifica las dependencias y devuelve un reporte, sin abortar.
 
-    El reporte es ``{nombre: {"ok": bool, "detail": str, "install": str,
-    "optional": bool, "use": str}}``; ``use`` dice para qué sirve una
-    opcional.
-    No aborta: solo informa. Para abortar usar :func:`ensure_dependencies`.
+    ``{nombre: {"ok", "detail", "install", "optional", "use"}}``; ``use`` dice
+    para qué sirve una opcional. Para abortar, :func:`ensure_dependencies`.
     """
     report: dict[str, dict] = {}
 
-    # (modulo, nombre pip, None si es obligatoria o PARA QUE sirve si es
-    # opcional). protobuf y pybind11 son OPCIONALES: el HIR se serializa con
-    # un codec propio (protobuf solo es la referencia de una prueba cruzada) y
-    # pybind11 solo hace falta para CONSTRUIR los modulos nativos (sin ellos
-    # el interprete usa su version en Python). Antes salian como [FALTA] y
-    # '--check' terminaba en 1 en una maquina que compilaba y ejecutaba bien.
+    # (módulo, nombre pip, None si es obligatoria o para qué sirve si es
+    # opcional). protobuf solo es la referencia de una prueba cruzada del
+    # codec; pybind11 solo construye los módulos nativos del intérprete
     for mod, pip_name, optional in (
         ("google.protobuf", "protobuf",
          "solo la comprobacion cruzada del codec del HIR "
@@ -97,11 +74,9 @@ def check_dependencies() -> dict[str, dict]:
 
 
 def ensure_dependencies(*, required: Optional[set[str]] = None) -> None:
-    """Verifica las dependencias y **aborta** con mensaje claro si falta alguna.
+    """Verifica las dependencias y lanza :class:`DependencyError` si falta alguna.
 
-    :param required: subconjunto a exigir (por nombre pip: ``protobuf``,
-        ``pybind11``, ``pyyaml``). ``None`` = todas. Útil para las fases que
-        no necesitan todo (el frontend solo necesita la librería estándar).
+    :param required: subconjunto a exigir (por nombre pip); ``None`` = todas.
     """
     report = check_dependencies()
     if required is not None:
@@ -123,13 +98,8 @@ def ensure_dependencies(*, required: Optional[set[str]] = None) -> None:
 # rutas y estimaciones de toolchain (consumidas por yaml_config.py)
 # --------------------------------------------------------------------------- #
 def detect_target_triple() -> str:
-    """Mejor estimación del target-triple de la máquina actual.
-
-    Se deduce de la plataforma y la arquitectura, sin preguntarle a ningún
-    toolchain externo: el triple solo describe para qué máquina se compila, y
-    arrancar un subproceso para averiguarlo era el único motivo por el que
-    cargar la configuración tocaba el disco fuera del proyecto.
-    """
+    """Mejor estimación del target-triple de la máquina, deducida de la
+    plataforma y la arquitectura sin lanzar ningún subproceso."""
     if IS_WEB:
         return "wasm32-unknown-unknown"
     if IS_WIN32:
@@ -160,12 +130,8 @@ def detect_linker() -> str:
 
 
 def detect_cxx() -> str:
-    """El compilador de C++ del sistema, o ``""``.
-
-    ``#extern cpp`` se compila con ESTO y con nada más: el usuario no tiene
-    que traer un sistema de build. Se respeta ``CXX`` como en cualquier
-    proyecto de C++, y si no está se prueban los dos habituales.
-    """
+    """El compilador de C++ del sistema para ``#extern cpp``, o ``""``: ``CXX``
+    si está definida; si no, los habituales."""
     desde_entorno = os.environ.get("CXX")
     if desde_entorno:
         return shutil.which(desde_entorno) or ""

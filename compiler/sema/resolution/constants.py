@@ -42,39 +42,33 @@ _NOT_NEGATABLE = frozenset({
 })
 
 
-# operadores que producen bool sin importar los operandos
+#: operadores que producen bool sin importar los operandos
 _BOOL_OPS = frozenset({"==", "!=", "<", "<=", ">", ">=", "and", "or"})
 
 
-#: operadores de BITS: entre 'int' (y los tres que no desbordan, entre 'byte')
+#: operadores de bits entre 'int' (y, los tres que no desbordan, entre 'byte')
 _BITS = frozenset({"&", "|", "^", "<<", ">>"})
 
 
 _BYTE_BITS = frozenset({"&", "|", "^"})
 
 
-# pares (origen, destino) de 'cast<T>(x)' NATIVOS entre primitivos. Tabla
-# O(1) construida una vez (mismo patron que KEYWORDS del lexer). La
-# identidad T->T no esta aqui: se acepta antes de consultar la tabla.
+#: pares (origen, destino) de 'cast<T>(x)' nativos entre primitivos; la
+#: identidad se acepta antes de consultar la tabla
 _NATIVE_CASTS = frozenset({
     (TypeKind.INT, TypeKind.FLOAT), (TypeKind.FLOAT, TypeKind.INT),
     (TypeKind.INT, TypeKind.CHAR), (TypeKind.CHAR, TypeKind.INT),
     (TypeKind.BOOL, TypeKind.INT),
-    # 'byte': de 'int' TRUNCA (modulo 256, como 'cast<dt.int8>'); a 'int' es
-    # exacto
+    # 'int' -> 'byte' trunca (módulo 256)
     (TypeKind.INT, TypeKind.BYTE), (TypeKind.BYTE, TypeKind.INT),
     (TypeKind.BYTE, TypeKind.STR),
-    # cualquier primitivo -> 'str': total y SIN perdida, la unica conversion de
-    # la que eso se puede decir. La sabia hacer el interpolador de f-strings y
-    # no habia forma de pedirla: sin ella, imprimir algo que no fuera ya una
-    # cadena obligaba a envolverlo en un f-string. La vuelta ('str' -> int) NO
-    # es nativa: puede fallar, y una conversion que falla necesita decir como.
+    # primitivo -> 'str' es total y sin pérdida; la vuelta puede fallar y no es nativa
     (TypeKind.INT, TypeKind.STR), (TypeKind.FLOAT, TypeKind.STR),
     (TypeKind.BOOL, TypeKind.STR), (TypeKind.CHAR, TypeKind.STR),
 })
 
 
-#: cuanto se ve cada reserva de visibilidad (sin token = publico)
+#: cuánto se ve cada reserva de visibilidad (sin token = público)
 _VISIBILITY_RANK = {"internal": 0, "private": 1, "public": 2, None: 2}
 
 
@@ -82,23 +76,18 @@ _VISIBILITY_TEXT = {"internal": "'internal' (solo su archivo)",
                     "private": "'private' (solo su paquete)"}
 
 
-#: primitivas GENÉRICAS de las librerías (prototipos, sin cuerpo que mirar)
-#: que COPIAN su ``T``. ``mem.copy`` copia celda a celda: con un ``T`` que
-#: tiene destructor, cada celda quedaría con dos dueños.
+#: primitivas genéricas sin cuerpo que copian su ``T`` celda a celda
 _COPYING_PRIMITIVES = {
     "__copy__": "'__copy__' copia celda a celda (para mover, 'mem.move')",
 }
 
 
-#: hook SINTETICO del 'len' nativo de 'str'. No lo declara nadie: existe para
-#: que la llamada viaje al HIR por el MISMO camino que cualquier otro
-#: '__len__' (una HookRef con dueño), en vez de que el consumidor tenga que
-#: reconocer el NOMBRE 'len' en runtime. El dueño 'str' es lo que la marca.
+#: hook sintético del 'len' de 'str': viaja al HIR como cualquier '__len__'
 _STR_LEN = Symbol(name="__len__", kind=SymbolKind.HOOK, ln=0, col=0,
                      type=_INT, hook_kind=HookKind.LEN, hook_owner="str")
 
 
-#: los conceptos nativos como cota resuelta (ver 'bounds')
+#: los conceptos nativos como cota resuelta
 _EQ = BoundRef(_bounds.CONCEPT, "Eq")
 
 
@@ -111,13 +100,11 @@ _HASH = BoundRef(_bounds.CONCEPT, "Hash")
 _PRINT = BoundRef(_bounds.CONCEPT, "Print")
 
 
-#: los primitivos que cumplen 'Print': dentro de un generico, 'print(x)' los
-#: escribe como los escribe un f-string (sin salto de linea)
-#: los nombres con que otros lenguajes piden la longitud ('s.len()' en Rust,
-#: 's.length' en JS, 's.size()' en C++): la pista es 'len(s)'
+#: cómo piden la longitud otros lenguajes; la pista es 'len(s)'
 _LENGTH_NAMES = frozenset({"len", "length", "size", "count"})
 
 
+#: los primitivos que cumplen 'Print'
 _PRINTABLE_PRIMITIVES = frozenset({
     TypeKind.INT, TypeKind.FLOAT, TypeKind.BOOL, TypeKind.CHAR, TypeKind.STR,
     TypeKind.BYTE,
@@ -128,8 +115,7 @@ _PRINTABLE_PRIMITIVES = frozenset({
 _NOT_BOUND = object()
 
 
-#: origen de un argumento de tipo que no se dedujo: lo dio el receptor
-#: ('v.sort()' sobre un 'Vector<P>')
+#: origen de un argumento de tipo que dio el receptor ('v.sort()' sobre 'Vector<P>')
 _FROM_RECEIVER = "receptor"
 
 
@@ -137,13 +123,12 @@ _FROM_RECEIVER = "receptor"
 _CONCEPT_OF_LIST = {"ordenes": _ORD, "hashes": _HASH}
 
 
-#: la regla de la deduccion, tal como la cita AST007
+#: la regla de la deducción, tal como la cita AST007
 _DEDUCTION_RULE = (
     "Un argumento de tipo se deduce de un argumento cuyo parametro es 'T', "
     "'T ptr', 'T?', 'Nombre<..T..>' o 'fn(..T..) -> R', con el tipo identico "
     "(sin conversiones); no de un 'null' ni del retorno")
 
 
-#: parametro que la llamada nunca llego a comparar con un argumento (una
-#: variante, un hook, un 'print'): no se sabe si es de tipo funcion
+#: parámetro que la llamada no comparó con un argumento: no se sabe si es de tipo función
 _UNKNOWN_PARAM = object()

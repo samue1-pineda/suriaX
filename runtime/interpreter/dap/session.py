@@ -19,9 +19,6 @@ class SessionMixin:
         if self._hilo is not None:
             self._hilo.join(timeout=5)
 
-    # ------------------------------------------------------------------ #
-    # arranque
-    # ------------------------------------------------------------------ #
     def _pide_initialize(self, peticion, args) -> None:
         self._respond(peticion, {
             "supportsConfigurationDoneRequest": True,
@@ -47,8 +44,7 @@ class SessionMixin:
         if not programa or not os.path.isfile(programa):
             self._respond(peticion, error=f"no existe el programa: {programa!r}")
             return
-        # las banderas se comprueban AHORA: un error de escritura en
-        # launch.json se dice al lanzar, no a mitad de la sesión.
+        # un error en launch.json se dice al lanzar, no a mitad de la sesión
         escritas = list(args.get("flags") or [])
         if escritas and self._lee_banderas is None:
             self._respond(peticion, error="este depurador se arrancó sin "

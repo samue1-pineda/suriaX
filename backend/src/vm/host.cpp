@@ -11,8 +11,8 @@ RunStatus Machine::host_call(const Inst& inst, Frame& frame) {
     }
     const std::string& nombre = program_.hosts[
         static_cast<std::size_t>(inst.func)];
-    // lo que cumple el C++ del programa ('#extern cpp') va primero: es lo
-    // que el programa declaro, como en el interprete
+    // Lo que cumple el C++ del programa ('#extern cpp') va primero, como en
+    // el interprete.
     if (externos_ != nullptr &&
         static_cast<std::size_t>(inst.func) < externos_->size() &&
         (*externos_)[static_cast<std::size_t>(inst.func)] != nullptr) {
@@ -29,10 +29,8 @@ RunStatus Machine::host_call(const Inst& inst, Frame& frame) {
         if (inst.dst != kNoReg) frame.regs[inst.dst].i = 0;
         return RunStatus{};
     }
-    // Las primitivas de MEMORIA ('stdlib/mem'). La VM es el host aqui, y su
-    // monton es el asignador: un bloque de n celdas es un objeto de n
-    // campos, el mismo que usa un struct. No son instrucciones del MIR a
-    // proposito — ver 'GetIndex' en 'mir.hpp'.
+    // Las primitivas de memoria ('stdlib/mem'): un bloque de n celdas es un
+    // objeto de n campos del monton de la VM.
     if (nombre == "__reserve__" && inst.args.size() == 1) {
         const std::int64_t n = frame.regs[inst.args[0]].i;
         if (n < 0) {
@@ -61,16 +59,14 @@ RunStatus Machine::host_call(const Inst& inst, Frame& frame) {
         if (object(block) == nullptr) {
             return not_an_object(inst, block, "'__release__' sobre");
         }
-        // Soltar el bloque DESTRUYE lo que tiene (sus celdas no vacias,
-        // por su tipo) y lo libera. Un acceso posterior por el mismo
-        // puntero es RT003, como en el interprete, que marca sus celdas
-        // liberadas.
+        // Soltar el bloque destruye lo que tiene (sus celdas no vacias, por su
+        // tipo) y lo libera; un acceso posterior es RT003.
         RunStatus estado = destroy(block, inst);
         if (!estado.ok) return estado;
         if (inst.dst != kNoReg) frame.regs[inst.dst].i = 0;
         return RunStatus{};
     }
-    // '__take__(bloque, i)': SACA el valor de la celda; queda vacia (0)
+    // '__take__(bloque, i)': saca el valor de la celda; queda vacia (0).
     if (nombre == "__take__" && inst.args.size() == 2) {
         HeapObject* obj = nullptr;
         const std::int64_t block = frame.regs[inst.args[0]].i;
@@ -134,7 +130,7 @@ RunStatus Machine::call_cpp(const Inst& inst, Frame& frame) {
                 break;
             }
             case Abi::BloqueDeBytes: {
-                // el buffer compacto de la VM: C++ escribe en los MISMOS bytes
+                // El buffer compacto de la VM: C++ escribe en los mismos bytes.
                 HeapObject* obj = object(v.i);
                 if (obj == nullptr) return not_an_object(inst, v.i, "pasar a C++");
                 if (!obj->de_bytes) {
@@ -157,7 +153,7 @@ RunStatus Machine::call_cpp(const Inst& inst, Frame& frame) {
         }
         args.push_back(c);
     }
-    // lo que la VM ya escribio sale antes que lo que escriba C++
+    // Lo que la VM ya escribio sale antes que lo que escriba C++.
     std::fflush(stdout);
     const Value salida = llamar_externo((*externos_)[h], firma.retorno, args);
     if (inst.dst != kNoReg) frame.regs[inst.dst] = salida;

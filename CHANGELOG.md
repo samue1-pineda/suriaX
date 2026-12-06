@@ -20,6 +20,19 @@ diferencial del póster.
 
 ### Cambiado
 
+- **El target web pasa su verificación de tipos.**
+  - `tsc --noEmit -p web` vuelve a funcionar: un `package.json` en la raíz
+    (sin dependencias) declara los módulos como ESM, y node deja de depender
+    de un `package.json` que haya fuera del repositorio.
+  - Se corrigieron los 7 errores de tipos (antes `TYP-3`). Tres eran fallos
+    silenciosos:
+    - la vista WAT escribía un comentario en lugar de las instrucciones de
+      una secuencia;
+    - el emisor JS llamaba a `desconocida(...)` ante un índice de función
+      que no existe;
+    - `isPure` no contemplaba `moveExpr` ni `lambdaExpr`.
+  - Una prueba nueva comprueba que la vista WAT representa todo el WIR.
+
 - **El backend C++ y el target web, por responsabilidad.**
   - **El lowering a MIR** (`backend/src/mir.cpp`, 6020 líneas) pasa a
     `backend/src/mir/`, con un header interno con la clase `Lowering` y un

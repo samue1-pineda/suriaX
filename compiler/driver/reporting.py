@@ -1,18 +1,8 @@
-"""La costura entre el compilador y quien lo invoca.
+"""``Reporter``: lo que el pipeline dice hacia fuera mientras compila (``info``, ``warn``...).
 
-El *driver* compila; **no** decide cómo se muestra lo que va pasando. Esta
-diferencia es la que permite que mañana ``suri run`` (suriniX) reutilice el
-pipeline entero sin heredar ni una línea de la presentación en terminal: la
-CLI pasa un reporter que imprime, un build system pasa uno que acumula, y un
-test pasa el silencioso.
-
-El protocolo es deliberadamente diminuto —tres verbos— porque es lo único que
-el pipeline necesita decir hacia fuera. La diferencia entre ``info`` y ``warn``
-NO es decorativa: separa lo que un script querría capturar (los artefactos que
-se produjeron) de lo que se lee mientras se arregla algo. En una terminal eso
-es stdout contra stderr, y confundirlos hace que ``> salida.txt`` se lleve los
-avisos o los pierda. Todo lo demás (métricas, artefactos, tiempos) viaja en el
-resultado, que es dato, no mensaje.
+La CLI pasa uno que imprime (``info`` a stdout, ``warn`` a stderr); el
+defecto, :class:`SilentReporter`, no dice nada. Métricas, artefactos y
+tiempos viajan en el resultado, no aquí.
 """
 
 from __future__ import annotations
@@ -35,12 +25,7 @@ class Reporter(Protocol):
 
 
 class SilentReporter:
-    """No dice nada. Es el DEFECTO a propósito.
-
-    Un consumidor que no pide reporter es uno que quiere el resultado, no la
-    narración: que compilar escriba en stdout sin que nadie lo haya pedido es
-    justo el acoplamiento del que este módulo saca al compilador.
-    """
+    """No dice nada; es el reporter por defecto."""
 
     def info(self, message: str) -> None:
         pass

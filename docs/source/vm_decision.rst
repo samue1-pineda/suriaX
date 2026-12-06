@@ -13,7 +13,7 @@ suriaX tiene dos formas de ejecutar un programa:
 
 Este documento registra por qué existe la segunda, qué alternativas se
 descartaron, cómo se midió y qué enseñó la medición. No es la referencia de
-la VM. Para eso están ``backend/README.md`` y ``docs/source/internals/mir.md``.
+la VM. Para eso están ``backend/README.md`` y ``docs/source/internals/vm.md``.
 
 .. _decision-vm-problema:
 

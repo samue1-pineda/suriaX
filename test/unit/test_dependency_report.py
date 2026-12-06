@@ -1,10 +1,8 @@
-"""unit/dependency_report — ``--check`` y las dependencias opcionales.
+"""``--check`` y las dependencias opcionales.
 
 ``protobuf`` (solo la comprobación cruzada del codec) y ``pybind11`` (solo
-para construir los módulos nativos) son OPCIONALES: antes salían como
-``[FALTA]`` y ``--check`` terminaba en 1 en una máquina que compilaba y
-ejecutaba bien. Y ``driver/artifacts/`` culpaba a protobuf de cualquier
-fallo al cargar el emisor del HIR, aunque el emisor ya no lo usa.
+para construir los módulos nativos) son opcionales: su falta no hace fallar
+``--check``, y un fallo al cargar el emisor del HIR da su causa real.
 """
 
 from __future__ import annotations

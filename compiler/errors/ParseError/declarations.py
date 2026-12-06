@@ -60,10 +60,8 @@ class InvalidDecoratorTargetError(ParseError):
 class InvalidMemoryQualifierError(ParseError):
     """Un cualificador de memoria se usó en una posición sintáctica inválida.
 
-    Cubre los tokens del modelo *ownership + move-semantics*: ``MOVE``,
-    ``FREE``, ``POINTER`` (``ptr``) y ``ADDRESS`` (``&``) cuando aparecen donde
-    la gramática no los admite. La validación semántica (propiedad, uso tras
-    move) NO ocurre aquí, sino en la fase de semántica / lowering a MIR.
+    ``move``, ``free``, ``ptr`` o ``&`` donde la gramática no los admite (la
+    propiedad y el uso tras move los valida la Semántica).
     """
 
     def __init__(self, message: Any = "cualificador de memoria mal ubicado", **kwargs: Any):

@@ -1,14 +1,9 @@
-"""unit/text_host — las llamadas al host de 'stdlib/text', sin compilar nada.
+"""Las llamadas al host de 'stdlib/text', sin compilar nada.
 
-Dos cosas que una prueba de punta a punta no puede recorrer entera:
-
-- La COHERENCIA de las clases de caracteres en TODO Unicode: lo que
-  'trim' recorta y lo que separa 'split_whitespace' es exactamente
-  'is_space', y 'is_alnum' es exactamente 'is_alpha or is_digit'. La
-  librería lo promete; aquí se comprueba carácter a carácter (1 114 112).
-- Que 'lines' corta donde corta 'sistema.entrada.leer_linea', que la cuenta
-  y el llenado de las partes coinciden, y que un mal uso de las llamadas
-  es una excepción del PROGRAMA y no un error de Python que escapa.
+Las clases de caracteres son coherentes en TODO Unicode ('trim' y
+'split_whitespace' usan exactamente 'is_space'; 'is_alnum' es 'is_alpha or
+is_digit'), 'lines' corta donde corta 'leer_linea', y un mal uso es una
+excepción del programa, no un error de Python.
 """
 
 from __future__ import annotations

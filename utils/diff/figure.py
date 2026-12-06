@@ -114,9 +114,7 @@ def estados(programas: list, cell_status: Callable[[dict, str], tuple]) -> str:
     alto_fila, hueco = 58, 1
     out = []
 
-    # El título afirma algo de los datos, así que se calcula: antes estaba
-    # escrito a mano y habría seguido diciendo "idénticos" aunque una corrida
-    # nueva los hiciera distintos.
+    # El título afirma algo de los datos, así que se calcula.
     distintas = sum(1 for p in programas for t, _ in TARGETS
                     if f"s1/{t}" in p["cells"] and f"s2/{t}" in p["cells"]
                     and cell_status(p, f"s1/{t}")[0] != cell_status(p, f"s2/{t}")[0])

@@ -1,4 +1,4 @@
-// El DESPACHO: ejecuta una instruccion del MIR.
+// El despacho: ejecuta una instruccion del MIR.
 #include "machine.hpp"
 
 namespace suriax::mir::vm {
@@ -9,9 +9,8 @@ RunStatus Machine::execute_inst(const Inst& inst, Frame& frame) {
     switch (inst.op) {
         case Op::ConstI: reg(inst.dst).i = inst.imm; return RunStatus{};
         case Op::ConstF: reg(inst.dst).f = inst.fimm; return RunStatus{};
-        // una cadena es el INDICE de su constante: comparar dos cadenas
-        // constantes es comparar dos enteros, y da la respuesta correcta
-        // porque se internan por texto.
+        // Una cadena constante es el indice de su constante, internada por
+        // texto.
         case Op::ConstStr: reg(inst.dst).i = inst.imm; return RunStatus{};
         case Op::LoadGlobal:
             reg(inst.dst) = globales_[inst.slot];
@@ -31,10 +30,9 @@ RunStatus Machine::execute_inst(const Inst& inst, Frame& frame) {
                                              : to_binary32(reg(inst.a).f);
             return RunStatus{};
         case Op::FloatToInt: {
-            // SATURA en vez de desbordar: convertir un NaN o un infinito
-            // con 'static_cast' es comportamiento indefinido en C++, y un
-            // 'cast' no deberia poder producir basura. Es la misma
-            // decision que el target web ('i64.trunc_sat_f64_s').
+            // Satura en vez de desbordar: convertir un NaN o un infinito con
+            // 'static_cast' es comportamiento indefinido. Como el target web
+            // ('i64.trunc_sat_f64_s').
             const double v = reg(inst.a).f;
             if (std::isnan(v)) reg(inst.dst).i = 0;
             else if (v >= 9223372036854775808.0) {
@@ -67,7 +65,7 @@ RunStatus Machine::execute_inst(const Inst& inst, Frame& frame) {
         }
         case Op::Copy: {
             const std::int64_t origen = reg(inst.a).i;
-            // copiar un 'T?' que vale null da null: no hay objeto
+            // Copiar un 'T?' que vale null da null.
             if (origen == -1) {
                 reg(inst.dst).i = -1;
                 return RunStatus{};
@@ -145,18 +143,15 @@ RunStatus Machine::execute_inst(const Inst& inst, Frame& frame) {
                 if (frame.estado[inst.slot] == 2 && !inst.synthetic) {
                     return invalid_use(frame, inst, "se escribe");
                 }
-                // escribir REVIVE un slot movido: un valor nuevo no esta
-                // movido (la regla de 'Cell.write')
+                // Escribir revive un slot movido (la regla de 'Cell.write').
                 frame.estado[inst.slot] = 0;
             }
             frame.slots[inst.slot] = reg(inst.a);
             return RunStatus{};
 
-        // Los enteros ENVUELVEN. En C++ el desbordamiento con signo es
-        // comportamiento indefinido, asi que se hace la cuenta en el tipo
-        // SIN signo —donde envolver esta definido— y se vuelve. Sin esto
-        // el compilador podria optimizar asumiendo que no desborda, y el
-        // resultado dejaria de coincidir con el del interprete.
+        // Los enteros envuelven: la cuenta se hace sin signo, donde envolver
+        // esta definido (con signo el compilador podria asumir que no
+        // desborda).
         case Op::AddI:
             reg(inst.dst).i = static_cast<std::int64_t>(
                 static_cast<std::uint64_t>(reg(inst.a).i) +
@@ -188,14 +183,12 @@ RunStatus Machine::execute_inst(const Inst& inst, Frame& frame) {
             reg(inst.dst).i = rem_trunc(reg(inst.a).i, reg(inst.b).i);
             return RunStatus{};
 
-        // Entre FLOTANTES dividir por cero NO es un error: IEEE-754 dice
-        // '+inf', y eso es lo que hace la FPU y lo que hace el interprete.
+        // Entre flotantes dividir por cero no es un error: IEEE-754 da '+inf'.
         case Op::AddF: reg(inst.dst).f = reg(inst.a).f + reg(inst.b).f; return RunStatus{};
         case Op::SubF: reg(inst.dst).f = reg(inst.a).f - reg(inst.b).f; return RunStatus{};
         case Op::MulF: reg(inst.dst).f = reg(inst.a).f * reg(inst.b).f; return RunStatus{};
         case Op::DivF: reg(inst.dst).f = reg(inst.a).f / reg(inst.b).f; return RunStatus{};
-        // el resto de C ('fmod'): lo que hace el interprete. Con divisor
-        // cero da NaN, como IEEE-754, y no lanza.
+        // El resto de C ('fmod'), como el interprete: con divisor cero da NaN.
         case Op::RemF: reg(inst.dst).f = std::fmod(reg(inst.a).f, reg(inst.b).f); return RunStatus{};
 
         case Op::EqI: reg(inst.dst).i = reg(inst.a).i == reg(inst.b).i; return RunStatus{};
@@ -225,8 +218,8 @@ RunStatus Machine::execute_inst(const Inst& inst, Frame& frame) {
                                      " bits fuera de [0, 64)",
                                  inst.line, inst.col);
             }
-            // '<<' sobre el sin signo: envuelve sin comportamiento
-            // indefinido. '>>' de un con signo es aritmetico desde C++20.
+            // '<<' sobre el sin signo, sin comportamiento indefinido; '>>' de
+            // un con signo es aritmetico desde C++20.
             reg(inst.dst).i = inst.op == Op::ShlI
                 ? static_cast<std::int64_t>(static_cast<std::uint64_t>(reg(inst.a).i) << n)
                 : reg(inst.a).i >> n;
@@ -239,10 +232,8 @@ RunStatus Machine::execute_inst(const Inst& inst, Frame& frame) {
         case Op::NegF: reg(inst.dst).f = -reg(inst.a).f; return RunStatus{};
         case Op::Not: reg(inst.dst).i = reg(inst.a).i == 0; return RunStatus{};
 
-        // 'len(s)' y 's[i]': una cadena es el indice de su constante, y
-        // sus caracteres se cuentan en CODE POINTS y no en bytes — es lo
-        // que cuenta 'len' en el interprete, y contar dos cosas distintas
-        // con la misma cadena habria sido la trampa.
+        // 'len(s)' y 's[i]' cuentan code points, no bytes, como el
+        // interprete.
         case Op::LenStr: {
             const std::string* texto = string_of(reg(inst.a).i);
             if (texto == nullptr) {
@@ -264,7 +255,7 @@ RunStatus Machine::execute_inst(const Inst& inst, Frame& frame) {
             const CodePoints& puntos = code_points_of(reg(inst.a).i, *texto);
             const std::int64_t i = reg(inst.b).i;
             if (i < 0 || static_cast<std::size_t>(i) >= puntos.largo) {
-                // la misma excepcion del programa que el interprete
+                // La misma excepcion del programa que el interprete.
                 return raise_exception("IndiceFueraDeRango", "EXC002",
                                  "indice " + std::to_string(i) +
                                      " fuera de la cadena (longitud " +
@@ -336,8 +327,8 @@ RunStatus Machine::execute_inst(const Inst& inst, Frame& frame) {
                     "ordenar algo que no es una cadena", inst.line,
                     inst.col);
             }
-            // char_traits<char> compara como 'unsigned char': el orden de
-            // los bytes UTF-8 es el de los puntos de codigo
+            // char_traits<char> compara como 'unsigned char': el orden de los
+            // bytes UTF-8 es el de los puntos de codigo.
             const int c = a->compare(*b);
             bool r = false;
             switch (inst.op) {
@@ -365,9 +356,8 @@ RunStatus Machine::execute_inst(const Inst& inst, Frame& frame) {
                 : (x->campos[0].i == y->campos[0].i ? 1 : 0);
             return RunStatus{};
         }
-        // La transferencia no mueve nada en ejecucion: el valor ya esta
-        // donde esta. Lo unico que cambia es que su ambito deja de
-        // destruirlo.
+        // La transferencia no mueve nada en ejecucion: solo cambia quien
+        // destruye.
         case Op::MarkMoved:
             if (!frame.estado.empty()) {
                 const std::uint8_t antes = frame.estado[inst.slot];
@@ -409,20 +399,17 @@ RunStatus Machine::execute_inst(const Inst& inst, Frame& frame) {
             std::vector<Value> args;
             args.reserve(inst.args.size());
             for (Reg r : inst.args) args.push_back(frame.regs[r]);
-            // Un destructor sobre algo que YA se destruyo no corre: un
-            // 'free p' por un puntero destruye el objeto, y su dueño,
-            // al cerrar su ambito, ya no tiene nada que destruir (el
-            // interprete tampoco lo repite)
+            // Un destructor sobre algo que ya se destruyo no corre ('free p'
+            // por un puntero ya destruyo lo que su dueño iba a destruir).
             if (inst.destructor && !args.empty() && object(args[0].i) == nullptr) {
                 return RunStatus{};
             }
             Value salida{0};
             RunStatus status =
                 call(static_cast<std::size_t>(inst.func), args, salida);
-            // Un destructor que lanza TERMINA el programa: si subiera,
-            // durante un desenrollado habria dos excepciones en vuelo y el
-            // 'catch' se quedaria con la segunda. Es la regla de C++ y la
-            // del interprete ('_destruir').
+            // Un destructor que lanza termina el programa: si subiera, durante
+            // un desenrollado habria dos excepciones en vuelo (regla de C++ y
+            // del interprete).
             if (status.thrown && inst.destructor) {
                 const Function& destructor =
                     program_.functions[static_cast<std::size_t>(inst.func)];
@@ -435,12 +422,11 @@ RunStatus Machine::execute_inst(const Inst& inst, Frame& frame) {
                         "que el __free__ termine normalmente",
                     inst.line, inst.col);
             }
-            // una excepcion del callee sube tal cual: quien decide si se
-            // atrapa es el BLOQUE, que sabe si hay un 'try' alrededor.
+            // Una excepcion del callee sube tal cual: decide el bloque, que
+            // sabe si hay un 'try' alrededor.
             if (status.thrown) return status;
             if (!status.ok) {
-                // la posicion del sitio de LLAMADA si el fallo no traia
-                // una suya: sin ella el error apunta al vacio.
+                // La posicion del sitio de llamada si el fallo no traia una.
                 if (status.line == 0) {
                     status.line = inst.line;
                     status.col = inst.col;

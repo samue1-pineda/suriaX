@@ -1,12 +1,6 @@
-"""e2e/native_memory — el backend de memoria REAL en C++ (``memory_c``).
-
-Valida que punteros, ``&`` y move-semantics corran de verdad por el backend
-nativo desacoplado (``runtime/logic_mem/``), y que dé EXACTAMENTE lo mismo que
-el fallback en Python puro (differential testing — la razón por la que
-``Pointer.mut`` y el estado de celda viajan idénticos en ambos).
-
-Si el ``.so`` no está compilado para el intérprete actual, los tests que
-dependen de él se saltan (el frontend nunca depende de esto).
+"""El backend de memoria nativo (``memory_c``, ``runtime/logic_mem/``) da
+exactamente lo mismo que el de Python puro. Sin el módulo construido para este
+intérprete, las pruebas que dependen de él se omiten.
 """
 
 from __future__ import annotations
@@ -21,11 +15,7 @@ from runtime.interpreter.memory import native  # noqa: E402
 
 
 def _exigir_nativo() -> None:
-    """Omite la prueba (visible, con la causa) si ``memory_c`` no cargó.
-
-    Antes era ``if not native.AVAILABLE: return``: la prueba "pasaba" sin
-    ejecutar nada, en esta máquina y en la CI, que no construye el módulo.
-    """
+    """Omite la prueba (visible, con la causa) si ``memory_c`` no cargó."""
     if not native.AVAILABLE:
         omitir(f"el módulo nativo 'memory_c' no cargó ({native.LOAD_ERROR}); "
                "constrúyelo con: cmake -S . -B build && "
@@ -105,12 +95,8 @@ def _prog_output(native_flag: str) -> list:
 
 
 def test_nativo_y_python_dan_lo_mismo():
-    """Differential: el backend C++ y el de Python producen idéntica salida DEL
-    PROGRAMA (punteros + '&' + lista enlazada + move).
-
-    El estado FREED del backend nativo (RT003) lo cubre además
-    ``test_memory.test_usar_despues_de_free_falla_en_runtime``, que corre por
-    el nativo cuando está disponible (es el default)."""
+    """El backend C++ y el de Python producen la misma salida del programa
+    (punteros, '&', lista enlazada, move)."""
     salida_python = _prog_output("0")
     assert "6" in salida_python, salida_python
     _exigir_nativo()
@@ -119,9 +105,8 @@ def test_nativo_y_python_dan_lo_mismo():
 
 
 def test_si_el_modulo_no_carga_se_sabe_por_que():
-    """La caída a Python puro es deliberada, pero el motivo no se tira: sin
-    él, "no cargó" podía ser que nadie lo construyó, que se construyó para
-    otra versión de Python o que el binario está roto."""
+    """La caída a Python puro es deliberada, pero el motivo (no construido,
+    otra versión de Python, binario roto) no se tira."""
     if native.AVAILABLE:
         assert native.LOAD_ERROR is None, native.LOAD_ERROR
     else:

@@ -1,13 +1,11 @@
-"""grammar/option — la sintaxis del paso 3 ("Option"): ``x ?? d``, ``case v``
-y las variantes de un enum GENÉRICO escritas con sus tipos.
+"""La sintaxis de Option: ``x ?? d``, ``case v`` y las variantes de un enum
+genérico escritas con sus tipos.
 
 ``??`` no es un token del lexer: son dos ``?`` PEGADOS que el parser junta en
-posición de operador (como ``>>``), así que ``int??`` sigue siendo un tipo
-con dos sufijos. Asocia a la DERECHA y liga menos que ``or`` (C#, Swift).
-
-``Res<int, str>.Ok(5)``: tras ``nombre<tipos>`` un ``.`` es la tercera
-lectura genérica (junto a ``{`` de un literal y ``(`` de una llamada); los
-argumentos quedan en el ``obj`` del acceso.
+posición de operador (como ``>>``), así que ``int??`` sigue siendo un tipo con
+dos sufijos. Asocia a la derecha y liga menos que ``or`` (C#, Swift).
+``Res<int, str>.Ok(5)``: tras ``nombre<tipos>`` un ``.`` es la tercera lectura
+genérica (junto a ``{`` y ``(``).
 """
 
 from __future__ import annotations

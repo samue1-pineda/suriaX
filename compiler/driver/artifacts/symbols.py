@@ -6,12 +6,7 @@ from typing import Any, Dict, List
 
 
 def _scopes(table) -> List[Dict[str, Any]]:
-    """El ÁRBOL de scopes, tal como el resolver los abrió y cerró.
-
-    Una tabla de símbolos no es una lista: es un árbol, y enseñar solo su
-    nivel global sugiere que el compilador no sabe nada de las variables de
-    dentro de una función. Sabe: las declara, las tipa y las destruye.
-    """
+    """El árbol de scopes, tal como el resolver los abrió y cerró."""
     return [
         {
             "id": scope.sid,
@@ -24,18 +19,12 @@ def _scopes(table) -> List[Dict[str, Any]]:
 
 
 def _symbols(table) -> List[Dict[str, Any]]:
-    """Cada símbolo de cada scope, con lo que el compilador averiguó de él.
-
-    Incluye los MIEMBROS (campos de un struct, items de un enum, exports de
-    un import) como filas con su dueño: son símbolos de pleno derecho —tienen
-    tipo y posición— y viven en un sub-namespace, no en la cadena de scopes.
-    """
+    """Cada símbolo de cada scope con lo que el compilador sabe de él; los
+    miembros (campos, items, exports) van como filas con su dueño."""
     filas: List[Dict[str, Any]] = []
 
     def fila(sym, namespace: str, owner: str = "") -> Dict[str, Any]:
-        # ordenados por POSICIÓN, no por el orden en que el resolver visitó
-        # el árbol: en 'x = x + y' la escritura se anota después de la
-        # lectura, y la lista salía saltando hacia atrás.
+        # por posición, no por orden de visita del resolver
         usos = sorted(table.uses.get(id(sym), []))
         return {
             "name": sym.name,
@@ -48,9 +37,7 @@ def _symbols(table) -> List[Dict[str, Any]]:
             "scope": sym.scope_id,
             "mutable": bool(sym.mutable),
             "uses": [{"ln": ln, "col": col} for ln, col in usos],
-            # lo que solo este lenguaje sabe de un símbolo: si su valor se
-            # transfirió (y dónde), qué hook es y de quién, el rango que
-            # declara un tipo de librería, y sus parámetros de tipo.
+            # movido (y dónde), hook y dueño, rango declarado, parámetros de tipo
             "moved_at": sym.moved_at,
             "visibility": sym.visibility,
             "hook": sym.hook_name or (
@@ -62,11 +49,8 @@ def _symbols(table) -> List[Dict[str, Any]]:
                       [_postfix_of(t) for t in sym.param_types],
         }
 
-    # UNA fila por símbolo, no por forma de nombrarlo: los items de un enum
-    # están a la vez en el namespace global (se pueden escribir pelados) y
-    # como miembros de su enum ('Color.ROJO'), y son el MISMO Symbol. Dos
-    # filas idénticas sugerían dos entradas en la tabla, que es justo lo que
-    # esta vista tiene que dejar claro que no pasa.
+    # una fila por Symbol: un item de enum está en el scope global y como
+    # miembro de su enum, y es el mismo símbolo
     vistos = set()
     for scope in table.scopes:
         for namespace, tabla in (("valor", scope.values), ("tipo", scope.types)):
@@ -85,12 +69,8 @@ def _symbols(table) -> List[Dict[str, Any]]:
 
 
 def _postfix_of(t) -> str:
-    """El tipo en la notación DEL LENGUAJE (``Punto ptr mutable``).
-
-    Reutiliza la del generador de UML en vez de escribir una segunda: el
-    diagrama y la tabla enseñan el mismo tipo, y dos formateadores acabarían
-    contestando distinto (ya pasó: uno prefijo y otro postfijo).
-    """
+    """El tipo en la notación del lenguaje (``Punto ptr mutable``), con el
+    mismo formateador que el generador de UML."""
     from compiler.syntax.symbols_uml import _postfijo
     return _postfijo(t)
 

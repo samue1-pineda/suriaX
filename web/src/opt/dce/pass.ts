@@ -5,9 +5,6 @@ import { cleanBody, cleanStmt } from "./cleaning.ts";
 import { type Counters, DEFAULT_MAX_ROUNDS, type DceOptions, type DceResult, newCounters } from "./options.ts";
 import { collectNames, declName, isAnchor } from "./reachability.ts";
 
-// --------------------------------------------------------------------------- //
-// pasada
-// --------------------------------------------------------------------------- //
 
 /**
  * Nombres que OTRAS unidades de la imagen referencian: las raíces de una

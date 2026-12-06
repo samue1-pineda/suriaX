@@ -1,11 +1,8 @@
-"""Las banderas de la terminal, para una sesión de depuración.
+"""Lee las banderas de la terminal escritas en la configuración del depurador (``--dap``).
 
-El depurador (``runtime/interpreter/dap/``) es del compilador y no conoce a
-la CLI; pero quien depura quiere escribir las banderas como en la terminal
-(``"flags": ["--test"]`` en la configuración del editor). Este módulo es el
-puente, del lado que SÍ puede conocer a los dos: lee las banderas con el
-analizador de la terminal y le dice al depurador qué pedir al compilar y qué
-al ejecutar. ``--dap`` se lo entrega al arrancar.
+El depurador (``runtime/interpreter/dap``) no conoce la CLI; este módulo,
+que conoce a los dos, traduce ``"flags": ["--test"]`` a lo que hay que
+pedir al compilar y al ejecutar.
 """
 
 from __future__ import annotations
@@ -16,10 +13,9 @@ from typing import Dict, List
 
 from .args import build_parser
 
-#: banderas que tienen sentido al depurar, por el nombre de su opción: las que
-#: piden un volcado (se compila igual) y las que cambian cómo se ejecuta. El
-#: resto —las que no compilan un programa, o lo mandan a la VM, que no se
-#: puede depurar— se rechazan diciendo por qué.
+#: banderas válidas al depurar: volcados y las que cambian cómo se ejecuta.
+#: El resto (las que no compilan un programa o lo mandan a la VM) se rechaza
+#: diciendo por qué.
 _AL_COMPILAR = ("emit_ast_json", "emit_tokens", "emit_hir", "hir_pretty",
                 "dump_symbols", "hir_text")
 _AL_EJECUTAR = {"trace_exec": "trace_exec", "trace_memory": "trace_memory",
@@ -27,12 +23,11 @@ _AL_EJECUTAR = {"trace_exec": "trace_exec", "trace_memory": "trace_memory",
 
 
 def banderas(programa: str, escritas: List[str]) -> Dict[str, dict]:
-    """Las banderas escritas, leídas con el MISMO analizador que la terminal:
-    se escriben igual y significan lo mismo. Devuelve
-    ``{"compilar": {...}, "ejecutar": {...}}``: los argumentos de
-    ``CompileOptions`` y los de ``driver.execute``.
+    """Las banderas escritas, leídas con el mismo analizador que la terminal.
 
-    Lanza ``ValueError`` con un mensaje para quien escribió la configuración.
+    Devuelve ``{"compilar": {...}, "ejecutar": {...}}``: los argumentos de
+    ``CompileOptions`` y los de ``driver.execute``. Lanza ``ValueError`` con
+    un mensaje para quien escribió la configuración.
     """
     escritas = [str(b) for b in escritas]
     parser = build_parser()

@@ -1,15 +1,10 @@
-"""bootstrap/bootstrap_lexer — el lexer escrito en suriaX contra el de la V0.
+"""El lexer escrito en suriaX (``selfhost/frontend/``) contra el de la V0.
 
-``selfhost/frontend/`` es el primer paso del bootstrap: el análisis léxico de
-suriaX escrito en suriaX. Como sus números de clase son los mismos que los de
-la V0, la prueba es DIFERENCIAL: el mismo fuente pasa por los dos lexers y se
-comparan token a token (clase, línea, columna y lexema) y los códigos de los
-errores léxicos, en orden. Cualquier diferencia es un error de uno de los dos
-—y ya encontró uno en la V0 (un dígito no ASCII como ``²`` era un ICE).
-
-Diferencias conocidas, fuera de estas muestras (ver ``selfhost/frontend/readme.md``):
-``#extern cpp { ... }`` (el bloque crudo) y la clase Unicode de símbolos no
-ASCII que no son letras (``€``): el lenguaje todavía no tiene tablas Unicode.
+Los números de clase son los mismos en los dos, así que el mismo fuente se
+compara token a token (clase, línea, columna y lexema) y por los códigos de
+sus errores léxicos, en orden. Diferencias conocidas, fuera de las muestras:
+``#extern cpp { ... }`` y la clase Unicode de símbolos no ASCII que no son
+letras (``€``).
 """
 
 from __future__ import annotations
@@ -180,7 +175,6 @@ def test_un_programa_real():
 
 
 def test_el_lexer_se_lee_a_si_mismo():
-    """El lexer de suriaX tokenizando SU PROPIO fuente: la primera vez que el
-    compilador en suriaX lee código del compilador en suriaX."""
+    """El lexer de suriaX tokenizando su propio fuente."""
     with open(os.path.join(_FRONTEND, "lexer.libsrx"), encoding="utf-8") as fh:
         _compara(fh.read())

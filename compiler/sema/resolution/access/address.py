@@ -16,28 +16,19 @@ class AddressAccessMixin:
     __slots__ = ()
 
     def _expr_addrof(self, node: ast.AddrOf) -> Optional[Type]:
-        """``&expr``: exige un lvalue (un temporal no tiene dirección estable).
+        """``&expr`` sobre un lvalue (``SEM013`` si es un temporal o una función).
 
-        Mutabilidad del puntero resultante: ``&x`` sobre un binding ``var``
-        da ``ptr mutable T`` (puedes escribir lo que posees); sobre un
-        ``const`` da ``ptr T``. Para campos/índices se asume mutable y el
-        MIR refina (permisivo: nunca rechazar un programa válido). La
-        decisión queda anotada en ``node.mut`` para el HIR.
+        El puntero es ``mutable`` si el lugar se puede modificar; queda en
+        ``node.mut``.
         """
         operand = node.operand
         operand_type = self.visit_expr(operand)
         cls = operand.__class__
         if cls is ast.Identifier:
             symbol = self.ctx.scope.resolve_value(operand.name)
-            # '&f' sobre una FUNCION no es un puntero a la funcion: suriaX no
-            # tiene tipos funcion. Sin esta comprobacion salia el puntero al
-            # tipo de RETORNO ('fn f(int) -> int' daba 'ptr int'), que es un
-            # tipo perfectamente valido y completamente equivocado — se podia
-            # pasar donde se esperaba un 'ptr int' y nadie decia nada.
             if symbol is not None and symbol.kind in (
                     SymbolKind.FUNCTION, SymbolKind.HOOK, SymbolKind.DUNDER):
-                # una funcion no es una VARIABLE: no tiene direccion. Su
-                # nombre ya es el valor que se pasa ('aplica(doble, 3)').
+                # una función no tiene dirección: su nombre ya es el valor
                 self.ctx.error(SemanticError.InvalidAddressOfError(
                     f"'&' sobre la funcion '{operand.name}': una funcion no es "
                     "una variable y no tiene direccion. Para usarla como valor "
@@ -54,9 +45,7 @@ class AddressAccessMixin:
             if cls is ast.Index and self._element_borrow(node, operand,
                                                          operand_type):
                 return None
-            # mutable solo si el LUGAR lo es: antes era siempre 'ptr mutable',
-            # y '&c.n' con 'c' un 'const' (o '&p.n' con 'p' un 'C ptr') daba
-            # un puntero por el que escribir lo que no se puede escribir
+            # mutable solo si el lugar lo es
             node.mut = self._read_only_reason(operand.obj) is None
         else:
             self.ctx.error(SemanticError.InvalidAddressOfError(
@@ -69,15 +58,8 @@ class AddressAccessMixin:
 
     def _element_borrow(self, node: ast.AddrOf, operand: ast.Index,
                         element: Optional[Type]) -> bool:
-        """``&b[i]``: ¿el elemento se puede PRESTAR? ``True`` si se reporto
-        que no.
-
-        Solo se presta un elemento que es un OBJETO (un struct, un enum con
-        datos): ningun motor tiene punteros al interior de un bloque, y la
-        direccion de un escalar era ``RT011`` al ejecutar, en los dos. Con un
-        escalar CONCRETO se dice aqui (``SEM013``); con un parametro de tipo
-        (``&self.datos[i]`` en ``Vector.at``) lo decide cada instancia, como
-        ``SEM038``. ``s[i]`` de un ``str`` es un ``char``: tampoco."""
+        """``&b[i]``: ``True`` si se reportó (``SEM013``) que el elemento es un
+        escalar y no se presta; con un parámetro de tipo lo decide cada instancia."""
         obj_type = getattr(operand.obj, "restype", None)
         if obj_type is None or element is None:
             return False
@@ -101,12 +83,8 @@ class AddressAccessMixin:
         return True
 
     def _is_scalar(self, t: Optional[Type]) -> bool:
-        """¿Un valor de tipo ``t`` (concreto) es SEGURO un escalar en
-        ejecucion: nunca un objeto (struct, enum con datos)?
-
-        Los primitivos, un puntero, una funcion y un enum sin datos (un
-        entero); un ``T?`` si ``T`` lo es (o es null, o es el escalar). Un
-        tipo opaco (``const type int8;``) o desconocido NO: no se sabe."""
+        """¿``t`` es seguro un escalar en ejecución (primitivo, puntero,
+        función, enum sin datos, o ``T?`` de uno)? Opaco o desconocido: no."""
         t = unwrap(t, TypeKind.NULLABLE)
         if t is None:
             return False

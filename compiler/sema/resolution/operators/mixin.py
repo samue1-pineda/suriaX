@@ -1,4 +1,4 @@
-"""Operadores, compuestos de sus partes. La clase que compone los sub-mixins de este paquete."""
+"""``OperatorsMixin``: compone los mixins de ``operators/`` en una base de ``ScopeResolver``."""
 
 from __future__ import annotations
 

@@ -1,9 +1,4 @@
-"""Los errores de la fase Semántica (SEM), un archivo por tema.
-
-Este paquete reemplaza al módulo ``SemanticError.py`` de un solo
-archivo: cada responsabilidad vive en su propio archivo y aquí se reexporta
-todo, así que ``import`` de este paquete sigue funcionando igual.
-"""
+"""Errores de la Semántica (``SEM0xx``), un archivo por tema."""
 
 from __future__ import annotations
 

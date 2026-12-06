@@ -9,9 +9,6 @@ from .model import Marco
 class EventsMixin:
     __slots__ = ()
 
-    # ------------------------------------------------------------------ #
-    # lo que avisa el intérprete
-    # ------------------------------------------------------------------ #
     def entra(self, unidad, decl, frame) -> None:
         self.pila.append(Marco(unidad, decl.name, frame))
 
@@ -64,13 +61,10 @@ class EventsMixin:
 
     def en_error(self, fallo, atrapable: bool, codigo: str, descripcion: str,
                  unidad, stmt, frame) -> None:
-        """El programa acaba de fallar en ``stmt``. Se detiene AQUÍ, con la
-        pila y las variables intactas: cuando el error llega arriba del todo
-        ya no queda nada que mirar.
+        """El programa acaba de fallar en ``stmt``: se detiene aquí, con la pila y las variables intactas.
 
         ``atrapable``: un ``throw`` o una excepción del programa, que un
-        ``catch`` puede recibir. Un error de memoria (uso tras ``move``) no
-        lo es: termina el programa siempre.
+        ``catch`` puede recibir; un RT no lo es.
         """
         if self.errores is None or fallo is self._visto:
             return                      # el mismo error, subiendo por la pila

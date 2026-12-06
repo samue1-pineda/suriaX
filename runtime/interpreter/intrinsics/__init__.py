@@ -1,18 +1,7 @@
-"""Interfaz del host: intrínsecos ``nombre -> callable`` (secc. 3).
+"""Interfaz del host: la implementación en Python de cada prototipo sin cuerpo (``nombre -> callable``).
 
-Un PROTOTIPO del lenguaje (``fn suriax_write(str s) -> void;``) viaja en el
-HIR sin cuerpo; ejecutarlo requiere que el host registre aquí su primitiva.
-Es la costura de desacople: el backend C++ liga el mismo símbolo a su
-``#extern``, el intérprete lo liga a Python — cero ``#extern`` requerido
-para imprimir bajo ``target: interp``.
-
-Registrar un intrínseco nuevo = una entrada en :data:`REGISTRY` (o
-:func:`register` en tiempo de embed). Sin tocar evaluator ni loader.
+Un intrínseco nuevo es una entrada en :data:`REGISTRY` o una llamada a :func:`register`.
 """
-
-# Este paquete reemplaza al modulo intrinsics.py de un solo archivo:
-# cada responsabilidad vive en su propio archivo y aqui se reexporta todo,
-# asi que un 'import' de este paquete sigue funcionando igual.
 
 from __future__ import annotations
 

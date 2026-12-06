@@ -1,5 +1,5 @@
-"""e2e/result_and_dictionary_items — 'result.Result<T, E>', 'Dictionary.get_or',
-'Dictionary.items()' y 'collections.pair.Pair<K, V>'.
+"""'result.Result<T, E>', 'Dictionary.get_or', 'Dictionary.items()' y
+'collections.pair.Pair<K, V>'.
 
 - ``Result<T, E>`` es un enum genérico (``Ok(T)``, ``Err(E)``) con los tipos
   siempre escritos, que se abre con ``match``; ``is_ok`` y ``unwrap_or``
@@ -207,9 +207,7 @@ def test_items_follows_the_order_of_keys_and_values():
 
 def test_items_sees_every_slot_including_the_first():
     """Con un '__hash__' constante 0, las tres claves caen en las casillas
-    0, 1 y 2 (sondeo lineal): 'items()' tiene que ver las tres, también la
-    de la casilla 0. Con claves 'int' la casilla depende de splitmix64 y
-    ninguna prueba la fijaba."""
+    0, 1 y 2 (sondeo lineal): 'items()' ve también la de la casilla 0."""
     _output(_main("    var dic.Dictionary<K, int> d = dic.make<K, int>(4);\n"
                   "    d.put(K{ n: 1 }, 10);\n"
                   "    d.put(K{ n: 2 }, 20);\n"
@@ -271,9 +269,8 @@ def test_a_pair_is_a_plain_generic_struct():
 
 
 def test_returning_a_borrowed_case_binding_from_a_generic_copies_it():
-    """Regresion: en un generico, 'return v' con 'v' ligado por un 'case'
-    sobre un PUNTERO cedia el payload y dejaba al sujeto en 'null'
-    ('4 Ok(null)'), aun con T = int. Lo prestado se devuelve copiado."""
+    """En un genérico, 'return v' con 'v' ligado por un 'case' sobre un
+    PUNTERO devuelve una copia: lo prestado no se cede."""
     _output(_main("    var res.Result<int, str> a = res.Result<int, str>.Ok(4);\n"
                   "    var int x = first(&a, 0);\n"
                   "    stdp.println(f\"{x} {a}\");\n",

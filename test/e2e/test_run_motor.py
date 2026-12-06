@@ -1,15 +1,13 @@
-"""e2e/run_motor — '--run' elige el motor: la VM compilada o el intérprete.
+"""'--run' elige el motor: la VM compilada o el intérprete.
 
     suri prog.srcx                        # el motor del 'target' del yaml
     suri prog.srcx --run compiler         # la VM (suriax-hir)
     suri prog.srcx --run interpreter      # el intérprete de Python
 
 Sin yaml, el 'target' por defecto es 'native': la VM. Si la VM no está
-construida (o su MIR no cubre el programa) se interpreta, con un AVISO: la
-semántica es la misma —la comprueba el diferencial—, pero ejecutar en otro
-motor del que se pidió nunca pasa en silencio.
-
-Las pruebas que necesitan la VM se omiten si no está construida.
+construida (o su MIR no cubre el programa) se interpreta con un AVISO: ejecutar
+en otro motor del que se pidió nunca pasa en silencio. Las pruebas que
+necesitan la VM se omiten si no está construida.
 """
 
 from __future__ import annotations

@@ -37,9 +37,9 @@ class InvalidFreeError(SuriaXRuntimeError):
 
 
 class CorruptMemoryHandleError(SuriaXRuntimeError):
-    """El backend de memoria recibió un handle INVÁLIDO (``BAD_HANDLE``): una
-    celda que no existe. No debería ocurrir con un HIR válido — indica una
-    brecha del intérprete o del backend, no un error del programa usuario. Es
-    ``panic`` por ser un fallo de integridad de memoria."""
+    """El backend de memoria recibió un handle de una celda que no existe (``BAD_HANDLE``).
+
+    Con un HIR válido es un fallo del intérprete o del backend, no del programa.
+    """
     code = "RT015"
     severity = "panic"

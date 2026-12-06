@@ -1,8 +1,4 @@
-"""backend/vm_diferencial: llamadas al host (stdlib/sistema), flotantes, paquetes y structs como valor.
-
-Parte de ``test_vm_diferencial.py`` (partido por tema); lo compartido esta en
-``vm_diferencial_support.py``.
-"""
+"""Diferencial VM contra intérprete: llamadas al host, flotantes, paquetes y structs como valor."""
 
 import os
 import sys
@@ -120,8 +116,7 @@ fn main() -> int {
 
 def test_un_float_se_escribe_como_en_el_interprete():
     """Los MENOS dígitos que reproducen el valor, y científica fuera de
-    [1e-4, 1e16): antes la VM escribía 17 dígitos fijos y PI salía
-    '3.1415926535897931'."""
+    [1e-4, 1e16)."""
     _comparar(_en_linea("""#from io #import stdp
 fn main() -> int {
     var float cero = 0.0;
@@ -136,9 +131,8 @@ fn main() -> int {
 
 
 def test_un_paquete_importado_entero_se_recorre_por_su_ruta():
-    """'#import math' y luego 'math.constants.PI': la unidad son VARIOS
-    tramos de la ruta. La VM solo traducía un alias de un tramo y dejaba la
-    llamada 'SIN RESOLVER'."""
+    """'#import math' y luego 'math.constants.PI': la unidad son VARIOS tramos
+    de la ruta."""
     _comparar(_en_linea("""\
 #import IO
 #import math
@@ -154,9 +148,7 @@ fn main() -> int {
 
 def test_un_struct_es_un_valor_en_los_dos_motores():
     """Ligar, asignar, pasar por valor, meter en un campo o devolver un campo
-    COPIA, en profundidad. La VM compartía el objeto en todos esos casos (un
-    handle copiado es el mismo objeto): 'b.v = 99' cambiaba 'a', y una
-    función que mutaba su parámetro mutaba al llamador."""
+    COPIA, en profundidad (un handle copiado sería el mismo objeto)."""
     _comparar(_en_linea("""#from io #import stdp
 struct { int v; } C;
 struct { C dentro; int k; } D;
@@ -199,10 +191,9 @@ _RUTAS = ["", ".", "..", "a", "a/b", "a\\b", "a/./b/../c", "/a/b/", "a//b//",
 
 
 def test_las_rutas_son_las_de_os_path():
-    """La VM reimplementa 'os.path' (ver backend/src/rutas.cpp) y el
-    intérprete lo usa tal cual: si los dos motores escriben lo mismo, la VM
-    calcula lo que calcula Python en este sistema. Es lo que necesita el
-    compilador escrito en suriaX para escribir las mismas rutas que la V0."""
+    """La VM reimplementa 'os.path' (``backend/src/rutas.cpp``) y el
+    intérprete lo usa tal cual: la V1 necesita escribir las mismas rutas que
+    la V0."""
     # dentro de un literal de suriaX una '\' se escribe '\\'
     todas = "|".join(_RUTAS).replace("\\", "\\\\")
     _comparar(_con_archivos(f"""#from io #import stdp

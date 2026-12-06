@@ -282,7 +282,7 @@ node web/main.ts dumps/hola.srcx.phir --emit-wat hola.wat --emit-wasm hola.wasm
 
 `--run` imprime la salida del programa y `[wasm] main() -> 0`; `--run-js`,
 `[js] main() -> 0`. Las demás opciones están en
-[web/README.md](web/README.md). Con un programa que el target no soporta,
+[docs/source/internals/web.md](docs/source/internals/web.md). Con un programa que el target no soporta,
 termina con código `1`:
 
 ```text

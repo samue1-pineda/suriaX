@@ -1,12 +1,4 @@
-"""Cómo se ve el compilador en una terminal.
-
-Todo lo que el driver *cuenta* pasa por aquí, y solo por aquí. La regla que
-justifica el módulo: los **hechos** van a ``stdout`` (lo que produjo la
-compilación, lo que un script querría capturar) y los **diagnósticos** a
-``stderr`` (lo que se lee mientras se arregla algo). Estaba repartido en
-veinte ``print`` dentro del pipeline, así que cambiar el formato obligaba a
-tocar el compilador.
-"""
+"""Cómo se ve el compilador en una terminal: los hechos a stdout y los diagnósticos a stderr."""
 
 from __future__ import annotations
 
@@ -35,33 +27,22 @@ class TerminalReporter:
 
 
 def print_result(result: CompileResult) -> None:
-    """Lo que se imprime DESPUÉS de compilar: log, tiempos y reporte.
-
-    Va aparte del reporter porque no es progreso: son cierres que solo tienen
-    sentido cuando la compilación ya terminó.
-    """
+    """Lo que se imprime al terminar de compilar: log, tiempos y reporte."""
     if result.log_file:
         print(f"(diagnosticos registrados en {result.log_file})",
               file=sys.stderr)
 
 
 def print_times(result: CompileResult) -> None:
-    """Tiempos por fase (``--time``). Incluye la ejecución si la hubo, y por
-    eso se imprime al final y no dentro del pipeline.
+    """Tiempos por fase (``--time``), incluida la ejecución si la hubo.
 
-    El TOTAL es el RELOJ DE PARED del proceso, no la suma de las fases. La
-    diferencia entre ambos —el arranque del intérprete de Python y la
-    importación del compilador, que ocurren antes de que exista una fase que
-    cronometrar— se reporta como ``arranque`` en vez de desaparecer: sumando
-    solo las fases, el TOTAL daba como un tercio del tiempo real, que es
-    justo el número equivocado para quien mide para saber por qué tarda.
+    El TOTAL es el reloj de pared del proceso; lo que no cae en ninguna fase
+    (arranque de Python, importación del compilador) sale como ``arranque``.
     """
     filas = list(result.times.items())
     fases = sum(secs for _n, secs in filas)
     reloj = _reloj_de_pared()
     if reloj is not None and reloj > fases:
-        # todo lo que no cae dentro de una fase medida: arranque del proceso,
-        # importacion del compilador y el pegamento entre fases.
         filas.insert(0, ("arranque", reloj - fases))
     total = reloj if reloj is not None else fases
     print("\n=== tiempos por fase ===", file=sys.stderr)
@@ -71,13 +52,9 @@ def print_times(result: CompileResult) -> None:
 
 
 def _reloj_de_pared():
-    """Segundos desde que arrancó el proceso, o ``None`` si no se sabe.
-
-    ``compiler/main.py`` estampa ``ARRANQUE`` en su primera línea ejecutable. Se
-    consulta por ``sys.modules`` y no con un import porque el compilador
-    también se usa como LIBRERÍA (``driver``): ahí no hay un ``main`` que haya
-    estampado nada, y entonces se reporta solo la suma de las fases.
-    """
+    """Segundos desde que arrancó el proceso (``ARRANQUE`` de
+    ``compiler/main.py``), o ``None`` si el compilador se usa como librería.
+    Se consulta por ``sys.modules`` para no importar ``main``."""
     inicio = getattr(sys.modules.get("__main__"), "ARRANQUE", None)
     if inicio is None:
         return None

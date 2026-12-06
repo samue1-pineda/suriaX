@@ -11,26 +11,18 @@ class StepLimitError(SuriaXRuntimeError):
 
 
 class MemoryLimitError(SuriaXRuntimeError):
-    """El programa pasó la memoria máxima. En la VM, la de ``suriax-hir
-    --memoria-max``, que contabiliza en bytes lo que el programa crea. El
-    intérprete no lleva esa cuenta (sus valores son objetos de Python, cuyo
-    tamaño no dice nada del programa): lo emite solo cuando una reserva no
-    cabe en la memoria de la máquina."""
+    """Una reserva no cabe en la memoria de la máquina.
+
+    El intérprete no cuenta bytes como ``suriax-hir --memoria-max``: el tamaño
+    de sus objetos de Python no dice nada del programa.
+    """
     code = "RT023"
 
 
 class StackOverflowError(SuriaXRuntimeError):
-    """Desbordamiento de pila: demasiadas llamadas anidadas.
+    """Desbordamiento de pila: demasiadas llamadas anidadas (casi siempre, recursión sin caso base).
 
-    Casi siempre es una recursión sin caso base. Antes el intérprete dejaba
-    escapar el ``RecursionError`` de Python y salía como error INTERNO del
-    compilador (ICE000), diciendo "no es un fallo de tu programa" cuando la
-    causa estaba justo en el programa.
-
-    El límite NO es un número fijo: lo pone la pila de Python, y cada llamada
-    de suriaX gasta más o menos marcos según cuánto anida su cuerpo (medido:
-    entre ~600 y ~1400 llamadas). La VM de C++ tiene su propio límite
-    (``kMaxDepth`` = 4096 marcos). El error dice la profundidad alcanzada
-    para que se vea que no es un número mágico.
+    El límite lo pone la pila de Python y depende de cuánto anida cada cuerpo;
+    el mensaje dice la profundidad alcanzada.
     """
     code = "RT019"

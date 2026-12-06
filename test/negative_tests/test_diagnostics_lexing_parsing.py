@@ -1,12 +1,8 @@
-"""negative_tests: lexico y sintaxis (carril E1 de la tanda de errores locales).
+"""Diagnósticos léxicos y de sintaxis: código y posición, sin cascadas detrás.
 
-Cada caso fija el CODIGO y la POSICION (linea, columna) del diagnostico, y
-que no haya otros detras (las cascadas eran parte de lo que se arreglo). El
-texto del mensaje solo se mira cuando el arreglo ES el mensaje (la palabra
-reservada, la sugerencia de parentesis o de 'var', el anidamiento).
-
-Los programas que tienen que CORRER estan en
-``e2e/test_lexing_parsing_programs.py``.
+El texto solo se mira cuando el arreglo ES el mensaje (la palabra reservada,
+la sugerencia de paréntesis o de 'var', el anidamiento). Los programas que
+tienen que correr están en ``e2e/test_lexing_parsing_programs.py``.
 """
 
 import os
@@ -45,8 +41,7 @@ def test_a_quote_inside_an_interpolation_starts_a_literal():
 
 
 def test_an_escaped_quote_inside_an_interpolation_is_explained():
-    # f"{\"a\"}": el '\' esta en la columna 35; un solo error (antes, ademas,
-    # un PAR012 sobre el token ERROR)
+    # f"{\"a\"}": el '\' está en la columna 35; un solo error
     source = main_with('var str s = f"{\\"a\\"}";')
     assert source.index("\\") + 1 == 35
     assert diagnostics(source) == [("LEX005", 1, 35)]
@@ -110,8 +105,7 @@ def test_a_float_that_overflows_is_an_error():
 
 
 def test_a_nonzero_float_that_underflows_to_zero_is_an_error():
-    # decision del mantenedor: un literal que no es cero y quedaria en 0.0
-    # casi seguro es una errata
+    # un literal que no es cero y quedaría en 0.0 casi seguro es una errata
     assert diagnostics(main_with("var float a = 1e-400;")) == [("LEX006", 1, 34)]
     # un subnormal si cabe, y un cero escrito como cero no es un error
     assert _single_token("1e-310")[0] == "FLOAT_LIT"

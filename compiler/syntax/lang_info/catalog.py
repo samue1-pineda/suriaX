@@ -6,11 +6,10 @@ from typing import List
 
 
 def _error_catalog() -> List[dict]:
-    """Enumera TODA la taxonomía de errores: ``(code, class, phase, message)``.
+    """Enumera toda la taxonomía de errores, instanciando cada clase con un mensaje de relleno.
 
-    Instancia cada clase concreta de ``error_handler`` con un mensaje dummy y
-    lee su ``code``/``phase`` estables (mismo mecanismo que
-    ``test_codigos_de_error_estables``). Robusto ante clases que no encajen."""
+    Las clases que no se dejan instanciar así se omiten.
+    """
     modules = ("lex_error", "ParseError", "ASTError", "SemanticError",
                "HIRError", "InternalCompilerError")
     try:
@@ -43,13 +42,8 @@ def _error_catalog() -> List[dict]:
                         "phase": inst.phase,
                         "severity": getattr(obj, "severity", "critical"),
                         "default_message": inst.message,
-                        # El docstring de la clase es donde el proyecto explica
-                        # POR QUÉ existe ese error y, casi siempre, qué hacer
-                        # con él — las dos mitades del contrato de un
-                        # diagnóstico que el código y la posición no cubren.
-                        # Publicarlo convierte el catálogo en algo que una
-                        # herramienta puede enseñar, y no cuesta mantenerlo:
-                        # ya estaba escrito y ya se exige que esté bien.
+                        # el docstring de la clase explica por qué existe el
+                        # error y qué hacer con él
                         "explanation": inspect.getdoc(obj) or ""})
     out.sort(key=lambda d: d["code"])
     return out

@@ -1,19 +1,8 @@
-"""Modelo de memoria: *ownership + move-semantics* (EBNF).
+"""Las dos sentencias del modelo de memoria.
 
 ::
     move_stmt = "move" expression ";"
     free_stmt = "free" expression ";"
-
-Son las dos unicas sentencias del modelo de memoria. `move` transfiere la
-propiedad de un valor (el origen queda invalido) y `free` destruye antes de
-que el ambito se cierre; la destruccion por defecto ocurre al cerrar el
-ambito y no tiene sintaxis.
-
-Las construcciones del modelo por REGIONES (`region`, `shrd`/`na`,
-`new`/`delete`, `in region`, `move region a -> region b`, `make T in r`,
-`x at r`) se retiraron en v0.2.0 junto con el modelo; el razonamiento esta en
-``docs/source/memory_decision.rst``. Sus palabras dejaron de estar
-reservadas, asi que hoy son identificadores corrientes.
 """
 
 from __future__ import annotations

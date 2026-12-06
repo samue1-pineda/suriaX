@@ -10,15 +10,12 @@ from .state import MOVIDO, _Fin, _Muertos
 
 
 class ExpressionsCheckMixin:
+    """Las lecturas dentro de una expresión."""
+
     __slots__ = ()
 
-        # Break/Continue/ImportBinding: sin expresiones que verificar
-
-    # ------------------------------------------------------------------ #
-    # diagnostico
-    # ------------------------------------------------------------------ #
     def _use(self, path: str, fin: _Fin, nodo) -> None:
-        """Una LECTURA de un valor que su dueno ya solto."""
+        """Reporta la lectura de un valor que su dueño ya soltó."""
         motivo, linea = fin
         if motivo is MOVIDO:
             self.ctx.error(SemanticError.UseAfterMoveError(
@@ -33,19 +30,11 @@ class ExpressionsCheckMixin:
         cls = expr.__class__
 
         if cls is ast.MoveExpr:
-            # 'move x' en una expresión invalida igual que la sentencia: el
-            # valor se va a otro sitio. Comparten la marca para que
-            # use-after-move (SEM004) y doble move (SEM005) no dependan de en
-            # qué posición se escribió el 'move'.
             self._mark_moved(expr.operand, expr, muertos)
             return
 
         if cls is ast.Lambda:
-            # el cuerpo de una LAMBDA es otra funcion: parte de lo que ya
-            # estaba muerto al escribirla (leer algo capturado que se movio
-            # antes es SEM004) y lo que mueva dentro —sus parametros, sus
-            # locales— no sale de ella: lo capturado no se puede mover
-            # (SEM003, scope_resolver). Sus parametros son valores NUEVOS.
+            # parte de lo ya muerto; lo que mueva dentro no sale de ella
             body_dead = dict(muertos)
             for param in expr.params:
                 _revive(body_dead, param.name)
@@ -64,13 +53,11 @@ class ExpressionsCheckMixin:
             self.check_expr(expr.value, muertos)
             target = expr.target
             if isinstance(target, ast.Identifier):
-                # reasignar da un valor NUEVO: el nombre (y sus campos) revive
-                # — y escribirlo no es leerlo, no se reporta use-after-move.
+                # valor nuevo: revive; escribir no es leer
                 _revive(muertos, target.name)
             else:
                 path = _path(target)
                 if path is not None:
-                    # 'o.it = ...' revive ese campo: valor nuevo, no movido.
                     _revive(muertos, path)
                 else:
                     self.check_expr(target, muertos)
@@ -83,9 +70,8 @@ class ExpressionsCheckMixin:
                 if fin is not None:
                     self._use(path, fin, expr)
                 return
-            # ruta dinamica ('a[i].x'): recursion generica de abajo.
+            # ruta dinámica ('a[i].x'): recursión genérica
 
-        # recursion generica: mismos campos-hijo cacheados que ast_walk
         for name in child_fields(cls):
             child = getattr(expr, name)
             if child.__class__ is list:

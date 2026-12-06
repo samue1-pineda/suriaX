@@ -1,17 +1,9 @@
-"""fuzz/stress — entradas que ponen a sudar al compilador.
+"""Entradas que ponen a sudar al compilador: robustez y escala.
 
-Dos objetivos distintos:
-
- 1. **Robustez**: entradas adversariales (anidamiento extremo, cadenas
-    enormes, basura aleatoria) no deben *colgar* ni lanzar excepciones sin
-    controlar — o fallan con un diagnóstico limpio, o compilan. Nunca un
-    traceback de Python.
- 2. **Escala**: programas grandes (miles de símbolos/sentencias) deben
-    compilar en tiempo razonable — cada pasada es O(n) por diseño, así que
-    un cambio que introduzca cuadraticidad se nota aquí.
-
-Los umbrales de tiempo son GENEROSOS a propósito (buscan detectar un salto
-de complejidad, no medir la máquina).
+Robustez: una entrada adversarial falla con un diagnóstico limpio o compila,
+nunca con un traceback. Escala: cada pasada es O(n), y los umbrales de tiempo
+son generosos a propósito (detectan un salto de complejidad, no miden la
+máquina).
 """
 
 from __future__ import annotations
@@ -39,8 +31,7 @@ def _timed(fn, *args, **kwargs):
 # --------------------------------------------------------------------------- #
 
 def test_parentesis_muy_anidados_no_revientan():
-    """500 niveles de anidamiento: o parsea, o da ExpressionTooDeep — pero
-    NUNCA un RecursionError sin controlar (ver grammar/program.py)."""
+    """500 niveles: o parsea, o da ExpressionTooDeep, nunca un RecursionError."""
     depth = 500
     src = f"fn f() -> void {{ var int a = {'(' * depth}1{')' * depth}; }};"
     program, errors, _ = parse(src)
@@ -51,7 +42,6 @@ def test_parentesis_muy_anidados_no_revientan():
 
 
 def test_anidamiento_extremo_da_error_controlado():
-    """5000 niveles: debe reportar ExpressionTooDeep, no matar el proceso."""
     depth = 5000
     src = f"fn f() -> void {{ var int a = {'(' * depth}1{')' * depth}; }};"
     _, errors, _ = parse(src)
@@ -60,8 +50,8 @@ def test_anidamiento_extremo_da_error_controlado():
 
 
 def test_bloques_anidados_profundos():
-    """200 'if' anidados: el walker es iterativo, no debe desbordar. Caben
-    en el límite de anidamiento del lenguaje (500 niveles, ~247 'if')."""
+    """El walker es iterativo. 200 'if' caben en el límite de anidamiento del
+    lenguaje (500 niveles, ~247 'if')."""
     depth = 200
     src = ("fn f() -> void {\n" + "".join(
         f"{'  ' * i}if (true) {{\n" for i in range(depth)
@@ -71,7 +61,6 @@ def test_bloques_anidados_profundos():
 
 
 def test_cadena_muy_larga():
-    """Una cadena de 100k caracteres pasa por el lexer sin degradarse."""
     literal = "x" * 100_000
     (tokens, errs), elapsed = _timed(lex, f'fn f() -> void {{ var str s = "{literal}"; }};')
     assert not errs, errs
@@ -86,8 +75,7 @@ def test_muchas_interpolaciones_en_una_fstring():
 
 
 def test_basura_aleatoria_no_produce_traceback():
-    """Fuzz: 300 entradas aleatorias — el compilador SIEMPRE termina con
-    diagnósticos, nunca con una excepción no controlada."""
+    """300 entradas aleatorias: el compilador siempre termina con diagnósticos."""
     rng = random.Random(20240720)  # semilla fija: fallo reproducible
     alfabeto = list("{}()[];:,.<>=+-*/&?!|@#\"'\\ \tabcXY019_") + [
         "fn", "int", "if", "while", "return", "struct", "error", "try",
@@ -161,10 +149,8 @@ def _cadenas(n):
         "concatenación": 'fn main() -> int { var str s = '
                          + '"a" + ' * n + '"a"; return 0; }\n',
         # cada '.nx' es un 'P ptr' (se lee a traves del puntero) y el ultimo
-        # '.x' un 'int'. Antes era 'p.x.x.x...' sobre un 'int', que compilaba
-        # solo porque un miembro de un primitivo no se comprobaba (H04: ahora
-        # es SEM042); la forma que se mide es la misma, una cadena de miembros.
-        # 'main' va en la linea de la cadena: es como la localiza el PAR025
+        # '.x' un 'int': una cadena de miembros que compila. 'main' va en la
+        # linea de la cadena: es como la localiza el PAR025
         "miembros": "struct { P ptr nx; int x; } P;\nfn main() -> int "
                     "{ return 0; } fn f(P ptr p) -> int { return p"
                     + ".nx" * n + ".x; }\n",
@@ -181,13 +167,8 @@ def _cadenas(n):
 
 def test_lo_que_anida_de_mas_es_PAR025_en_cualquier_forma():
     """El límite es DEL LENGUAJE (``MAX_NESTING``), no de la pila de quien
-    compila. Antes una suma larga —que no anida al escribirse, pero sí al
-    recorrerse— pasaba el parser y tumbaba al emisor del HIR: fallo interno
-    con 3000 términos en la terminal y con 300 desde el playground, que
-    corre con el límite de recursión por defecto.
-
-    Se comprueba con el límite POR DEFECTO de Python a propósito: el
-    resultado no puede depender de cuánto margen trajo quien llama."""
+    compila: una suma larga no anida al escribirse pero sí al recorrerse. Se
+    comprueba con el límite de recursión POR DEFECTO de Python a propósito."""
     from compiler.parse.grammar.program import MAX_NESTING
 
     previo = sys.getrecursionlimit()
@@ -205,9 +186,8 @@ def test_lo_que_anida_de_mas_es_PAR025_en_cualquier_forma():
 
 
 def test_una_declaracion_que_anida_de_mas_no_llega_a_las_demas_fases():
-    """Se descarta ENTERA: dejar pasar un árbol que las pasadas siguientes no
-    pueden recorrer cambiaría un diagnóstico por un fallo interno. Las demás
-    declaraciones del archivo se conservan."""
+    """Se descarta ENTERA (un árbol que las pasadas siguientes no pueden
+    recorrer sería un fallo interno); las demás declaraciones se conservan."""
     from compiler.parse.grammar.program import MAX_NESTING
 
     src = ("fn antes() -> int { return 1; }\n"
@@ -220,11 +200,9 @@ def test_una_declaracion_que_anida_de_mas_no_llega_a_las_demas_fases():
 
 
 def test_lo_mas_hondo_que_se_acepta_recorre_todas_las_fases():
-    """La otra mitad del contrato: lo que el parser ACEPTA tiene que poder
-    con todo lo que viene después —semántica, emisor del HIR, sus dos vistas
-    y el volcado del árbol—, que es donde antes reventaba. Se busca el mayor
-    programa de cada forma en vez de escribir un número: el margen exacto
-    depende de cuántos nodos envuelven a la cadena."""
+    """Lo que el parser acepta tiene que poder con todo lo que viene después
+    (semántica, emisor del HIR, sus vistas, el volcado). Se busca el mayor
+    programa de cada forma: el margen exacto depende de los nodos que envuelven."""
     from compiler.driver.artifacts import collect
     from compiler.parse.grammar.program import MAX_NESTING
 
@@ -246,9 +224,8 @@ def test_lo_mas_hondo_que_se_acepta_recorre_todas_las_fases():
 
 
 def test_quien_usa_el_compilador_como_libreria_tiene_el_margen_de_la_cli():
-    """``compiler/main.py`` subía el límite de recursión y ``driver`` no: el mismo
-    programa compilaba en la terminal y era un fallo interno en el
-    playground. Ahora lo fija ``driver``, que es por donde entran los dos."""
+    """El límite de recursión lo fija ``driver``, por donde entran la CLI y el
+    playground: el mismo programa no puede compilar en uno y fallar en el otro."""
     import subprocess
 
     orden = ("import sys; sys.path[:0] = ['compiler', '.']; import compiler.driver; "
@@ -264,7 +241,6 @@ def test_quien_usa_el_compilador_como_libreria_tiene_el_margen_de_la_cli():
 
 
 def test_una_suma_larga_que_cabe_compila_y_CORRE():
-    """Hasta el final: 400 términos se suman en el intérprete."""
     from helpers import run_source
 
     src = ("#from io #import stdp\n"
@@ -279,12 +255,9 @@ def test_una_suma_larga_que_cabe_compila_y_CORRE():
 
 
 def test_anidamiento_semantico_degrada_a_diagnostico():
-    """Sin margen de pila, la Semántica reporta SEM017 en vez de reventar.
-
-    Con el límite de anidamiento del parser esto ya no lo alcanza un programa
-    (lo que anida de más es ``PAR025`` antes de llegar aquí); la red sigue
-    puesta para quien le pase a la Semántica un árbol hecho a mano, y se
-    prueba así: con un árbol que el parser no habría entregado."""
+    """Sin margen de pila, la Semántica reporta SEM017 en vez de reventar. Un
+    programa ya no lo alcanza (antes es ``PAR025``): se prueba con un árbol
+    que el parser no habría entregado."""
     from compiler.syntax import ast_nodes as ast
     from compiler.parse.typed_ast import resolve_types
     from compiler.sema import analyze as semantic_analyze
@@ -311,12 +284,8 @@ def test_anidamiento_semantico_degrada_a_diagnostico():
 
 
 def test_escalado_lineal_del_frontend():
-    """El tiempo debe crecer ~linealmente con el tamaño, no al cuadrado.
-
-    Se compara 200 vs 800 funciones (4x el tamaño): un pipeline O(n) tarda
-    ~4x; uno cuadrático tardaría ~16x. El umbral (10x) deja margen de sobra
-    para el ruido de medición pero atrapa un salto de complejidad real.
-    """
+    """200 contra 800 funciones (4x): un pipeline O(n) tarda ~4x y uno
+    cuadrático ~16x; el umbral es 10x."""
     def gen(n):
         return "".join(f"fn f{i}(int a) -> int {{ return a + {i}; }};\n"
                        for i in range(n))
@@ -340,7 +309,6 @@ def test_escalado_lineal_del_frontend():
 # --------------------------------------------------------------------------- #
 
 def test_bucle_de_cien_mil_iteraciones():
-    """El tree-walk sostiene 100k iteraciones sin degradarse ni desbordar."""
     src = WRITE + """
 fn main() -> int {
     var int i = 0;
@@ -357,8 +325,8 @@ fn main() -> int {
 
 
 def test_recursion_profunda_en_el_interprete():
-    """1000 niveles de recursión: el evaluator usa la pila de Python, así que
-    'compiler/main.py' sube el recursionlimit — esto verifica que alcance."""
+    """El evaluator usa la pila de Python: 'compiler/main.py' sube el
+    recursionlimit, y esto verifica que alcance."""
     src = WRITE + """
 fn cuenta(int n) -> int {
     if (n <= 0) { return 0; };

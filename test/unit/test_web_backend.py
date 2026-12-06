@@ -1,16 +1,9 @@
-"""unit/web_backend — puente entre la suite de Python y la del backend web.
+"""Puente entre la suite de Python y la del backend web (TypeScript).
 
-El backend web (``web/``) es TypeScript y trae su propia suite, que corre
-con el *test runner* de node (sin frameworks, igual que esta). Este módulo
-la ENGANCHA a ``python test/main.py`` para que siga habiendo **un solo
-comando** que corra todo: si el lector del HIR deja de entender un ``.phir``,
-el fallo aparece en la misma corrida que los demás.
-
-Requisitos y degradación: node ejecuta los ``.ts`` borrando los tipos —
-nativo desde la v23, tras la bandera ``--experimental-strip-types`` en la
-v22. Sin node (o con uno anterior), estos tests **se OMITEN (``helpers.omitir``)** en
-vez de fallar: el backend web no es una dependencia del compilador y la CI
-del frontend no puede quedar roja por no tener node instalado.
+Engancha ``test/web/*.test.ts`` (con el test runner de node) a ``python
+test/main.py``, para que haya un solo comando. node ejecuta los ``.ts``
+borrando los tipos (nativo desde la v23; con bandera en la v22): sin node, o
+con uno anterior, estas pruebas se omiten.
 """
 
 from __future__ import annotations
@@ -21,15 +14,11 @@ import subprocess
 import sys
 import tempfile
 
-# helpers.omitir: la única forma de saltarse una prueba (el runner la cuenta
-# como OMITIDA, nunca como pasada).
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from helpers import omitir  # noqa: E402
 
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-# 'compiler' en el path: sin el, 'compiler.hir' no importa y la prueba del
-# re-serializador se SALTABA en silencio (el import vivia dentro de un
-# 'try/except' que la daba por no aplicable).
+# 'compiler' en el path: sin él, 'compiler.hir' no importa.
 for _p in (_REPO_ROOT, os.path.join(_REPO_ROOT, "compiler")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -92,17 +81,10 @@ def test_suite_del_backend_web():
 def test_el_reserializador_produce_protobuf_valido():
     """El `.phir` que reescribe el backend web lo lee el lector de Python.
 
-    Es la prueba que la suite de TypeScript no puede hacer sola: allí el
-    escritor y el lector son del mismo autor, así que podrían compartir un
-    malentendido del formato y las pruebas de ida y vuelta pasarían igual.
-    Aquí los bytes que escribe TypeScript los lee la implementación de
-    Python, que es independiente, y se comparan los dos módulos en el formato
-    de texto — que además normaliza el orden de las entradas de los `map`, lo
-    único que el formato no fija.
-
-    Que el formato sea protobuf DE VERDAD lo comprueba
-    `test_hir_reproducible.test_el_codec_propio_coincide_con_google_protobuf`,
-    que sí usa la librería cuando está instalada.
+    En TypeScript escritor y lector son del mismo autor y podrían compartir un
+    malentendido; aquí lee la implementación de Python, independiente, y se
+    comparan los dos módulos en formato de texto (que normaliza el orden de
+    los `map`).
     """
     major = _node_major()
     if major is None or major < _MIN_NODE_MAJOR:
@@ -134,12 +116,9 @@ def test_el_reserializador_produce_protobuf_valido():
 
 
 def test_los_fixtures_phir_estan_presentes():
-    """Los golden ``.phir`` del backend web viajan en el repo.
-
-    Se generan con el compilador (``--emit-hir``) y se versionan: sin ellos,
-    la suite del web probaría el lector solo contra sus propios bytes, que es
-    exactamente la prueba que no vale.
-    """
+    """Los golden ``.phir`` del backend web (generados con ``--emit-hir``)
+    viajan en el repo: sin ellos el lector se probaría solo contra sus propios
+    bytes."""
     fixtures = os.path.join(_WEB_TESTS, "fixtures")
     esperados = ["prog.srcx", "prog.phir", "calc.srcx", "calc.phir",
                  "control.srcx", "control.phir",
@@ -149,17 +128,9 @@ def test_los_fixtures_phir_estan_presentes():
 
 
 def test_los_fixtures_phir_estan_VERSIONADOS():
-    """Estar en el disco no basta: tienen que estar en el REPOSITORIO.
-
-    El test de arriba pasa en la máquina de quien los generó y falla en un
-    clon limpio, que es la peor forma de fallar — el archivo existe aquí y no
-    allí. ``.gitignore`` ignora todo ``*.phir`` y anula la regla justo para
-    estos (``!test/web/fixtures/*.phir``), así que olvidarse de añadirlos es
-    fácil y no lo nota nadie hasta que la CI corre en otro sitio.
-
-    Se OMITE si no hay git o esto no es un repositorio: la suite
-    tiene que poder correr sobre una copia desempaquetada.
-    """
+    """Tienen que estar en el REPOSITORIO, no solo en el disco: ``.gitignore``
+    ignora ``*.phir`` salvo ``!test/web/fixtures/*.phir``. Se omite si no hay
+    git o esto no es un repositorio."""
     git = shutil.which("git")
     if git is None:
         omitir("git no está instalado")
@@ -184,13 +155,8 @@ def test_los_fixtures_phir_estan_VERSIONADOS():
 
 
 def test_el_backend_web_no_depende_de_node_en_src():
-    """``web/src/`` tiene que poder correr en el navegador.
-
-    Un ``import`` de un módulo de node en ``src/`` rompería el target sin que
-    nada más lo note (el CLI y las pruebas sí pueden usarlos). Es la misma
-    frontera que el frontend mantiene con ``config/``: el compilador no
-    importa el paquete de configuración, solo el entrypoint lo hace.
-    """
+    """``web/src/`` tiene que poder correr en el navegador: no importa módulos
+    de node (el CLI y las pruebas sí pueden)."""
     src = os.path.join(_WEB_DIR, "src")
     ofensores = []
     for carpeta, _dirs, archivos in os.walk(src):
@@ -209,12 +175,8 @@ def test_el_backend_web_no_depende_de_node_en_src():
 
 
 def _enums_del_proto() -> dict:
-    """``{nombre: {MIEMBRO: numero}}`` leídos del ``.proto``.
-
-    Se parsea el texto y no el descriptor generado a propósito: este test
-    tiene que correr sin protobuf instalado, que es justo la situación en la
-    que nadie más está mirando el esquema.
-    """
+    """``{nombre: {MIEMBRO: numero}}`` leídos del texto del ``.proto``: la
+    prueba tiene que correr sin protobuf instalado."""
     import re
 
     ruta = os.path.join(_REPO_ROOT, "compiler", "hir", "proto", "hir.proto")
@@ -251,16 +213,9 @@ def _espejos_del_web() -> dict:
 def test_el_espejo_del_backend_web_coincide_con_el_proto():
     """``schema.ts`` copia a mano los enums del ``.proto``: no pueden divergir.
 
-    El backend web no genera código del ``.proto`` (no hay build step en el
-    navegador): reescribe los enums a mano. Eso funciona mientras alguien se
-    acuerde de tocar los dos, y no se acordó: ``HookKind`` seguía declarando
-    ``MAKE = 2`` —retirado con el modelo por regiones, y ``reserved`` en el
-    ``.proto`` desde entonces— y le faltaban ``MIN``/``MAX``, así que un
-    ``.phir`` que usara ``__min__`` llegaba al lector como ``__hook10__``.
-
-    Un número **reservado** es un error más grave que uno ausente: significa
-    que el espejo puede volver a usarlo para otra cosa, y entonces los dos
-    lados leerían el mismo byte como cosas distintas.
+    Un número RESERVADO en el ``.proto`` es peor que uno ausente en el espejo:
+    reutilizarlo haría que los dos lados leyeran el mismo byte como cosas
+    distintas.
     """
     import re
 
@@ -294,11 +249,8 @@ def test_el_espejo_del_backend_web_coincide_con_el_proto():
 
 
 def test_el_espejo_del_web_no_se_queda_sin_hooks():
-    """Todo hook del compilador tiene nombre en el backend web.
-
-    Sin esto, un hook nuevo llega al lector como ``__hook11__``: no revienta
-    —lo cual es peor—, solo enseña un diagnóstico que no nombra nada real.
-    """
+    """Sin esto, un hook nuevo llega al lector como ``__hook11__``: no revienta,
+    solo enseña un diagnóstico que no nombra nada real."""
     import re
 
     ruta = os.path.join(_WEB_DIR, "src", "hir", "schema.ts")

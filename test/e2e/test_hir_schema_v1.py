@@ -1,20 +1,9 @@
-"""e2e/hir_schema_v1 — el mismo programa, en los esquemas 1 y 2, se ejecuta IGUAL.
+"""El mismo programa, emitido en los esquemas 1 y 2 del HIR, se ejecuta IGUAL.
 
-El esquema del HIR está versionado: ``--hir-schema 1`` emite el esquema
-inicial (cada tipo inline, sin pool) y el intérprete lo normaliza al
-cargarlo. La prueba que importa es la de EJECUCIÓN: para programas reales y
-complejos del repositorio (los de ``fuego/``, unos de ``excepciones/`` y el
-fixture del rollback del web), se emiten los dos esquemas por la CLI real y se
-ejecutan con el intérprete; salida, errores y código de salida tienen que ser
-EXACTAMENTE los mismos.
-
-También por la CLI real: la vista legible (``--hir-pretty``) y el volcado de
-texto del módulo YA NORMALIZADO (``runtime/interpreter/main.py --text``)
-coinciden salvo la línea que dice el esquema.
-
-Todo corre sobre COPIAS en un temporal (compilar deja ``log/`` junto al
-fuente). Las pruebas unitarias del rollback están en
-``test/unit/test_hir_schema_v1.py``.
+Programas reales del repositorio se emiten en los dos esquemas por la CLI real
+y se ejecutan con el intérprete (que normaliza el v1 al cargarlo): salida,
+errores y código de salida idénticos, y vistas iguales salvo la línea del
+esquema. Corre sobre copias en un temporal.
 """
 
 from __future__ import annotations

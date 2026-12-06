@@ -13,19 +13,11 @@ from ..node_utils import _literal_value
 class LiteralCoercionMixin:
     __slots__ = ()
 
-    # ------------------------------------------------------------------ #
-    # literales y tipos numericos de libreria
-    # ------------------------------------------------------------------ #
     def _accepts_value(self, target: Optional[Type], expr,
                       value_type: Optional[Type], poner) -> bool:
-        """¿El valor cabe en ``target``? Y si solo cabe tras una conversión de
-        LITERAL declarada, la INSERTA (vía ``poner``) y responde que sí.
-
-        Un solo punto para las cinco posiciones de escritura, porque la
-        alternativa —repetir la regla en cada una— es exactamente cómo un
-        enum acabó siendo asignable a ``int`` como argumento y no como
-        inicializador.
-        """
+        """¿El valor cabe en ``target``? Si solo cabe tras la conversión de un
+        literal, la inserta con ``poner`` y responde que sí. Es el único punto
+        de las posiciones de escritura."""
         if self._assignable(target, value_type):
             return True
         reemplazo = self._literal_coercion(target, expr, value_type)
@@ -35,10 +27,8 @@ class LiteralCoercionMixin:
         return True
 
     def _literal_to_byte(self, target: Type, expr):
-        """Un literal entero donde se espera un ``byte``: si cabe (0..255) se
-        envuelve en ``cast<byte>`` (el HIR lleva el tipo); si no, es un error
-        con el rango. Como un tipo de ancho fijo: la conversion implicita
-        exige que quepa, la explicita trunca."""
+        """Un literal entero donde se espera ``byte``: se envuelve en
+        ``cast<byte>``; si no cabe en 0..255 es AST006."""
         literal = _literal_value(expr)
         if literal is None or isinstance(literal, bool):
             return None
@@ -56,23 +46,11 @@ class LiteralCoercionMixin:
 
     def _literal_coercion(self, target: Optional[Type], expr,
                           value_type: Optional[Type]):
-        """Un LITERAL escrito donde se espera un tipo numérico de librería.
+        """Un literal donde se espera un tipo numérico de librería
+        (``const dt.int8 a = 10;``): lo envuelve en el ``__cast__`` declarado
+        si cabe en el rango de ``__min__``/``__max__``; si no, AST006.
 
-        ``const dt.int8 a = 10;`` no compilaba: ``int8`` es un nominal opaco y
-        ``10`` es un ``int``. Pero el tipo declara ``__cast__(int) -> int8`` y
-        —desde ``__min__``/``__max__``— su RANGO, así que la pregunta "¿cabe
-        el 10?" sí tiene respuesta en compilación. Si cabe, se envuelve el
-        literal en la conversión declarada (el árbol queda igual que si se
-        hubiera escrito ``cast<int8>(10)``); si no cabe, es un error que dice
-        el rango.
-
-        La asimetría con ``cast<T>(x)`` es deliberada y es la de Rust: la
-        conversión IMPLÍCITA exige que quepa; la EXPLÍCITA trunca
-        (``cast<dt.int8>(300)`` sigue valiendo 44). Son dos operaciones, no
-        una laxa y una estricta.
-
-        ``None`` si no aplica: sin literal, sin conversión declarada o sin
-        rango publicado no se inventa nada — el llamador reporta lo suyo.
+        ``None`` si no hay literal, conversión declarada o rango publicado.
         """
         if target is not None and target.kind is TypeKind.BYTE:
             return self._literal_to_byte(target, expr)
@@ -86,8 +64,7 @@ class LiteralCoercionMixin:
             return None
         rango = self._range_of(canonico)
         if rango is None:
-            # el tipo convierte pero no publica su rango: no hay forma de
-            # saber si el literal cabe, y aceptarlo seria truncar en silencio.
+            # sin rango publicado, aceptarlo sería truncar en silencio
             return None
         bajo, alto = rango
         if not (bajo <= literal <= alto):
@@ -106,13 +83,7 @@ class LiteralCoercionMixin:
         return nodo
 
     def _range_of(self, t: Optional[Type]):
-        """``(min, max)`` que el tipo publica con ``__min__``/``__max__``.
-
-        ``None`` si no los declara: un tipo sin rango publicado no admite
-        literales sin convertir, y eso es lo correcto — el compilador sabe que
-        ``int8`` mide un byte, pero un byte va de -128 a 127 o de 0 a 255 y la
-        firma no dice cuál.
-        """
+        """``(min, max)`` que el tipo publica con ``__min__``/``__max__``, o ``None``."""
         owner = core_nominal_name(t)
         if owner is None:
             return None

@@ -8,10 +8,8 @@ from typing import Optional
 class SuriaXRuntimeError(Exception):
     """Base de todos los errores de ejecución del intérprete.
 
-    ``severity`` (ver ``compiler/errors/error.Severity``): un error de runtime
-    corta la ejecución, así que por defecto es ``"critical"``; las violaciones
-    de MEMORIA lo suben a ``"panic"`` (la clase más grave — es el error que el
-    backend de memoria hace cumplir)."""
+    ``severity`` es ``"critical"``; las violaciones de memoria la suben a ``"panic"``.
+    """
 
     code = "RT000"
     severity = "critical"
@@ -22,19 +20,15 @@ class SuriaXRuntimeError(Exception):
         self.ln = ln
         self.col = col
         self.fn = fn
-        #: archivo de la posición cuando NO es el programa principal (una
-        #: librería). Lo pone el evaluador con :meth:`set_file`.
+        #: archivo de la posición cuando no es el programa principal (ver :meth:`set_file`)
         self.file = file
-        #: la unidad donde ocurrió (``loader.Unit``), una vez situado; ``None``
-        #: mientras no se sepa. Lo usa el evaluador para no situarlo dos veces.
+        #: la unidad donde ocurrió (``loader.Unit``); ``None`` mientras no se sepa
         self.unit = None
         super().__init__(self._texto())
 
     def _texto(self) -> str:
-        # Con archivo, la posición sale como en los diagnósticos de una
-        # librería al compilar: '(ruta:linea:col)'. Sin él (el programa
-        # principal) sigue siendo '(linea:col)': el usuario sabe qué archivo
-        # ejecutó, y lo que confundía era una línea de OTRO archivo.
+        # '(ruta:línea:col)' solo fuera del programa principal, como los
+        # diagnósticos de una librería al compilar
         if self.fn:
             where = f" ({self.fn}:"
         elif self.file:
@@ -45,9 +39,10 @@ class SuriaXRuntimeError(Exception):
         return f"{self.code}: {self.message}{loc}"
 
     def set_file(self, unit, file: Optional[str]) -> "SuriaXRuntimeError":
-        """Dice en qué unidad (y, si no es el programa, en qué archivo) está la
-        posición del error, y rehace el texto. Solo la primera vez: quien
-        sitúa primero es la sentencia más interna, la que falló."""
+        """Dice en qué unidad (y archivo, si no es el programa) está la posición, y rehace el texto.
+
+        Solo la primera vez: quien sitúa primero es la sentencia más interna.
+        """
         if self.unit is None:
             self.unit = unit
             self.file = file
@@ -55,11 +50,7 @@ class SuriaXRuntimeError(Exception):
         return self
 
     def ubicar(self, ln: int, col: int) -> "SuriaXRuntimeError":
-        """Pone la posición si el error no traía una y devuelve el mismo error.
-
-        Un intrínseco del host no sabe desde dónde lo llamaron: su error nace
-        sin posición y la pone quien hizo la llamada. Asignar ``ln`` a mano no
-        bastaba: el texto del error ya estaba armado sin ella."""
+        """Pone la posición si el error no traía una (un intrínseco no sabe desde dónde lo llamaron)."""
         if not self.ln:
             self.ln, self.col = ln, col
             self.args = (self._texto(),)
@@ -67,13 +58,9 @@ class SuriaXRuntimeError(Exception):
 
 
 class ExcepcionDelPrograma(SuriaXRuntimeError):
-    """Base de los errores de ejecución que el programa PUEDE ATRAPAR.
+    """Base de los errores de ejecución que el programa puede atrapar.
 
-    El ``try`` del intérprete la recibe igual que un ``throw``: la convierte
-    en un valor del struct ``excepciones.<tipo_excepcion>`` (declarado en
-    ``stdlib/excepciones.libsrx``) con el mensaje y la posición, y la pasa por
-    las mismas ramas ``catch``. Por eso la conversión vive en UN sitio (el
-    ``try``) y no en cada ``raise``: quien detecta el fallo no necesita saber
-    si alguien lo va a atrapar.
+    El ``try`` la convierte en un valor de ``excepciones.<tipo_excepcion>``
+    (``stdlib/excepciones.libsrx``) y la pasa por sus ramas ``catch``.
     """
     tipo_excepcion = ""

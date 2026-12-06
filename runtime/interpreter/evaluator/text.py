@@ -27,30 +27,16 @@ class TextMixin:
                 parts.append(texto)
         return "".join(parts)
 
-    # ------------------------------------------------------------------ #
-    # un valor escrito con su TIPO: el nombre de una variante
-    # ------------------------------------------------------------------ #
     def _text_of_value(self, valor: Any, tipo, unidad, *, repr_: bool = False,
                mapa: Optional[dict] = None) -> str:
-        """``format_value`` sabiendo el tipo estático del valor.
+        """``format_value`` sabiendo el tipo estático del valor: un item de enum se escribe por su nombre.
 
-        Un item de un enum estilo C es un entero en ejecución (``Color.Verde``
-        vale 1, ``OK = 200`` vale 200): con el tipo se escribe su NOMBRE,
-        igual que una variante con payload (``Circulo(2.5)``). La VM hace lo
-        mismo con la tabla de nombres del MIR. Cuando el tipo estático no
-        describe el valor (un ``T`` de un genérico), decide el valor:
-        ver :meth:`_value_text`.
-
-        Con ``repr_`` (``{x!r}``) se escribe la REPRESENTACION: una cadena con
-        sus comillas y escapes, un ``char`` entre apostrofes y un enum con su
-        tipo (``Color.Verde``). Un struct se escribe siempre asi, con sus
-        campos en el orden declarado y cada uno en su representacion
-        (``Punto{x: 1, nombre: "a"}``), como el ``str`` de Python que por
-        defecto es el ``repr``.
-
-        ``mapa`` lleva los parametros de tipo del struct que se esta
-        escribiendo (``T`` -> ``(tipo, unidad)``): el campo ``T v`` de un
-        ``Caja<Color>`` se escribe como un ``Color``.
+        Con ``repr_`` (``{x!r}``) una cadena lleva comillas y escapes, un
+        ``char`` apóstrofes y un enum su tipo (``Color.Verde``); un struct se
+        escribe siempre con sus campos en representación. ``mapa`` lleva los
+        parámetros de tipo del struct que se escribe (``T`` -> ``(tipo,
+        unidad)``). Si el tipo es un ``T`` de un genérico, decide
+        :meth:`_value_text`.
         """
         if valor is None:
             return "null"
@@ -73,8 +59,7 @@ class TextMixin:
             if repr_ and tipo.kind == _TK_CHAR:
                 return _string_repr(valor, "'")
             if tipo.kind != nominal:
-                # un tipo concreto que no es nominal ('int', un puntero...)
-                # manda: 'var int n = Color.VERDE;' escribe 1, no VERDE
+                # un tipo concreto no nominal manda: 'var int n = Color.VERDE;' escribe 1
                 return format_value(valor)
             if tipo.kind == nominal:
                 enum = self._enum_of(tipo.name, unidad)
@@ -126,27 +111,15 @@ class TextMixin:
                         campos.append(f"{campo.name}: {texto}")
                     corto = valor.type_name.rsplit(".", 1)[-1]
                     return f"{corto}{{{', '.join(campos)}}}"
-        # el tipo estatico no describe el valor (es un 'T' de un generico, o
-        # no hay tipo): lo dice el VALOR, que sabe de que tipo concreto es
+        # el tipo estático no describe el valor: decide el valor
         return self._value_text(valor, unidad, repr_)
 
     def _value_text(self, value: Any, unit, repr_: bool) -> str:
-        """El texto de ``valor`` decidido por el VALOR y no por el tipo
-        estatico (A08).
+        """El texto de ``value`` decidido por el valor y no por el tipo estático (un ``T`` de un genérico).
 
-        Dentro de un generico, ``f"{x}"`` con ``x: T`` tiene a ``T`` como tipo
-        estatico, y ``T`` no nombra ningun struct ni enum: el cuerpo es UNO
-        para todas las instancias. Lo que si sabe de que tipo es, es el valor:
-        un struct lleva su nombre, una variante su enum, y un item estilo C es
-        un :class:`EnumItem`. Con eso se escribe EXACTAMENTE igual que con el
-        tipo concreto: ``P{x: 3, s: "hi"}``, ``Dot``, ``VERDE``,
-        ``Ok(ROJO)``. Los campos y el payload se escriben con el tipo que
-        declara SU declaracion; si ese tipo es otra vez un parametro (un
-        ``Caja<T>`` dentro de un generico), vuelve a decidir el valor.
-
-        Lo que el valor NO distingue es un ``str`` de un ``char`` (aqui los
-        dos son una cadena): ``{x!r}`` de un ``T`` primitivo sigue saliendo
-        sin comillas, como antes."""
+        Sale igual que con el tipo concreto. El valor no distingue un ``str``
+        de un ``char``: ``{x!r}`` de un ``T`` primitivo sale sin comillas.
+        """
         if isinstance(value, EnumItem):
             return (f"{value.enum_of}." if repr_ else "") + value.variant
         if isinstance(value, EnumValue):
@@ -181,12 +154,10 @@ class TextMixin:
         return format_value(value)
 
     def _decl_of_value(self, lookup, table: str, name: str, unit):
-        """La declaracion del tipo que lleva un VALOR: la que resuelve
-        ``lookup`` (como un tipo escrito en ``unit``) o, si no, la UNICA de
-        cualquier unidad con ese nombre corto. Un valor creado dentro de una
-        libreria lleva el nombre con que esa libreria lo declara, y el
-        f-string que lo escribe puede estar en otra unidad. Con dos
-        candidatas no se adivina: ``None``, y se escribe sin tipo."""
+        """La declaración del tipo que lleva un valor: la que resuelve ``lookup`` o la única de cualquier unidad con ese nombre corto.
+
+        Con dos candidatas no se adivina: ``None``.
+        """
         found = lookup(name, unit)
         if found is not None:
             return found

@@ -1,17 +1,10 @@
-/**
- * La raíz: el cuerpo del Module y las dos entradas públicas, decodeModule
- * (sin validar) y loadModule (valida schema_version, fail-fast).
- */
+// La raíz del lector: el cuerpo de `Module` y las entradas `decodeModule` y `loadModule`.
 import { type Decl, EMPTY_SYMBOL_TABLE, type LibraryRef, type Module, type SymbolTable } from "../schema.ts";
 import { Reader, WireError } from "../wire.ts";
 import { HIRLoadError, SUPPORTED_SCHEMA_VERSIONS } from "./common.ts";
 import { decodeDecl } from "./declarations.ts";
 import { mixedSchemas, pools, scanHeader } from "./pools.ts";
 import { decodeSymbolTable } from "./symbols.ts";
-
-// --------------------------------------------------------------------------- //
-// raíz
-// --------------------------------------------------------------------------- //
 
 function decodeLibraryRef(r: Reader): LibraryRef {
   let alias = "";
@@ -86,11 +79,8 @@ export function decodeModule(bytes: Uint8Array): Module {
 }
 
 /**
- * Camino normal: decodifica **y** valida `schema_version` (fail-fast).
- *
- * Misma política que `loader.load_module`: un `.phir` de una versión que
- * este lector no conoce se rechaza con un mensaje accionable, jamás se
- * interpreta "a ver si cuela".
+ * Camino normal: decodifica y valida `schema_version` (fail-fast, como
+ * `loader.load_module`).
  *
  * @param bytes contenido del `.phir`.
  * @param origin nombre del archivo, solo para el mensaje de error.

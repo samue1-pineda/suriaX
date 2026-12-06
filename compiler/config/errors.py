@@ -1,31 +1,8 @@
-"""Diagnósticos del formato de compilación — familia ``CFG0xx``.
+"""Diagnósticos del formato de compilación (familia ``CFG0xx``).
 
-**Por qué esta clase no hereda de ``compiler/errors``.** El paquete
-``config/`` es transversal y NO forma parte del frontend: importar
-``error_handler`` lo ataría a ``compiler/``, la frontera que este paquete respeta
-(mismo razonamiento que ``compiler/htims/errors.py``). En vez de heredar,
-:class:`ConfigError` reproduce el CONTRATO que el resto del compilador ya
-consume —``.code``, ``.message``, ``.line``, ``.column``, ``.file``,
-``.phase``, ``.severity``, ``.loc.strformat()`` y ``.to_dict()``— así que el
-impresor de errores, el log JSONL y el canal ``--emit-diagnostics`` lo tratan
-igual que a un ``LexError`` o a un ``ExtensionError``.
-
-**Por qué existe.** Hasta ahora un ``.suriaX_config.yaml`` mal escrito se
-descartaba EN SILENCIO: un yaml roto, un ``target`` inventado, una clave con
-una letra de más (``libsrx_path`` por ``libsrx_paths``) o un valor del tipo
-equivocado se ignoraban y la compilación seguía con los valores por defecto.
-El usuario veía el síntoma mucho después y en otro sitio —"no se encontró la
-librería X"— sin ninguna pista de que su configuración nunca se aplicó.
-
-Casi toda la familia es CRÍTICA: una configuración que dice algo distinto de
-lo que su autor cree es peor que no tenerla, y seguir compilando contra unos
-ajustes que ya se rechazaron solo mueve el síntoma de sitio.
-
-La excepción es ``CFG007`` (falta ``pyyaml``), que es una ADVERTENCIA: el
-frontend completo corre con la librería estándar —es un contrato del proyecto,
-ver ``docs/source/getting_started.md``— así que no tener el lector de yaml no puede impedir
-compilar. Lo que sí hace es avisar bien fuerte, porque el usuario cree que su
-configuración se está aplicando y no es así.
+:class:`ConfigError` no hereda de ``compiler.errors`` pero reproduce su
+contrato. Toda la familia es crítica salvo ``CFG007`` (falta ``pyyaml``),
+que es una advertencia. Ver ``docs/source/internals/driver.md``.
 """
 
 from __future__ import annotations
@@ -36,7 +13,7 @@ from typing import Any, Optional
 PHASE = "config"
 
 # --------------------------------------------------------------------------- #
-# catálogo de códigos — un código = una causa, sin solapamiento
+# catálogo de códigos (un código = una causa)
 # --------------------------------------------------------------------------- #
 CFG001 = "CFG001"  # el archivo existe pero no se pudo leer (I/O, no UTF-8)
 CFG002 = "CFG002"  # YAML malformado (error de sintaxis del parser)
@@ -48,9 +25,8 @@ CFG007 = "CFG007"  # hay un yaml en disco pero falta pyyaml para leerlo
 
 
 class Location:
-    """Ubicación de un diagnóstico. Espejo mínimo de
-    ``error_handler.error.SourceLocation`` (mismo ``strformat``), sin heredar
-    de él para no cruzar la frontera con ``compiler/``."""
+    """Ubicación de un diagnóstico; espejo de ``compiler.errors.error.SourceLocation``
+    (mismo ``strformat``)."""
 
     __slots__ = ("line", "column", "file")
 
@@ -69,15 +45,10 @@ class Location:
 
 
 class ConfigError(Exception):
-    """Diagnóstico del formato de compilación.
+    """Diagnóstico del formato de compilación. Es una excepción, pero el flujo
+    normal la acumula y reporta todas."""
 
-    Es una excepción por conveniencia, pero el flujo normal la ACUMULA y la
-    reporta en bloque: un yaml con tres claves mal escritas las muestra las
-    tres, no la primera. Mismo contrato que el resto del compilador.
-    """
-
-    #: severidad POR DEFECTO de la familia; una instancia puede bajarla
-    #: (CFG007 es una advertencia, no un error).
+    #: severidad por defecto; una instancia puede bajarla (CFG007)
     DEFAULT_SEVERITY = "critical"
     phase: str = PHASE
 
@@ -87,8 +58,6 @@ class ConfigError(Exception):
     def __init__(self, code: str, message: str, *, file: Optional[str] = None,
                  line: int = 1, column: int = 1,
                  severity: Optional[str] = None):
-        # la severidad es por INSTANCIA porque una sola de la familia no es
-        # critica (CFG007); el resto hereda la de la clase.
         self.severity = severity or self.DEFAULT_SEVERITY
         self.code = code
         self.message = message

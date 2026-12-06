@@ -1,21 +1,9 @@
-"""e2e/web_wasm — prueba DIFERENCIAL: intérprete vs target web.
+"""Diferencial: intérprete contra target web, sobre el mismo ``.phir``.
 
-El mismo `.srcx`, el mismo `.phir`, dos ejecutores distintos:
-
-    python compiler/main.py prog.srcx --run     -> intérprete (tree-walk, Python)
-    node   web/main.ts prog.phir --run    -> WebAssembly generado por el web
-
-Si los dos no dan la MISMA salida y el MISMO valor de retorno, uno de los dos
-está mal — y esa es exactamente la garantía que hace útil tener dos backends.
-Es el mismo criterio que ya aplica ``test_native_memory.py`` entre el backend
-de memoria en C++ y el de Python puro.
-
-Además compara el tercer ejecutor, el backend de JS puro (``--run-js``), que
-sale del MISMO WIR que el WebAssembly: si difieren, el fallo está en un emisor
-y no en el lowering.
-
-Se OMITE (``helpers.omitir``) si falta node: el compilador no depende del
-target web y su CI no puede quedar roja por eso.
+La salida y el valor de retorno tienen que ser idénticos entre el intérprete y
+el WebAssembly del target web, y entre el WebAssembly y el backend JS
+(``--run-js``), que sale del mismo WIR: si difieren, el fallo está en un
+emisor y no en el lowering. Sin node, se omite.
 """
 
 from __future__ import annotations
@@ -27,8 +15,6 @@ import subprocess
 import sys
 import tempfile
 
-# helpers.omitir: la única forma de saltarse una prueba (el runner la cuenta
-# como OMITIDA, nunca como pasada).
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from helpers import omitir  # noqa: E402
 
@@ -170,11 +156,8 @@ fn main() -> int {
     return total;
 }
 """,
-    # Una librería QUE NO ES 'IO'. Hasta que el lowering bajó la imagen entera
-    # (y no solo la unidad principal) esto era imposible: cualquier librería
-    # distinta de 'IO' se rechazaba con WEB007, y no porque el target no
-    # supiera traducirla sino porque sus unidades se tiraban antes de llegar
-    # al WIR.
+    # Una librería que no es 'IO': el lowering baja la imagen entera, no solo
+    # la unidad principal.
     "libreria_de_usuario": """
 #from math #import basic
 #from io #import stdp
@@ -190,11 +173,9 @@ fn main() -> int {
     return 1;
 }
 """,
-    # Imprimir un VALOR calculado. Es lo primero que hace cualquiera en un
-    # playground y hasta ahora se rechazaba (WEB102): el web solo sabía
-    # escribir literales. El formateo lo hace el HOST, con el mismo runtime en
-    # los dos backends, para que un 'float' se vea igual que en el intérprete
-    # — que usa 'str()' de Python, y ahí '1.0' no es '1'.
+    # Imprimir un VALOR calculado: el formateo lo hace el host, con el mismo
+    # runtime en los dos backends, para que un 'float' se vea como en el
+    # intérprete ('str()' de Python: '1.0' no es '1').
     "valores_formateados": """
 #from io #import stdp
 
@@ -211,12 +192,9 @@ fn main() -> int {
     return 3;
 }
 """,
-    # El 'int' de suriaX es de 64 bits CON SIGNO y envuelve al desbordar.
-    # El intérprete no lo hacía (Python no tiene ese límite) y daba
-    # 9223372036854775808 donde el web daba el mínimo negativo: dos targets
-    # del mismo programa con números distintos. Y guardar ese valor reventaba
-    # el backend nativo de memoria con un error de pybind11, porque ahí una
-    # celda es un int64_t de verdad.
+    # El 'int' de suriaX es de 64 bits CON SIGNO y envuelve al desbordar, en
+    # los dos targets (y en el backend nativo de memoria, donde una celda es
+    # un int64_t).
     "desbordamiento_de_int": """
 #from io #import stdp
 
@@ -290,9 +268,8 @@ def _ejecutar_web(major: int, phir_path: str, *, backend: str) -> tuple[str, int
         capture_output=True, text=True,
         encoding="utf-8", errors="replace", timeout=180, cwd=_REPO_ROOT,
     )
-    # Por stderr solo debería salir la marca '[wasm] main() -> N'. Cualquier
-    # otra cosa es un fallo del ejecutor que NO puede confundirse con "el
-    # programa no imprimió nada" (fue justo el bug que esta prueba encontró).
+    # Por stderr solo debería salir la marca '[wasm] main() -> N': cualquier
+    # otra cosa es un fallo del ejecutor, no "el programa no imprimió nada".
     ruido = [
         line for line in result.stderr.splitlines()
         if line.strip() and not line.startswith(("[wasm] main()", "[js] main()"))
@@ -317,13 +294,9 @@ def _para_cada_programa(comprobar) -> None:
                                          prefix="suriax-web-") as tmp:
             from helpers import link_lib
             link_lib(tmp)
-            # El temporal esta DENTRO del repo, asi que la busqueda de
-            # configuracion subiria hasta el '.suriaX_config.yaml' del
-            # desarrollador. Uno con 'target: interp' hace que '--emit-hir'
-            # ademas EJECUTE, y el proceso termina con el codigo que devuelve
-            # main() -- 11 para 'aritmetica' --, que aqui se leia como "no
-            # compilo". La prueba declara su entorno en vez de heredarlo: el
-            # buscador para en este archivo y no llega al de arriba.
+            # El temporal está DENTRO del repo: sin su propio yaml, la búsqueda
+            # de configuración subiría hasta el del desarrollador, y un
+            # 'target: interp' haría que '--emit-hir' además ejecutara.
             with open(os.path.join(tmp, ".suriaX_config.yaml"), "w",
                       encoding="utf-8") as fh:
                 fh.write("version: 1\ntarget: native\n")

@@ -1,14 +1,9 @@
-"""El POOL de tipos del HIR v2 (``Module.types``).
+"""El pool de tipos del HIR v2 (``Module.types``): los nodos referencian su
+tipo por índice.
 
-Los nodos referencian su tipo por índice en vez de re-serializarlo: en un
-programa de 47 k tokens había 21 065 mensajes ``Type`` de 43 formas distintas
-(490x de repetición, el 20 % del artefacto). Este archivo fija las tres
-propiedades de las que depende que eso sea correcto y no solo pequeño:
-
-  1. **integridad referencial**: todo ``type_id`` cae dentro del pool;
-  2. **deduplicación por VALOR**: dos tipos estructuralmente iguales comparten
-     entrada aunque el frontend los haya construido por separado;
-  3. **el 0 significa "sin tipo"**, sin necesidad de un campo de presencia.
+Tres propiedades: todo ``type_id`` cae dentro del pool; dos tipos
+estructuralmente iguales comparten entrada (deduplicación por VALOR); y el 0
+significa "sin tipo".
 """
 
 from __future__ import annotations
@@ -180,9 +175,8 @@ def test_un_tipo_compuesto_conserva_su_forma_completa():
 
 
 def test_la_tabla_de_simbolos_conserva_sus_tipos_inline():
-    """Decisión explícita: la SymbolTable NO participa del pool (es el 4 % de
-    los bytes y la parte legible de un .phir). Si alguien la pliega, que sea
-    a propósito y no de rebote."""
+    """La SymbolTable NO participa del pool (es el 4 % de los bytes y la parte
+    legible de un .phir): plegarla tiene que ser a propósito."""
     module = _module()
     suma = module.symbols.values["suma"]
     assert suma.HasField("type"), "el símbolo perdió su tipo inline"

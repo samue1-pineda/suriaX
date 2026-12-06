@@ -21,10 +21,8 @@ class UnknownDirectiveError(ParseError):
 class InvalidExternBlockError(ParseError):
     """El bloque de interoperabilidad ``#extern cpp{ ... }`` es inválido.
 
-    Cubre el token ``RAW_BLOCK`` y su contexto: objetivo del ``#extern`` no
-    soportado (sólo ``cpp``), falta del cuerpo crudo, o uso del bloque en una
-    posición no permitida. El contenido C++ en sí se valida en el backend C++,
-    no aquí.
+    Objetivo no soportado (solo ``cpp``), sin cuerpo o en una posición no
+    permitida. El C++ en sí no se valida aquí.
     """
 
     def __init__(self, message: Any = "bloque '#extern' inválido", **kwargs: Any):
@@ -35,9 +33,7 @@ class InvalidLibraryNameError(ParseError):
     """Un componente de ``lib_name`` (``#import a.b``) no puede nombrar un módulo.
 
     Caso típico: el alias de un ``#export`` coincide con una palabra
-    reservada (``#import io.str``). El ``expect(IDENTIFIER)`` genérico
-    reportaría el TOKEN encontrado (``STR``), que no dice nada al usuario;
-    esto nombra la causa y la salida.
+    reservada (``#import io.str``).
     """
 
     def __init__(self, message: Any = "nombre de módulo inválido", **kwargs: Any):

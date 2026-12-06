@@ -1,15 +1,9 @@
-"""unit/hir_enum_scope — los valores de enum del ``.proto`` no se repiten.
+"""Los valores de enum del ``.proto`` no se repiten en un mismo ámbito.
 
-En protobuf los valores de un enum son HERMANOS del enum (ámbito del
-paquete, o del mensaje que lo contiene, como en C++), no hijos suyos. Dos
-enums del mismo ámbito no pueden compartir un nombre de valor: ``protoc``
-rechaza el archivo y el modelo C++ generado de él (``hir_modelo.hpp``) no
-compila.
-
-Pasó de verdad: ``TypeKind.FUNCTION = 13`` chocó con ``SymbolKind.FUNCTION``
-y nadie lo vio, porque en esta máquina no hay ``protoc`` y el lector propio
-(``compiler/hir/schema.py``) no lo comprobaba. Ahora el lector lo rechaza y la
-suite lo ve sin depender de herramientas externas.
+En protobuf los valores de un enum son HERMANOS del enum (como en C++): dos
+enums del mismo ámbito no pueden compartir un nombre de valor, o ``protoc``
+rechaza el archivo y ``hir_modelo.hpp`` no compila. El lector propio
+(``compiler/hir/schema.py``) lo rechaza, así que la suite lo ve sin ``protoc``.
 """
 
 from __future__ import annotations

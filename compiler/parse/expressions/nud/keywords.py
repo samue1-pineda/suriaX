@@ -20,22 +20,14 @@ def _sizeof(cursor: Cursor, ctx: ParserContext) -> ast.Expression:
 
 
 def _move(cursor: Cursor, ctx: ParserContext) -> ast.Expression:
-    """``"move" expression`` en posicion de expresion.
-
-    La forma de SENTENCIA (``move x;``) la parsea 'grammar/memory.py', que
-    mira el token antes de llegar aqui: las dos conviven porque significan
-    cosas distintas — la sentencia invalida, la expresion ademas entrega el
-    valor a quien la escribio.
-    """
+    """``"move" expression`` como expresión; la sentencia ``move x;`` es de ``grammar/memory.py``."""
     tok = cursor.expect(TokenType.MOVE)
     operand = parse_unary(cursor, ctx)
     return ast.MoveExpr(ln=tok.ln, col=tok.col, operand=operand)
 
 
 def _cast(cursor: Cursor, ctx: ParserContext) -> ast.Expression:
-    """``"cast" type_args "(" expression ")"`` -- exactamente UN argumento de
-    tipo (``cast<int8>(x)``); la posicion ``<...>`` es la regla compartida
-    ``grammar/types.parse_type_args`` (los genericos de libreria la reusaran)."""
+    """``"cast" type_args "(" expression ")"`` con exactamente un argumento de tipo (``cast<int8>(x)``)."""
     tok = cursor.expect(TokenType.CAST)
     from ...grammar.types import parse_type_args
     type_args = parse_type_args(cursor, ctx)

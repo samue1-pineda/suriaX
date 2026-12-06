@@ -1,17 +1,8 @@
-"""unit/diagnostics_channel — el canal en vivo del LSP (``--emit-diagnostics``).
+"""El canal en vivo del LSP (``--emit-diagnostics``).
 
-Fija tres reglas que la extensión de VS Code descubrió incumplidas, cada una
-con la forma de "un archivo VÁLIDO se reportaba como roto":
-
-1. ``#test <fase>`` se CONSUME igual que en la ruta normal. Antes llegaba a
-   ``parse_directive``, que no tiene rama para él, y daba ``PAR020``.
-2. La semántica NO corre sobre un AST recuperado en modo pánico. Antes, lo que
-   la recuperación se tragaba se reportaba como "no declarado" — señalando
-   código correcto.
-3. Todo diagnóstico sale con ``file``, no con ``null``.
-
-Y una capacidad nueva: ``--stdin``, que permite a un editor analizar su buffer
-sin guardar (el archivo puede ni existir todavía).
+``#test <fase>`` se consume igual que en la ruta normal; la semántica no corre
+sobre un AST recuperado en modo pánico; todo diagnóstico lleva ``file``; y
+``--stdin`` analiza un buffer sin guardar.
 """
 
 from __future__ import annotations
@@ -31,10 +22,7 @@ _ENTRY = os.path.join("compiler", "main.py")
 
 def _run(source: str, *, name: str = "probe.srcx", stdin: bool = False) -> list[dict]:
     """Corre el canal sobre ``source`` y devuelve la lista de diagnósticos.
-
-    Con ``stdin`` el archivo NO se escribe a disco, que es justo el caso que la
-    bandera existe para cubrir.
-    """
+    Con ``stdin`` el archivo no se escribe a disco."""
     path = os.path.join(_REPO_ROOT, name)
     args = [sys.executable, _ENTRY, name, "--emit-diagnostics"]
     written = False
@@ -91,11 +79,7 @@ def test_directiva_test_no_es_un_error():
 
 
 def test_un_error_de_sintaxis_no_inventa_errores_semanticos():
-    """La recuperación en modo pánico salta tokens; lo saltado NO es 'no declarado'.
-
-    Sin esto, un solo token suelto producía un SEM001 contra una función
-    declarada más arriba — señalando código perfectamente correcto.
-    """
+    """La recuperación en modo pánico salta tokens; lo saltado NO es 'no declarado'."""
     roto = """fn foo(int x) -> int {
     return x + 1;
 }
@@ -138,11 +122,8 @@ def test_stdin_da_los_mismos_diagnosticos_que_el_disco():
 
 
 def test_los_diagnosticos_traen_rango_no_solo_inicio():
-    """Con solo el inicio, un editor no puede subrayar: acaba marcando un caracter.
-
-    El final se deriva del lexema del token que empieza en esa posicion, asi que
-    ningun sitio de 'raise' tuvo que cambiar.
-    """
+    """Con solo el inicio, un editor no puede subrayar. El final se deriva del
+    lexema del token que empieza en esa posición."""
     source = "fn main() -> int {\n    unaFuncionQueNoExiste(1);\n    return 0;\n}\n"
     diagnostics = _run(source)
     assert diagnostics, "el nombre no declarado debe reportarse"
@@ -225,10 +206,8 @@ def test_un_test_mal_colocado_nombra_la_regla():
 # --------------------------------------------------------------------------- #
 
 def test_un_aviso_no_detiene_la_compilacion():
-    """La escala de ``Severity`` promete desde el principio que un WARNING
-    deja continuar. El pipeline no lo cumplía: cualquier diagnóstico ponía el
-    código de salida en error y el HIR no se emitía, así que declarar algo
-    como aviso no servía de nada — y por eso no había ni uno."""
+    """La escala de ``Severity``: un WARNING deja continuar (el HIR se emite y
+    el código de salida no es de error)."""
     from compiler.errors.error import Severity, blocks
 
     class _Diag:

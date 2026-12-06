@@ -16,9 +16,8 @@ _STEP_OPS = {TokenType.INCREMENT: "+", TokenType.DECREMENT: "-"}
 def parse_expr_stmt(cursor: Cursor, ctx: ParserContext) -> ast.ExprStmt:
     tok = cursor.peek()
     expr = pratt.parse_expression(cursor, ctx)
-    # 'x++;' / 'x--;'. Son SENTENCIA, no expresion: como expresion habria que
-    # decidir si valen el valor viejo o el nuevo, y esa distincion (i++ vs ++i)
-    # es una fuente de bugs que no compra nada — aqui el valor se descarta.
+    # 'x++;' / 'x--;' son sentencia, no expresión: así no hay que decidir si
+    # valen el valor viejo o el nuevo
     paso = _STEP_OPS.get(cursor.peek().type)
     if paso is not None:
         op_tok = cursor.advance()

@@ -1,19 +1,9 @@
-/- calc — el conductor del frontend aritmético de la V1.
-
- Hace lo que hace `compiler/main.py`, en pequeño: coge un texto, lo pasa por las
- dos etapas y enseña el resultado o el diagnóstico. La diferencia es que este
- está escrito EN suriaX.
-
- Se corre desde un directorio que tenga `lib/` con la stdlib y este paquete:
-
-   suri selfhost/aritmetica/calc.srcx
--/
+// calc: evalúa expresiones con el frontend aritmético y muestra el valor o el error.
 
 #from io #import stdp
 #import aritmetica.frontend as fe
 #import array.vector as vec
 
-/- Una expresión: se analiza, y sale el valor o el error. -/
 fn evaluar(str fuente) -> int {
     var fe.Parser p = fe.parser_de(fuente);
     var int valor = fe.evaluar(&p);

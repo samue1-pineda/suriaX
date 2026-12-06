@@ -7,12 +7,11 @@ from typing import List
 
 
 class _LambdaFrame:
-    """Una lambda cuyo cuerpo se esta resolviendo.
+    """Una lambda cuyo cuerpo se está resolviendo.
 
-    ``sid`` es el scope de la lambda (el de sus parametros): todo lo que el
-    cuerpo resuelve en un scope ANTERIOR que no es el global es del entorno,
-    una CAPTURA. Los scopes se numeran al crearse, y los del cuerpo nacen
-    despues que el de la lambda, asi que la comparacion es un entero."""
+    ``sid`` es el scope de sus parámetros: lo que el cuerpo resuelve en un
+    scope de número menor, que no sea el global, es una captura.
+    """
 
     __slots__ = ("node", "sid", "captures")
 
@@ -23,8 +22,7 @@ class _LambdaFrame:
 
 
 class _Where:
-    """Una posicion sin nodo (``ln``/``col``), para anotar lo que pide una
-    anotacion de tipo: ``TypeBinder`` da la posicion, no el nodo."""
+    """Una posición sin nodo: ``TypeBinder`` da la posición, no el nodo."""
     __slots__ = ("ln", "col")
 
     def __init__(self, ln: int, col: int) -> None:

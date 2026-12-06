@@ -12,9 +12,7 @@ class AssignmentMixin:
 
     def _expr_assignment(self, expr, frame: Frame) -> Any:
         node = expr.assignment
-        # Un struct es un VALOR: asignarlo lo COPIA, igual que ligarlo con
-        # 'var'. Antes 'b = a; b.v = 99' cambiaba tambien 'a', y
-        # 'e.dentro = c' dejaba a 'e' y a 'c' compartiendo el mismo objeto.
+        # un struct es un valor: asignarlo lo copia, como ligarlo con 'var'
         value = self._bound_value(node.value, self.eval_expr(node.value, frame))
         target = node.target
         which = target.WhichOneof("node")
@@ -35,9 +33,8 @@ class AssignmentMixin:
         if which == "index":
             base = self.eval_expr(target.index.obj, frame)
             idx = self.eval_expr(target.index.index, frame)
-            # 'v[i] = x' sobre un tipo nominal con hook __index_set__ (o un
-            # puntero a él): despacha al hook. El indexado crudo de un bloque
-            # sigue por _element_cell.
+            # un tipo nominal con __index_set__ (o un puntero a él) despacha
+            # al hook; un bloque es indexado crudo
             despacho = self._index_hook(base, self._index_set_kind,
                                               ln=expr.ln, col=expr.col)
             if despacho is not None:

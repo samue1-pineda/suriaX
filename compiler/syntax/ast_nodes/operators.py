@@ -17,13 +17,7 @@ class UnaryOp(Expression):
 
 @dataclass(slots=True)
 class AddrOf(Expression):
-    """``&expr`` -- direccion de un lvalue.
-
-    Nodo propio en vez de un ``UnaryOp`` con operador string: los
-    consumidores del HIR (LLVM, interprete) despachan por CLASE de nodo, y
-    las reglas de punteros (lvalue obligatorio, mutabilidad heredada del
-    binding) son semantica de este nodo, no de un operador generico.
-    """
+    """``&expr``: la dirección de un lvalue (nodo propio, no un ``UnaryOp``)."""
     operand: Expression
     restype: Optional[Type] = None
     mut: Optional[bool] = None
@@ -42,8 +36,7 @@ class BinaryOp(Expression):
 
 @dataclass(slots=True)
 class Assignment(Expression):
-    """``target = value``. ``target`` debe ser un lvalue (Identifier /
-    MemberAccess / Index); ``expressions/led.py`` lo valida al construirse."""
+    """``target = value``; ``target`` es un lvalue (``Identifier``, ``MemberAccess`` o ``Index``)."""
     target: Expression
     value: Expression
     restype: Optional[Type] = None

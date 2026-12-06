@@ -1,29 +1,14 @@
-# =============================================================================
-# SuriaXPython — Python3 + pybind11, resueltos UNA vez para todo el repo.
-#
-# Regla que ya seguía el módulo de memoria y que aquí se vuelve global: el
-# módulo nativo tiene que compilarse con el MISMO intérprete que lo importará
-# (`runtime/cxx_api.py` carga un `.so` compilado para una versión concreta de
-# CPython; si no coinciden, no carga y el intérprete cae al backend de Python
-# puro sin decir por qué).
-#
-# Por eso el entorno virtual activo manda: `Python3_FIND_VIRTUALENV FIRST`.
-# Y por eso los errores de aquí traen el comando exacto que los arregla —
-# quien compila esto no tiene por qué saber de CMake.
-#
-# Nota: se evalúa `nanobind` como alternativa a pybind11 (bindings más
-# ligeros y rápidos de compilar). Cuando se decida, el cambio es local a este
-# archivo y a `suriax_add_native_module`; ningún módulo lo nota.
-# =============================================================================
+# Python3 + pybind11, resueltos una vez para todo el repo. El modulo nativo se
+# compila con el mismo interprete que lo importara (manda el entorno virtual
+# activo), y los errores traen el comando exacto que los arregla.
 
 include_guard(GLOBAL)
 
 set(Python3_FIND_VIRTUALENV FIRST)
 find_package(Python3 REQUIRED COMPONENTS Interpreter Development.Module)
 
-# pybind11 se instala normalmente con pip, y entonces su config de CMake vive
-# dentro del paquete: se le pregunta al propio intérprete dónde está en vez de
-# exigir que el usuario exporte CMAKE_PREFIX_PATH a mano.
+# pybind11 instalado con pip lleva su config de CMake dentro del paquete: se
+# le pregunta al interprete donde esta.
 if(NOT pybind11_DIR)
     execute_process(
         COMMAND "${Python3_EXECUTABLE}" -m pybind11 --cmakedir

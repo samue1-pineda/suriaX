@@ -1,8 +1,4 @@
-"""negative_tests/diagnostics: cero falsos positivos (programas validos).
-
-Parte de ``test_diagnostics.py`` (partido por tema); lo compartido esta en
-``diagnostics_support.py``.
-"""
+"""Cero falsos positivos: programas válidos que no dan diagnósticos."""
 
 import os
 import sys
@@ -17,11 +13,8 @@ from helpers import assert_ok, error_codes  # noqa: E402
 # --------------------------------------------------------------------------- #
 
 def test_valido_shadowing_en_scope_anidado():
-    """Redeclarar en un scope INTERNO no colisiona con el externo.
-
-    El scope interno se abre con una construcción de control (``if``): un
-    bloque SUELTO ``{ }`` no es una sentencia de la gramática (ver
-    ``grammar.ebnf``, regla ``statement``) aunque el HIR sí sepa transportarlo."""
+    """Redeclarar en un scope INTERNO no colisiona con el externo. El scope se
+    abre con un ``if``: un bloque suelto ``{ }`` no es una sentencia."""
     assert_ok("fn f() -> void { var int a = 1; if (true) { var int a = 2; }; };")
 
 

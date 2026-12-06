@@ -1,18 +1,11 @@
-/**
- * Lo que comparten las partes del lector: las versiones de esquema que acepta,
- * el error de carga y los nodos de relleno de un campo requerido ausente.
- */
+// Lo que comparten las partes del lector: versiones de esquema, error de carga y nodos de relleno.
 import { type Expr, HookKind, type Stmt, type SymbolInfo, SymbolKind } from "../schema.ts";
 
 
 /**
- * Versiones de esquema que este lector sabe interpretar. Misma lista y
- * misma política que `runtime/interpreter/loader.SUPPORTED_SCHEMA_VERSIONS`:
- * un HIR de una versión futura se RECHAZA en vez de malinterpretarse.
- *
- * El 1 (tipos INLINE, sin pool) es el rollback del esquema versionado (ver la
- * cabecera de `hir.proto`): se decodifica a las MISMAS formas que el 2, así
- * que nada después del decodificador sabe cuál llegó.
+ * Versiones de esquema que este lector interpreta; las mismas que
+ * `runtime/interpreter/loader.SUPPORTED_SCHEMA_VERSIONS`. El 1 (tipos inline)
+ * se decodifica a las mismas formas que el 2.
  */
 export const SUPPORTED_SCHEMA_VERSIONS: ReadonlySet<number> = new Set([1, 2]);
 
@@ -29,11 +22,8 @@ export class HIRLoadError extends Error {
 // --------------------------------------------------------------------------- //
 
 /**
- * Un submensaje obligatorio que no llegó (HIR malformado) NO se adivina: se
- * sustituye por un nodo `none` que el módulo de restricciones reporta como
- * `WEB901`. Así el resto del árbol se sigue leyendo y el usuario recibe
- * TODOS los problemas de una vez, en lugar de un `null` que revienta tres
- * fases más adelante.
+ * Un submensaje obligatorio que no llegó se sustituye por un nodo `none`, que
+ * la contención reporta como `WEB901`; el resto del árbol se sigue leyendo.
  */
 export const MISSING_EXPR: Expr = { ln: 0, col: 0, restype: null, node: { case: "none" } };
 export const MISSING_STMT: Stmt = { ln: 0, col: 0, node: { case: "none" } };

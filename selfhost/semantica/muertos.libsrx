@@ -1,24 +1,7 @@
-/- semantica.muertos — la propiedad LINEAL dentro de cada función: lo que
-   ya no es de quien lo nombra (`compiler/.../semantic/memory_check.py`, la última
-   pasada de la Semántica de la V0).
-
- Una pasada por cuerpo, sin punto fijo ni análisis entre funciones:
-
- - `move x` y después leer `x` -> `SEM004`; `move x` dos veces -> `SEM005`;
- - `free x` y después leer `x` -> `SEM023`; `free x` dos veces -> `SEM024`;
- - `free x` de algo movido -> `SEM004` (lo libera su nuevo dueño).
-
- Se rastrean RUTAS estáticas (`x`, `o.it`, `o.it.v`): soltar `o` invalida
- `o.it`, nunca al revés; un elemento (`a[i]`) no se rastrea (queda para el
- MIR). Declarar o asignar un nombre lo REVIVE. Las ramas de un `if`, un
- `match` o un `try` se miran con una COPIA y se UNEN al cerrar (movido en
- alguna => movido después), salvo una rama que sale (`return`/`throw`). Un
- `while` se mira una vez.
-
- Es un módulo aparte porque no necesita tipos ni símbolos: el árbol, los
- `throw` que ceden con un `move` implícito (los marca el resolver) y la lista
- de diagnósticos.
--/
+// semantica.muertos: la propiedad lineal dentro de cada función (SEM004, SEM005, SEM023, SEM024).
+//
+// Se rastrean rutas estáticas (`o.it.v`); soltar `o` invalida `o.it`. Las
+// ramas se miran con una copia y se unen al cerrar, salvo una que sale.
 
 #import frontend.arbol as ar
 #import frontend.diagnosticos as dg

@@ -1,12 +1,7 @@
-"""La definición de la línea de comandos: UNA sola fuente de las banderas.
+"""La definición de las banderas de la línea de comandos (:func:`build_parser`) y a quién pertenece cada una.
 
-Vivía dentro de ``main()``, mezclada con el despacho y con la compilación.
-Separarla es lo que permite que otro front —``suri run`` de suriniX— consulte
-o reutilice el mismo parser sin arrastrar el resto, y que una prueba pueda
-verificar las banderas sin ejecutar nada.
-
-``docs/source/flags.md`` se genera contra estos ``add_argument``, y un test de la suite
-comprueba que no se queden sin documentar.
+``test/unit/test_docs_al_dia.py`` comprueba que ``docs/source/flags.md``
+documenta todas.
 """
 
 from __future__ import annotations
@@ -15,13 +10,8 @@ import argparse
 
 
 def _version() -> str:
-    """La version del proyecto, leida de ``version.py`` (raiz del repo).
-
-    Se lee y no se repite: es la misma fuente que usan ``CMakeLists.txt`` y la
-    documentacion. Si el modulo no esta al alcance -alguien importo el parser
-    sin el bootstrap de ``compiler/main.py``- se dice que se desconoce, que es cierto,
-    en vez de inventar un numero que luego alguien citaria.
-    """
+    """La versión del proyecto, de ``version.py``; "desconocida" si no está al
+    alcance (nunca un número inventado)."""
     try:
         from version import VERSION
     except ImportError:  # pragma: no cover - fuera del arbol del repositorio
@@ -29,19 +19,14 @@ def _version() -> str:
     return VERSION
 
 
-#: A quién pertenece cada bandera. La regla, y no es cosmética:
+#: A quién pertenece cada bandera:
 #:
-#:   COMPILADOR  hace falta para COMPILAR o para leer lo que la compilación
-#:               produjo (un artefacto de una fase, un diagnóstico). Sin
-#:               ella el compilador haría menos.
-#:   SURINIX     es una comodidad ALREDEDOR de compilar: preparar el
-#:               proyecto, medir, contar lo que pasó. Sin ella el compilador
-#:               hace exactamente lo mismo.
+#:   compilador  hace falta para compilar o para leer lo que la compilación
+#:               produjo (un artefacto, un diagnóstico).
+#:   surinix     una comodidad alrededor de compilar (preparar, medir,
+#:               informar); sin ella el compilador hace lo mismo.
 #:
-#: Existe para que la separación se pueda ejecutar: el día que ``surinix/``
-#: sea su propio paquete, esta tabla dice qué se lleva y qué se queda — y
-#: mientras tanto impide que una bandera nueva entre sin decidirlo (lo
-#: comprueba ``test/unit/test_frontera_tooling.py``).
+#: ``test/unit/test_frontera_tooling.py`` exige que toda bandera esté aquí.
 DUENO = {
     # --- del COMPILADOR: la compilación y sus artefactos ---
     "source": "compilador",
@@ -70,9 +55,8 @@ DUENO = {
     "--init-config": "surinix",     # preparar el proyecto
     "--time": "surinix",            # medir
     "--debug": "surinix",           # contar lo que pasó, en un informe
-    # el servidor de lenguaje (tooling/lsp): una comodidad del EDITOR sobre
-    # los canales del compilador (--emit-diagnostics, --emit-index), que son
-    # los que hacen el trabajo. Sin él el compilador hace exactamente lo mismo.
+    # el servidor de lenguaje: una comodidad del editor sobre los canales
+    # --emit-diagnostics y --emit-index
     "--lsp": "surinix",
 }
 

@@ -37,16 +37,10 @@ bool Lowering::field_of(const pb::Expr& acceso, int& indice) {
 }
 
 int Lowering::field_order(const std::string& tipo, const std::string& campo) const {
-    // El TIPO llega con su identidad completa ('vector.Vector'), pero el
-    // 'StructDecl' guarda el nombre con el que se ESCRIBIO la
-    // declaracion ('Vector') — dentro de su propia unidad nadie se
-    // califica a si mismo. Aqui se cruzan los dos: el nombre suelto
-    // decide que declaracion es, y el prefijo, en que unidad buscarla.
-    //
-    // El prefijo se compara contra el ULTIMO tramo del alias de la
-    // unidad porque son dos formas del mismo nombre: la identidad la
-    // pone el '#export' de la libreria ('vector') y el alias de la
-    // imagen lleva ademas su paquete ('array.vector').
+    // El tipo llega con su identidad completa ('vector.Vector') y el
+    // 'StructDecl' con el nombre escrito ('Vector'): el nombre suelto decide
+    // que declaracion es y el prefijo en que unidad buscarla, comparandolo
+    // con el ultimo tramo del alias ('array.vector').
     const std::size_t punto = tipo.rfind('.');
     const std::string nombre =
         punto == std::string::npos ? tipo : tipo.substr(punto + 1);
@@ -82,20 +76,20 @@ bool Lowering::unit_is(const std::string& alias,
 }
 
 bool Lowering::lower_member(const pb::Expr& e, Reg& dst) {
-    // 'tk.TType.PLUS' o 'constants.PI': algo de OTRA unidad nombrado por
-    // el alias de su import. El objeto no es un valor (el alias no vive
-    // en ningun slot), asi que se resuelve la RUTA entera.
+    // 'tk.TType.PLUS' o 'constants.PI': algo de otra unidad nombrado por el
+    // alias de su import (el alias no vive en ningun slot): se resuelve la
+    // ruta entera.
     switch (route_to_other_unit(e, dst)) {
         case Route::Resuelta: return true;
         case Route::Fallo: return false;
         case Route::NoEsRuta: break;
     }
-    // 'Dato.Vacio' de un enum SUMA: un objeto con su etiqueta.
+    // 'Dato.Vacio' de un enum suma: un objeto con su etiqueta.
     std::string item;
     if (const pb::EnumDecl* en = sum_of_member(e, item)) {
         return lower_variant(*en, item, {}, e, dst);
     }
-    // 'Color.ROJO': un item de enum es una constante, no una lectura.
+    // 'Color.ROJO': un item de enum es una constante.
     if (e.member().obj().node_case() == pb::Expr::kIdentifier) {
         std::int64_t valor = 0;
         if (enum_item_of(e.member().obj().identifier().name(),
@@ -130,7 +124,7 @@ bool Lowering::lower_member(const pb::Expr& e, Reg& dst) {
 
 bool Lowering::lower_address(const pb::Expr& e, Reg& dst) {
     const pb::Expr& operando = e.addr_of().operand();
-    // un escalar en su celda: la direccion es el handle de la celda
+    // Un escalar en su celda: la direccion es el handle de la celda.
     if (operando.node_case() == pb::Expr::kIdentifier) {
         const auto slot = nombres_.find(operando.identifier().name());
         if (slot != nombres_.end() && is_cell(slot->second)) {
@@ -157,7 +151,7 @@ bool Lowering::lower_address(const pb::Expr& e, Reg& dst) {
             return true;
         }
     }
-    // un campo escalar en celda: su direccion es el handle de la celda
+    // Un campo escalar en celda: su direccion es el handle de la celda.
     if (operando.node_case() == pb::Expr::kMember) {
         int indice = 0;
         if (nominal_of(type_id_of(operando.member().obj())) != nullptr &&
@@ -176,11 +170,9 @@ bool Lowering::lower_address(const pb::Expr& e, Reg& dst) {
             return true;
         }
     }
-    // '&b[i]': el PRESTAMO de un elemento. Si el elemento es un OBJETO,
-    // su handle ya es el prestamo (lo que usa 'Vector.at'). La direccion
-    // de un escalar necesitaria un puntero interior (bloque +
-    // desplazamiento): falla al EJECUTARLA con RT011, como en el
-    // interprete.
+    // '&b[i]': si el elemento es un objeto, su handle ya es el prestamo (el
+    // de 'Vector.at'). El de un escalar necesitaria un puntero interior:
+    // RT011 al ejecutarlo, como en el interprete.
     if (operando.node_case() == pb::Expr::kIndex) {
         if (is_pointer(type_id_of(operando.index().obj())) && is_owned_value(operando)) {
             Reg base = kNoReg;
@@ -235,11 +227,9 @@ bool Lowering::lower_address(const pb::Expr& e, Reg& dst) {
 bool Lowering::lower_struct_literal(const pb::Expr& e, Reg& dst) {
     const pb::StructLiteral& nodo = e.struct_literal();
     const int campos = nodo.values_size();
-    // Los campos se calculan ANTES de reservar el objeto: si uno lanza,
-    // mueren los ya calculados (frescos, cada uno por su tipo) y no un
-    // objeto a medias. Un objeto a medias no es un valor de su tipo, y
-    // correrle su '__free__' seria destruir algo que nunca existio (C++
-    // tampoco lo hace); es lo que hace el interprete.
+    // Los campos se calculan antes de reservar el objeto: si uno lanza mueren
+    // los ya calculados, no un objeto a medias (correrle su '__free__' seria
+    // destruir algo que nunca existio).
     std::vector<std::pair<int, Reg>> escritos;
     for (int i = 0; i < campos; ++i) {
         Reg valor = kNoReg;
@@ -249,8 +239,7 @@ bool Lowering::lower_struct_literal(const pb::Expr& e, Reg& dst) {
             fresh(valor);
         }
         copy_if_place(nodo.values(i), valor);
-        // el literal escribe los campos EN EL ORDEN DECLARADO, no en el
-        // que se escribieron: 'P{ y: 2, x: 1 }' tiene que dar lo mismo.
+        // En el orden declarado, no en el escrito: 'P{ y: 2, x: 1 }'.
         const int orden = i < nodo.field_names_size()
             ? field_order(nodo.type_name(), nodo.field_names(i))
             : i;
@@ -258,7 +247,7 @@ bool Lowering::lower_struct_literal(const pb::Expr& e, Reg& dst) {
         if (field_type(e, orden < 0 ? i : orden, campo)) {
             box_scalar(campo, nodo.values(i), valor);
         }
-        // se consume al escribirse en el objeto, al final
+        // Se consume al escribirse en el objeto, al final.
         {
             pb::Type t;
             if (concrete_type_of(e, t) && t.kind() == pb::NOMINAL) {

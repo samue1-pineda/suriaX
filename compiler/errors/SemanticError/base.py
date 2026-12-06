@@ -7,12 +7,7 @@ from ..error import CompilerError, Severity
 
 
 class SemanticError(CompilerError):
-    """Base para los errores de la fase semántica.
-
-    Agrupa problemas de símbolos, mutabilidad, propiedad, hooks y llamadas.
-    Los errores de tipo más específicos se representan con clases propias del
-    AST o del subsistema de tipos para mantener el reporte más claro.
-    """
+    """Base de los errores de la Semántica (fase ``semantic``)."""
 
     def __init__(
         self,
@@ -37,16 +32,10 @@ class SemanticError(CompilerError):
 class MissingHandlerError(SemanticError):
     """Un nodo del AST llegó a una pasada que no sabe recorrerlo.
 
-    NO es un error del programa que se compila: es un defecto del compilador.
-    Se reporta como diagnóstico —y no con una excepción— por la misma razón
-    que el resto de la fase: un fallo no debe tirar la compilación entera ni
-    esconder los diagnósticos reales que ya se habían acumulado. Va con
-    severidad ``PANIC`` para que se distinga de un error del usuario.
-
-    Existe porque el silencio costó caro: el despacho de ``scope_resolver``
-    ignoraba sin decir nada las clases que no estaban en su tabla, y por eso
-    el inicializador de un ``type_decl`` cruzó el frontend entero sin que
-    nadie lo mirara.
+    Es un defecto del compilador, no del programa. Se reporta como
+    diagnóstico ``PANIC`` (no como excepción) para no esconder los
+    diagnósticos ya acumulados; existe para que una pasada no ignore en
+    silencio una clase que no está en su tabla.
     """
     severity = Severity.PANIC
 

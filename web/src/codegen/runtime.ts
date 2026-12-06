@@ -1,25 +1,4 @@
-/**
- * Runtime del host: cómo se ve un valor cuando el programa lo imprime.
- *
- * Es código JS que se **incrusta** en los dos artefactos —el módulo JS puro y
- * el host del WebAssembly—, y por eso vive aquí como texto en vez de como
- * funciones importables: los artefactos son autocontenidos, no dependen de
- * este paquete en tiempo de ejecución.
- *
- * Que exista un solo sitio es el punto entero. El backend JS y el WASM tienen
- * que imprimir EXACTAMENTE lo mismo (la suite los compara byte a byte), y
- * además los dos tienen que coincidir con el intérprete de Python, que es el
- * oráculo. Con el formateo repartido, una diferencia de un dígito en un
- * `float` aparecería como "el WASM está mal" sin que lo estuviera.
- *
- * ### Por qué el HOST formatea
- * La alternativa era formatear en WebAssembly, lo que obliga a escribir a
- * mano la conversión de `double` a texto con las reglas de CPython
- * (representación más corta que hace round-trip, punto decimal siempre
- * presente en notación fija, exponente de al menos dos dígitos). Es mucho
- * código en WASM crudo para reproducir algo que el host ya sabe hacer, y
- * cualquier desvío rompe la comparación con el intérprete.
- */
+// Runtime del host: cómo se ve un valor impreso. Se incrusta como texto en los dos artefactos.
 
 /**
  * Formateadores compartidos. Se inserta tal cual en el preámbulo de cada

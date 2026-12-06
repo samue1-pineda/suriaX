@@ -1,9 +1,4 @@
-"""Literales: escalares, f-strings y literales de struct con sus campos.
-
-Parte de la resolución de scopes: un mixin de
-``resolver.ScopeResolver``, que comparte su estado (``self.ctx``,
-``self.locals``...). Movido sin cambios desde ``scope_resolver.py``.
-"""
+"""Literales: escalares, f-strings y literales de struct con sus campos."""
 
 from __future__ import annotations
 
@@ -20,19 +15,13 @@ from .node_utils import _is_null_literal
 class LiteralsMixin:
     __slots__ = ()
 
-    #: Rango de 'int': 64 bits CON SIGNO, como declara el sistema de tipos.
-    #: No es simetrico (el minimo existe, su opuesto no), y por eso el parser
-    #: pliega el '-' pegado a un literal antes de llegar aqui.
+    #: rango de 'int': 64 bits con signo. El parser pliega el '-' pegado a un
+    #: literal, porque el opuesto del mínimo no cabe.
     _INT_MIN = -(1 << 63)
 
     _INT_MAX = (1 << 63) - 1
 
     def _expr_literal(self, node: ast.Literal) -> Optional[Type]:
-        # Un literal entero que no cabe en 'int' no llegaba a ser un error:
-        # el frontend lo aceptaba y el emisor del HIR reventaba con un
-        # 'ValueError' de protobuf sin posicion ni mensaje del lenguaje. Un
-        # numero escrito mas grande de lo que el tipo puede guardar es un
-        # error del programa, y se reporta como tal.
         if node.literal_kind == "int" and isinstance(node.value, int) \
                 and not (self._INT_MIN <= node.value <= self._INT_MAX):
             self.ctx.error(ASTError.TypeMismatchError(
@@ -49,14 +38,11 @@ class LiteralsMixin:
         return _STR
 
     def _expr_formatted(self, node: ast.FormattedValue) -> Optional[Type]:
-        """``{x!r:08b}``: el formato tiene que tener sentido para el TIPO.
+        """``{x!r:08b}``: el formato tiene que tener sentido para el tipo (AST006).
 
-        Un formato que no corresponde no produce un texto raro: es un error.
-        ``d x X b o`` son de enteros (``int``, ``byte``), ``f`` y la precision
-        de ``float``, el ``0`` de relleno de un numero; el ancho, de todo. La
-        representacion (``!r``) de algo con un puntero no se sabe escribir: lo
-        apuntado puede volver a apuntar al mismo sitio y el texto no
-        terminaria."""
+        ``d x X b o`` son de enteros, ``f`` y la precisión de ``float``, el
+        ``0`` de números, el ancho de todo; ``!r`` no vale con punteros.
+        """
         tipo = self.visit_expr(node.value)
         if tipo is None or type_service.es_desconocido(tipo):
             return tipo
@@ -90,7 +76,7 @@ class LiteralsMixin:
         return tipo
 
     def _has_pointer(self, t: Optional[Type], vistos: set) -> bool:
-        """¿Un valor de tipo ``t`` lleva un puntero (en si, o en un campo, un
+        """¿Un valor de tipo ``t`` lleva un puntero (en sí, en un campo, un
         payload o lo que envuelve)?"""
         if t is None or t in vistos:
             return False
@@ -113,25 +99,15 @@ class LiteralsMixin:
         return False
 
     def _expr_struct_literal(self, node: ast.StructLiteral) -> Optional[Type]:
-        """``T{ campo: expr, ... }``: valida que ``T`` sea un struct y que
-        los campos escritos existan (y no se repitan). Los tipos de cada
-        valor se dejan a la Fase 3 salvo lo gratis (mismo criterio permisivo).
-        El tipo resultante es el nominal ``T`` (``node.restype``).
-
-        ``T`` puede venir CUALIFICADO (``point.Point{ x: 1 }``): se resuelve
-        por el mismo camino que una anotación (``lookup_type_path``, que
-        atraviesa los miembros del módulo importado) y el nombre se
-        CANONICALIZA al que declaró la librería — si no, el literal produce
-        un nominal ``point.Point`` que nunca unifica con el ``Point`` que
-        devuelven las funciones de esa misma librería."""
+        """``T{ campo: expr, ... }``: ``T`` (simple o calificado) es un
+        struct, los campos existen, no se repiten, están todos y sus valores
+        son asignables. Devuelve el nominal canónico ``T``."""
         written = node.type_name
         result = type_service.lookup_type_path(written, self.ctx.scope)
         struct_sym = result.symbol if \
             result.status is type_service.TypeLookup.OK else None
         if result.status is type_service.TypeLookup.OPAQUE:
-            # librería que no cargó: el error real ya se reportó en el
-            # '#import'; callar evita la cascada (mismo criterio que
-            # type_resolver._check_nominal).
+            # la librería no cargó y ya se reportó
             for value in node.values:
                 self.visit_expr(value)
                 self._has_owner(value)
@@ -147,22 +123,16 @@ class LiteralsMixin:
                 "con '{...}'", line=node.ln, column=node.col,
             ))
         else:
-            # nombre CANONICO ('Point', no 'point.Point') + argumentos de tipo
-            # validados y aridad comprobada: la MISMA regla que una anotación,
-            # y por eso vive en el binder de tipos y no aquí.
             self.types.bind_struct_literal(node, struct_sym)
             mapa = type_service.bindings(struct_sym, node.restype)
-            # un generico SIN argumentos utilizables (aridad ya reportada) no
-            # se puede sustituir: comparar contra la 'T' sin ligar produciria
-            # una cascada de AST006 derivados del SEM027 que ya se emitio.
+            # sin argumentos utilizables (SEM027 ya dicho) no se comparan valores
             comprobar_valores = bool(mapa) or not struct_sym.type_params
             fields = struct_sym.members or {}
             seen: set = set()
             for indice, (fname, value) in enumerate(
                     zip(node.field_names, node.values)):
                 value_type = self.visit_expr(value)
-                # el valor pasa a ser el CAMPO de este literal: su dueno es el
-                # struct que se esta construyendo, no un temporal suelto.
+                # su dueño es el struct que se construye
                 self._has_owner(value)
                 if fname in seen:
                     self.ctx.error(SemanticError.DuplicateSymbolError(
@@ -191,17 +161,8 @@ class LiteralsMixin:
     def _check_field_value(self, written: str, fname: str, value,
                            value_type: Optional[Type], field_sym: Symbol,
                            mapa: dict, poner=None) -> None:
-        """El valor escrito para un campo es asignable al TIPO del campo.
-
-        El campo se declaró con los PARÁMETROS del genérico, así que se
-        sustituye antes de comparar: el campo ``T d`` visto desde un
-        ``Caja<int>{ d: ... }`` exige un ``int``. Sin esta comprobación el
-        literal era el agujero por el que un genérico se construía con el
-        contenido equivocado — y luego su tipo decía otra cosa.
-
-        Mismo criterio permisivo que init/asignación/llamada: un tipo
-        desconocido pasa, y la compatibilidad la decide ``_arg_assignable``.
-        """
+        """AST006 si el valor de un campo no es asignable al tipo del campo,
+        sustituido para la instancia (``T d`` en ``Caja<int>`` exige ``int``)."""
         esperado = type_service.substitute(field_sym.type, mapa)
         ln = getattr(value, "ln", 0)
         col = getattr(value, "col", 0)
@@ -222,13 +183,8 @@ class LiteralsMixin:
 
     def _check_missing_fields(self, written: str, struct_sym: Symbol,
                                 escritos: set, node) -> None:
-        """Un literal nombra TODOS los campos del struct (``SEM028``).
-
-        No hay valores por defecto: un campo que el literal no escribe no
-        existe en el valor construido, y leerlo reventaba en runtime lejos de
-        la causa. Solo se comprueba si el struct declara campos — un símbolo
-        sin miembros es un tipo opaco de librería, del que no se sabe.
-        """
+        """``SEM028`` si el literal no nombra todos los campos (no hay valores
+        por defecto); un tipo opaco sin miembros no se comprueba."""
         campos = struct_sym.members
         if not campos:
             return

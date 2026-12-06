@@ -1,21 +1,7 @@
-"""Celdas y punteros: las INSTRUCCIONES DE MEMORIA del runtime (secc. 8.2/8.3).
+"""Celdas y punteros: las instrucciones de memoria del runtime.
 
-Todo binding vive en una :class:`Cell` (por eso ``&x`` puede producir un
-:class:`Pointer` estable). La celda es la única dueña del ESTADO de memoria:
-
-    LIVE  -> legible/escribible
-    MOVED -> su valor fue transferido con ``move`` (leerla: RT001;
-             volver a moverla: RT002)
-    FREED -> liberada con ``free`` (cualquier acceso: RT003)
-
-La Semántica ya rechazó estáticamente lo que pudo (SEM004/SEM005, SEM015);
-aquí se hace cumplir el resto EN EJECUCIÓN — los caminos por ramas que el
-análisis lineal conservador deja pasar a propósito (``memory_check``,
-falsos negativos documentados). El intérprete no re-chequea lo ya validado:
-p. ej. la escritura a través de ``ptr`` no-mutable (SEM015) no se re-verifica.
-
-No hay arenas por región: el modelo se retiró en v0.2.0. Las arenas del
-modelo nuevo son un tipo de librería y se apoyan en estas mismas celdas.
+Estados de una celda: ``LIVE``; ``MOVED`` (leerla es RT001, moverla otra vez
+RT002); ``FREED`` (cualquier acceso es RT003).
 """
 
 from __future__ import annotations
@@ -35,12 +21,10 @@ class CellState(Enum):
 
 
 class PyCell:
-    """Una ubicación de memoria con nombre (variable, parámetro o campo).
+    """Una ubicación de memoria con nombre (variable, parámetro o campo), en Python puro.
 
-    Implementación en Python PURA. El backend por defecto es el NATIVO
-    (``memory_c``, C++); esta clase es el *fallback* portátil cuando el .so no
-    está compilado para el intérprete actual (ver ``Cell`` al final del módulo
-    y ``memory/native.py``). Ambos comparten esta interfaz exacta."""
+    Es la alternativa portátil a :class:`~.native.NativeCell`, con la misma interfaz.
+    """
 
     __slots__ = ("value", "state", "name", "released")
 
@@ -48,13 +32,10 @@ class PyCell:
         self.value = value
         self.state = CellState.LIVE
         self.name = name
-        #: la liberó '__release__' al soltar SU BLOQUE (no un 'free' del
-        #: programa): cambia el mensaje, ver 'freed_message'
+        #: la liberó '__release__' al soltar su bloque, no un 'free' del
+        #: programa (cambia el mensaje, ver 'freed_message')
         self.released = False
 
-    # ------------------------------------------------------------------ #
-    # accesos con verificación de estado (la instrucción, no el azúcar)
-    # ------------------------------------------------------------------ #
     def read(self, *, ln: int = 0, col: int = 0) -> Any:
         if self.state is CellState.MOVED:
             raise UseAfterMoveError(
@@ -72,8 +53,7 @@ class PyCell:
             raise UseAfterFreeError(
                 freed_message(self, "se escribe"), ln=ln, col=col,
             )
-        # escribir REVIVE una celda movida: un valor nuevo no está movido
-        # (misma regla que memory_check aplica estáticamente al reasignar).
+        # escribir revive una celda movida, como la reasignación en memory_check
         self.value = value
         self.state = CellState.LIVE
 
@@ -104,11 +84,10 @@ class PyCell:
 
 
 class Pointer:
-    """Valor puntero: referencia a una :class:`Cell` + permiso de escritura.
+    """Valor puntero: una :class:`Cell` y su permiso de escritura.
 
-    ``mut`` refleja el tipo estático (``ptr mutable T`` vs ``ptr T``); viaja
-    para la traza educativa y el differential testing — la Semántica ya
-    impidió escrituras ilegales, el runtime no las re-verifica.
+    ``mut`` refleja el tipo estático y solo se usa en trazas: la Semántica ya
+    impidió las escrituras ilegales (SEM015).
     """
 
     __slots__ = ("cell", "mut", "target")
@@ -116,20 +95,16 @@ class Pointer:
     def __init__(self, cell: Cell, *, mut: bool, target: Any = None) -> None:
         self.cell = cell
         self.mut = mut
-        #: el OBJETO prestado, en el préstamo de un elemento de un bloque
-        #: (``&b[i]``, lo que devuelven ``Vector.at``/``at_mut``); ``None`` en
-        #: el de una variable o un campo. Ver :meth:`deref`.
+        #: el objeto prestado en el préstamo de un elemento de un bloque
+        #: (``&b[i]``); ``None`` en el de una variable o un campo
         self.target = target
 
     def deref(self, *, ln: int = 0, col: int = 0) -> Any:
         """El valor apuntado, comprobando que el préstamo siga vivo.
 
-        El préstamo de un ELEMENTO presta ese elemento, no la celda: si el
-        contenedor lo reemplaza (``set``, ``v[i] = x``) o lo saca y corre los
-        demás (``take``), la celda tiene OTRO objeto, y leerlo por el
-        préstamo viejo era leer un elemento que el programa nunca prestó.
-        La VM lo dice (RT003: el objeto prestado murió) y aquí también. El de
-        una variable sí sigue a la celda: ``p = &x; x = 5`` lee 5, como en C.
+        El préstamo de un elemento presta el objeto, no la celda: si el
+        contenedor lo reemplazó o lo sacó es RT003, como en la VM. El de una
+        variable sigue a la celda: ``p = &x; x = 5`` lee 5.
         """
         value = self.cell.read(ln=ln, col=col)
         if self.target is not None and value is not self.target:
@@ -141,19 +116,17 @@ class Pointer:
                 ln=ln, col=col)
         return value
 
-    def __repr__(self) -> str:  # para f-strings / trazas
+    def __repr__(self) -> str:
         flag = " mutable" if self.mut else ""
         return f"<ptr{flag} -> {self.cell.name} ({self.cell.state.name.lower()})>"
 
 
 def freed_message(cell: Any, action: str) -> str:
-    """El mensaje de un acceso a una celda LIBERADA.
+    """El mensaje de un acceso a una celda liberada.
 
-    Si la liberó ``__release__`` al soltar su BLOQUE, la causa no es un
-    ``free`` del programa: el contenedor dueño del bloque REUBICÓ su
-    almacenamiento (un vector que creció reserva otro bloque, mueve los
-    elementos y suelta el viejo) o murió. Decir "después de 'free'" mandaba
-    a buscar un ``free`` que no existe."""
+    Si la soltó ``__release__`` con su bloque, la causa es que el contenedor
+    reubicó su almacenamiento o murió, no un ``free`` del programa.
+    """
     if getattr(cell, "released", False):
         return (f"'{cell.name}' {action} después de que su contenedor "
                 "reubicara su almacenamiento (creció y movió los elementos a "
@@ -163,9 +136,10 @@ def freed_message(cell: Any, action: str) -> str:
 
 
 def _select_cell():
-    """Elige el backend de memoria: NATIVO (``memory_c``) por defecto; Python
-    puro si el .so no carga. ``SURIAX_NATIVE_MEM`` fuerza uno u otro
-    (``0`` = Python, ``1`` = nativo obligatorio)."""
+    """El backend de memoria: nativo (``memory_c``) si carga, si no Python puro.
+
+    ``SURIAX_NATIVE_MEM=0`` fuerza Python; ``=1`` exige el nativo.
+    """
     import os
     pref = os.environ.get("SURIAX_NATIVE_MEM")
     if pref == "0":
@@ -180,7 +154,7 @@ def _select_cell():
     return native.NativeCell if native.AVAILABLE else PyCell
 
 
-#: la celda EFECTIVA que usa el intérprete (nativa o Python, ver _select_cell).
+#: la celda que usa el intérprete (nativa o Python, ver _select_cell)
 Cell = _select_cell()
 
 

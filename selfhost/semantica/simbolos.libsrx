@@ -1,22 +1,4 @@
-/- semantica.simbolos — la tabla de símbolos (`compiler/.../semantic/symbol_table.py`).
-
- Todos los símbolos viven en UN vector (`Tabla.simbolos`) y se nombran por
- su índice, como los nodos del árbol y los tipos. Encima de ese vector:
-
- - los dos espacios de nombres GLOBALES de la V0: `valores` (funciones,
-   variables, variantes de enum) y `tipos` (structs, enums). Son lo que viaja
-   en el HIR (`SymbolTable.values` y `.types`);
- - los MIEMBROS de un struct (sus campos) o de un enum (sus variantes): un
-   tramo seguido de `Tabla.miembros`, en orden de declaración;
- - los `hook fn`, en orden de declaración (`SymbolTable.hooks`);
- - los MÉTODOS (`@impl` y `dunder fn`), por `(dueño, nombre)`: una tabla
-   aparte que NO viaja en el HIR (`SymbolTable.dunders` de la V0);
- - la pila de LOCALES de la función que se analiza. Entrar en un bloque
-   apunta dónde empieza; salir la recorta hasta ahí. Buscar recorre la pila
-   de arriba abajo, así que el nombre más interno tapa al de afuera. Al
-   cerrar un bloque, sus locales —en orden de declaración— son los que
-   deciden qué se destruye (`semantica.propiedad`).
--/
+// semantica.simbolos: la tabla de símbolos (globales, miembros, hooks, métodos y la pila de locales), en una arena.
 
 #import array.vector as vec
 #import collections.dictionary as dic

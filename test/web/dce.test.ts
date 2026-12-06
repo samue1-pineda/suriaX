@@ -1,8 +1,4 @@
-/**
- * Pruebas del DCE. La mitad comprueba que ELIMINA lo muerto; la otra mitad,
- * más importante, que NO elimina lo vivo: un DCE que se pasa de listo borra
- * un `print` y el bug aparece en el navegador del usuario.
- */
+// Pruebas del DCE: que elimina lo muerto y, sobre todo, que no elimina lo vivo.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -340,10 +336,9 @@ test("DCE sobre la imagen: la librería se queda con lo que se usa", () => {
   assert.ok(quedan.includes("__write__"), "y la primitiva que llama, también");
   assert.ok(!quedan.includes("print"), "'print' no lo usa nadie");
 
-  // 'printf' no lo llama nadie y se va. '__write__' sobrevive porque OTRA
-  // unidad (IO.stdp) tiene una función con ese mismo nombre y la llama: las
-  // raíces entre unidades son nombres, no símbolos resueltos. Sobrevivir de
-  // más es el lado seguro del error (ver crossUnitRoots).
+  // 'printf' no lo llama nadie y se va. '__write__' sobrevive porque IO.stdp
+  // tiene una función homónima que sí se usa: las raíces entre unidades son
+  // nombres, no símbolos resueltos.
   const stdpf = out.units.get("IO.stdpf")!;
   assert.deepEqual(names(stdpf.module), ["__write__"]);
 

@@ -10,9 +10,9 @@ from .base import SemanticError
 class UseAfterMoveError(SemanticError):
     """Se usa un valor después de haberlo movido (``move x;``).
 
-    Chequeo intra-función, conservador y de una sola pasada (ver
-    ``semantic/ARQUITECTURA.md`` secc. 4); puede tener falsos negativos a
-    propósito — el MIR (C++) hace la verificación definitiva.
+    Chequeo intra-función, conservador y de una pasada
+    (``compiler/sema/memory_check``): admite falsos negativos, que detecta la
+    ejecución.
     """
 
     severity = Severity.PANIC
@@ -33,12 +33,9 @@ class DoubleMoveError(SemanticError):
 class UseAfterFreeError(SemanticError):
     """Uso de un valor destruido con ``free``.
 
-    Hermano de :class:`UseAfterMoveError`: en los dos casos el dueño ya soltó
-    el valor, y lo único que cambia es POR QUÉ — ``move`` lo transfirió,
-    ``free`` lo destruyó. Lo detecta la misma pasada lineal
-    (``semantic/memory_check/``), así que hereda sus garantías: cero falsos
-    positivos, y los caminos que el análisis conservador no ve los cubre el
-    intérprete en ejecución (``RT003``).
+    Hermano de :class:`UseAfterMoveError`, de la misma pasada
+    (``compiler/sema/memory_check``); lo que no ve, lo detecta la ejecución
+    (``RT003``).
     """
 
     severity = Severity.PANIC
@@ -50,8 +47,8 @@ class UseAfterFreeError(SemanticError):
 class DoubleFreeError(SemanticError):
     """``free`` sobre un valor que ya fue destruido.
 
-    Hermano de :class:`DoubleMoveError`. Antes solo lo veía el intérprete
-    (``RT005``); ahora el camino lineal lo rechaza al compilar.
+    Hermano de :class:`DoubleMoveError`; lo que no ve, lo detecta la
+    ejecución (``RT005``).
     """
 
     severity = Severity.PANIC
@@ -93,26 +90,16 @@ class ReadOnlyPointerWriteError(SemanticError):
 class ImplicitOwnershipCopyError(SemanticError):
     """Ligar a un nombre nuevo un valor que POSEE recursos, sin ``move``.
 
-    ``var R b = a;`` dejaba a los dos nombres con el mismo recurso y el
-    destructor corría DOS veces sobre él — justo la doble liberación que el
-    modelo promete que no ocurre. Un ``struct`` es un valor y ligarlo lo
-    copia; pero copiar algo que tiene una obligación de destrucción no
-    duplica el recurso, duplica al dueño.
-
-    La transferencia se escribe: ``var R b = move a;``. Es la forma que la
-    documentación del modelo de memoria usa desde el principio.
+    ``var R b = a;`` dejaría dos dueños del mismo recurso y su destructor
+    correría dos veces. La transferencia se escribe: ``var R b = move a;``.
 
     Solo se rechaza cuando el valor ligado NOMBRA a otro dueño (una variable,
     un campo): un literal o el retorno de una función no tienen un segundo
     dueño del que hablar.
 
-    ``return g;`` con ``g`` una variable GLOBAL es la misma copia: devolver
-    por valor entrega una copia al llamador, y la global sigue siendo dueña
-    del original hasta que el programa termina. Antes compilaba y el recurso
-    se destruía dos veces (una por cada copia). Devolver un LOCAL no copia,
-    lo mueve: el local muere al salir y no queda un segundo dueño. Para
-    entregar la global, ``return move g;`` (la global queda movida); para
-    dejarla leer, que la función devuelva un puntero (``R ptr``) y ``&g``.
+    ``return g;`` con ``g`` global es la misma copia (devolver un local, en
+    cambio, lo mueve). Para entregar la global, ``return move g;``; para
+    dejarla leer, devolver ``R ptr`` y ``&g``.
     """
 
     def __init__(self, message: Any = "copia implícita de un valor con dueño",
@@ -157,10 +144,8 @@ class DanglingAddressError(SemanticError):
     función que devuelve, o un campo de una.
 
     ``x`` muere al salir: el llamador recibiría una dirección a algo que ya no
-    existe. El intérprete lo toleraba (sus celdas las recoge Python) y la VM
-    lo detecta al usarlo (RT003); el error es del texto, y se dice aquí. Para
-    devolver algo que sobreviva, se devuelve el VALOR, o se reserva con
-    ``mem``, o se guarda en una arena y se devuelve su índice.
+    existe. Para devolver algo que sobreviva se devuelve el valor, se
+    reserva con ``mem`` o se guarda en una arena y se devuelve su índice.
     """
 
     def __init__(self, message: str, **kwargs):
@@ -178,12 +163,9 @@ class TemporaryMutationError(SemanticError):
     declara ``ptr mutable self``) cambiaría la copia, y la copia muere al
     terminar la sentencia: el programa compilaría y no haría nada.
 
-    Antes funcionaba por accidente: el valor devuelto quedaba enlazado al
-    original y la escritura llegaba al elemento guardado. Desde que devolver
-    por valor copia, la única forma de modificar un elemento es pedirlo
-    PRESTADO y mutable, de forma explícita: ``v.at_mut(i).n = 5`` o
-    ``v.at_mut(i).push(x)`` (un ``T ptr mutable``). Un ``Dictionary`` tiene lo
-    mismo por clave (``d.at_mut(k)``).
+    Para modificar un elemento se pide prestado y mutable:
+    ``v.at_mut(i).n = 5`` (un ``T ptr mutable``); un ``Dictionary`` tiene
+    ``d.at_mut(k)``.
 
     Llamar a un método que modifica sobre el RESULTADO de una llamada
     (``abrir(...).write(...)``) sí se acepta: ese valor es nuevo y no es copia

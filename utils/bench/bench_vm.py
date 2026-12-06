@@ -1,22 +1,11 @@
 #!/usr/bin/env python3
 """Banco de medida: intérprete tree-walk (Python) contra la VM de registros (C++).
 
-No es un test (no falla ni pasa): es el instrumento con el que se sostiene
-la decisión de tener una VM, documentada en
-``docs/source/vm_decision.rst``. Sirve para repetir la medición en
-otra máquina o después de un cambio, con la misma metodología:
-
-- El frontend compila CADA programa UNA vez a ``.phir``. Los dos motores
-  ejecutan ESE archivo, así que se compara la ejecución y no el compilador.
-- Se mide de punta a punta como lo vería un usuario: arrancar el proceso,
-  leer el ``.phir`` y sus librerías, ligar, (la VM además baja al MIR y lo
-  verifica) y ejecutar. El programa ``vacio`` da el costo FIJO de cada motor,
-  que se resta para obtener el tiempo NETO de ejecución.
-- Cada medida se repite y se informa la MEDIANA (y el mínimo): una sola
-  corrida en Windows mide también al antivirus.
-- Antes de comparar tiempos se comprueba que los dos motores imprimieron LO
-  MISMO. Un tiempo de un programa que dio otra salida no significa nada, y
-  el banco lo reporta como error en vez de como número.
+No es un test: sostiene la decisión de tener una VM
+(``docs/source/vm_decision.rst``). Los dos motores ejecutan el mismo
+``.phir``; se mide de punta a punta, se resta el costo fijo (programa
+``vacio``), se informa la mediana, y un programa cuya salida difiere entre
+motores se reporta como error, no como tiempo.
 
 Uso::
 
@@ -26,8 +15,7 @@ Uso::
     python utils/bench/bench_vm.py --json medida.json  # además, para máquinas
     SURIAX_HIR_BIN=/ruta/suriax-hir python utils/bench/bench_vm.py
 
-La VM se construye antes con CMake (ver ``cmake/README.md``); sin el binario
-el banco lo dice y termina.
+La VM se construye antes con CMake (ver ``cmake/README.md``).
 """
 from __future__ import annotations
 
@@ -118,13 +106,9 @@ def _prepara(nombre: str, destino: str) -> str:
 
 
 def _tiempo_del_frontend(texto: str) -> Optional[float]:
-    """El tiempo de COMPILAR, en segundos, leído de ``--time``.
-
-    Es el ``TOTAL`` menos la fase ``interprete``: cuando el target efectivo es
-    ``interp`` (el de por defecto, y el que queda si falta pyyaml para leer
-    el yaml), ``--emit-hir`` además EJECUTA el programa, y medir el proceso
-    entero habría contado la ejecución como compilación.
-    """
+    """El tiempo de COMPILAR, en segundos, leído de ``--time``: el ``TOTAL``
+    menos la fase ``interprete``, porque con el target ``interp``
+    ``--emit-hir`` además ejecuta el programa."""
     fases = {m.group(1): float(m.group(2)) for m in
              re.finditer(r"^\s+(\S+)\s+([\d.]+) ms$", texto, re.MULTILINE)}
     if "TOTAL" not in fases:

@@ -1,4 +1,4 @@
-"""Las llamadas, compuestas de sus partes. La clase que compone los sub-mixins de este paquete."""
+"""``CallsMixin``: compone los mixins de ``calls/`` en una base de ``ScopeResolver``."""
 
 from __future__ import annotations
 

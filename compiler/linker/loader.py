@@ -1,18 +1,8 @@
-"""Carga de UN archivo ``.libsrx``/``.srcx``: lexer -> parser -> AST-tipado
--> recolección de sus declaraciones, y validación del contrato ``#export``.
+"""Carga de un archivo ``.libsrx``/``.srcx``: lexer -> parser -> AST-tipado -> recolección.
 
-Contrato del formato: el ÚLTIMO item de nivel superior debe ser un
-``#export``. El alias que declara es el nombre público del archivo.
-
-Este módulo NO comprueba que ese alias coincida con el nombre importado: eso
-depende del SITIO del import, no del archivo, y lo hace ``__init__`` con
-:func:`validated_alias`. La separación importa para la caché: un archivo
-correcto importado con el nombre equivocado se cachea igual (es válido), y
-un import posterior con el nombre correcto lo encuentra sin reparsear.
-
-Las declaraciones de la librería se recolectan con la MISMA pasada 1 del
-consumidor (``semantic/collect/``) pero en un contexto propio: su scope
-global queda AISLADO del que la importa (cero polución de namespaces).
+Valida que el último item sea un ``#export`` y recolecta las declaraciones
+en un contexto semántico propio, aislado del consumidor. Que el alias
+coincida con el nombre importado lo comprueba :func:`validated_alias`.
 """
 
 from __future__ import annotations
@@ -34,18 +24,13 @@ NOTE_SRCX_AS_LIB = "NOTE001"
 
 def validated_alias(library: LoadedLibrary, lib: str, errors: List,
                     ln: int, col: int) -> Optional[LoadedLibrary]:
-    """El alias del ``#export`` DEBE coincidir con el nombre importado.
-
-    Regla central del linker: un módulo/paquete se llama como su alias, no
-    como su archivo o su carpeta. La comparación tolera el case (``#import
-    IO`` liga ``#export package as io``) porque el case de una carpeta no es
-    portable entre sistemas de archivos.
-    """
+    """``library`` si el alias de su ``#export`` coincide con ``lib`` (sin
+    distinguir mayúsculas); si no, añade ``SEM010`` a ``errors`` y devuelve
+    ``None``."""
     if library.alias == lib or library.alias.lower() == lib.lower():
         return library
 
-    # 'library.path' es un archivo, o la CARPETA si es un paquete: nombrar
-    # cual de los dos evita el mensaje ciego "'d_types' exporta 'd_tpypes'".
+    # 'library.path' es un archivo o, en un paquete, la carpeta
     base = os.path.basename(library.path)
     what = f"el paquete '{base}/'" if os.path.isdir(library.path) else f"'{base}'"
     errors.append(SemanticError.InvalidLibraryError(
@@ -74,15 +59,11 @@ def parse_and_collect(
     lib: str, path: str, config, errors: List, notes, ln: int, col: int,
     *, expect_package: bool,
 ) -> Optional[LoadedLibrary]:
-    """Parsea y recolecta ``path``. ``None`` si el archivo no es una librería
-    usable (el diagnóstico ya quedó en ``errors``).
-
-    ``lib`` solo se usa para ubicar diagnósticos: el nombre público que sale
-    de aquí es SIEMPRE el del ``#export`` del archivo.
+    """Parsea y recolecta ``path``; ``None`` si no es una librería usable
+    (el diagnóstico queda en ``errors``). ``lib`` solo ubica diagnósticos:
+    el alias de la librería es el de su ``#export``.
     """
-    # imports diferidos: este paquete se usa desde 'semantic/collect/' y el
-    # pipeline de parseo importa medio frontend; cargarlo solo cuando de
-    # verdad hay un '#import' que resolver (mismo patron que '#test sem').
+    # diferidos: un fuente sin '#import' no carga el pipeline de parseo
     from compiler.lexer import source_reader
     from compiler.lexer.lexer import Lexer
     from compiler.parse.parser import Parser
@@ -95,11 +76,8 @@ def parse_and_collect(
     program = parser.parse()
 
     if lexer.errors or parser.ctx.errors:
-        # Cada error de la librería sale con SU archivo y SU posición, y el
-        # SEM010 queda en la línea del '#import' del consumidor. Antes iba
-        # todo en un solo mensaje con el archivo de la librería y la línea
-        # del consumidor ('lexer.libsrx:10:1'), una posición que no existía,
-        # y sin decir dónde estaba cada error.
+        # cada error con su archivo y su posición; el SEM010, en la línea del
+        # '#import' del consumidor
         internos = (*lexer.errors, *parser.ctx.errors)
         for error in internos:
             if not getattr(error, "file", None):
@@ -124,26 +102,23 @@ def parse_and_collect(
     from compiler.sema.context import SemanticContext
     from compiler.sema.symbol_table import SymbolTable
 
-    # la unidad se pasa ANTES de recolectar: los tipos que declare esta
-    # librería nacen ya calificados ('a.Node'), que es lo que los distingue
-    # de los homónimos de otra (ver 'SemanticContext.qualify').
+    # con la unidad, sus tipos nacen calificados ('a.Node')
     lib_ctx = SemanticContext(SymbolTable(), source_path=path, config=config,
                               unit=export.alias)
     collect.run(program, lib_ctx)
     if notes is not None and lib_ctx.notes:
         notes.extend(lib_ctx.notes)
     if lib_ctx.errors:
-        # las declaraciones invalidas de la lib se reportan UNA vez, aqui,
-        # con la ruta de la lib; el consumidor ve de donde vienen.
+        # se reportan una vez, aquí, con la ruta de la librería
         for err in lib_ctx.errors:
             err.file = err.file or path
             if err.loc is not None and getattr(err.loc, "file", None) is None:
                 err.loc.file = path
         errors.extend(lib_ctx.errors)
 
-    # Los cuerpos GENERICOS: que copia cada uno viaja en su Symbol, y el
-    # consumidor lo necesita para rechazar 'Vector<R>.get' (SEM038). Sus
-    # diagnosticos se descartan: salen al emitir el .phir de la unidad.
+    # cuerpos genéricos: lo que copia cada uno viaja en su Symbol (el
+    # consumidor lo usa para SEM038). Sus diagnósticos salen al emitir el
+    # .phir de la unidad, no aquí.
     if not lib_ctx.errors:
         from compiler.sema import scope_resolver
         antes = (len(lib_ctx.errors), len(lib_ctx.notes))
@@ -152,33 +127,17 @@ def parse_and_collect(
         del lib_ctx.notes[antes[1]:]
 
     scope = lib_ctx.table.global_scope
-    # El contrato PUBLICO de la libreria se expresa en nombres canonicos.
-    #
-    # Las anotaciones se resuelven sintacticamente ('parser/typed_ast'), asi
-    # que 'fn haz() -> Node' sale de aqui como 'Node' a secas mientras que el
-    # tipo que declara ya se llama 'a.Node'. Sin esta pasada el consumidor
-    # veria dos tipos donde hay uno.
+    # el contrato público va en nombres canónicos: las anotaciones dicen
+    # 'Node' y el tipo declarado ya se llama 'a.Node'
     _canonicalizar(scope.values, scope)
     _canonicalizar(scope.types, scope)
-    # ...y los METODOS, hooks y conversiones: 'fn keys(...) -> vec.Vector<K>'
-    # dentro de un '@impl' llegaba al consumidor como 'vec.Vector<str>' (el
-    # alias de la libreria) y no unificaba con su 'vector.Vector<str>'
+    # también métodos, hooks y conversiones
     _canonicalizar(lib_ctx.table.dunders, scope)
     _canonicalizar(lib_ctx.table.hooks, scope)
     _canonicalizar(lib_ctx.table.casts, scope)
-    # el nombre publico ES el del '#export': ni el del archivo ni el de su
-    # carpeta (regla central del linker, ver 'packages.py').
-    #
-    # VISIBILIDAD: 'internal' es exclusivo del archivo -> NUNCA se exporta a
-    # NINGUN consumidor (se filtra aqui, en el origen). 'private' si viaja en
-    # el export; el consumidor decide si lo ve segun este en el mismo paquete
-    # ('collect.define_import'). 'public'/None se exportan siempre.
-    #
-    # Los HOOKS y CONVERSIONES tambien llevan visibilidad (un 'private hook'
-    # despacha DENTRO de la libreria pero el consumidor externo no lo conoce):
-    # se filtra 'internal' aqui igual que los simbolos. La clave es una tupla
-    # ('(owner, kind)' / '(src, dst)') pero el filtro mira el Symbol VALOR, asi
-    # que el mismo helper sirve para los tres diccionarios.
+    # 'internal' nunca se exporta (se filtra aquí, también en hooks y
+    # conversiones); 'private' sí viaja y el consumidor decide si lo ve
+    # ('collect.define_import')
     return LoadedLibrary(
         alias=export.alias,
         path=path,
@@ -193,19 +152,17 @@ def parse_and_collect(
 
 
 def _without_internal(symbols: dict) -> dict:
-    """Copia de un dict ``clave -> Symbol`` sin los ``internal`` (exclusivos de
-    su archivo). Vale para ``{nombre: Symbol}`` y ``{(owner,kind): Symbol}``:
-    filtra por el Symbol VALOR, no por la clave."""
+    """Copia de un dict ``clave -> Symbol`` sin los ``internal`` (filtra por
+    el valor, así vale para cualquier clave)."""
     return {key: sym for key, sym in symbols.items()
             if getattr(sym, "visibility", None) != "internal"}
 
 
 def _canonicalizar(simbolos, scope, vistos=None) -> None:
-    """Reescribe los tipos de ``simbolos`` con su nombre canonico, en sitio.
+    """Reescribe en sitio los tipos de ``simbolos`` con su nombre canónico.
 
-    En sitio y no copiando porque el mismo ``Symbol`` esta referenciado desde
-    varios sitios (el scope y los ``members`` de su tipo): copiar dejaria
-    unos actualizados y otros no. ``vistos`` corta los tipos recursivos.
+    En sitio porque el mismo ``Symbol`` está en el scope y en los
+    ``members`` de su tipo. ``vistos`` corta los tipos recursivos.
     """
     from compiler.sema import type_service
 

@@ -113,7 +113,7 @@ bool Lowering::emit_finally(const Finalizer& r, bool en_vuelo) {
     } else {
         protegido_ = r.fuera;
     }
-    // el finally en su propio bloque, con el manejador que le toca
+    // El finally en su propio bloque, con el manejador que le toca.
     const BlockId entrada = new_block();
     jump(entrada);
     actual_ = entrada;
@@ -121,7 +121,7 @@ bool Lowering::emit_finally(const Finalizer& r, bool en_vuelo) {
     const bool ok = lower_block(*r.lower_block);
     protegido_ = previo;
     if (!ok) return false;
-    // lo que sigue vuelve al manejador de antes
+    // Lo que sigue vuelve al manejador de antes.
     const BlockId despues = new_block();
     jump(despues);
     actual_ = despues;
@@ -152,17 +152,16 @@ bool Lowering::lower_throw(const pb::Stmt& s) {
     Reg valor = kNoReg;
     if (!lower_expression(s.throw_stmt().value(), valor, false)) return false;
     consume(valor);   // lo lanzado es del 'catch' que lo atrape
-    // lanzar un local propio lo cede (el frontend inserta el 'move' solo
-    // para lo que tiene destructor)
+    // Lanzar un local propio lo cede (el frontend inserta el 'move' solo
+    // para lo que tiene destructor).
     if (is_owned_local(s.throw_stmt().value()) &&
         !lower_move(s.throw_stmt().value())) {
         return false;
     }
     if (closed()) return true;
-    // 'catch (e) { ...; throw e; }': 'e' no tiene tipo al compilar, pero
-    // el valor LLEGO con una etiqueta. Se relanza con esa (como 'raise'
-    // en Python), no con la del tipo desconocido: si no, un 'catch (T x)'
-    // de mas arriba no lo reconocia. Mismo arreglo que en el interprete.
+    // 'catch (e) { ...; throw e; }': se relanza con la etiqueta con que llego
+    // (como 'raise' en Python), para que un 'catch (T x)' de mas arriba lo
+    // reconozca.
     const pb::Expr& lanzado = s.throw_stmt().value();
     int etiqueta_fija = tag_of_id(type_id_of(lanzado));
     if (lanzado.node_case() == pb::Expr::kIdentifier) {
@@ -210,8 +209,8 @@ bool Lowering::lower_try(const pb::Stmt& s) {
     const BlockId pad = new_block();
     const BlockId fin = new_block();
 
-    // el cuerpo protegido: TODO bloque que nazca aqui dentro manda sus
-    // excepciones al pad
+    // El cuerpo protegido: todo bloque que nazca aqui manda sus excepciones
+    // al pad.
     const int previo = protegido_;
     protegido_ = static_cast<int>(pad);
     const BlockId inicio = new_block();
@@ -230,24 +229,23 @@ bool Lowering::lower_try(const pb::Stmt& s) {
     if (con_finally) finales_.pop_back();
     std::vector<std::uint32_t> declarados = std::move(en_try_.back());
     en_try_.pop_back();
-    // lo declarado en este try tambien esta dentro del de afuera
+    // Lo declarado en este try tambien esta dentro del de afuera.
     if (!en_try_.empty()) {
         en_try_.back().insert(en_try_.back().end(), declarados.begin(),
                               declarados.end());
     }
     protegido_ = previo;
     if (!ok) return false;
-    // la salida normal del try pasa por el 'finally'
+    // La salida normal del try pasa por el 'finally'.
     if (con_finally && !emit_finally(region, false)) return false;
     jump(fin);
-    // Con 'finally', lo que sale de un 'catch' por una excepcion —y lo que
-    // ninguna rama atrapa— pasa por 'pad_catch': destruye lo del catch,
-    // corre el 'finally' y relanza hacia afuera.
+    // Con 'finally', lo que sale de un 'catch' por una excepcion (y lo que
+    // ninguna rama atrapa) pasa por 'pad_catch': destruye lo del catch, corre
+    // el 'finally' y relanza.
     const BlockId pad_catch = con_finally ? new_block() : 0;
 
-    // el pad. Primero el DESENROLLADO del bloque protegido: lo que se
-    // declaro dentro y sigue vivo se destruye antes de que corra el
-    // 'catch', como en el interprete. Despues decide QUE rama atrapa,
+    // El pad: primero el desenrollado del bloque protegido (como en el
+    // interprete, antes de que corra el 'catch'); despues la rama que atrapa,
     // comparando etiquetas.
     actual_ = pad;
     for (auto it = declarados.rbegin(); it != declarados.rend(); ++it) {
@@ -288,19 +286,16 @@ bool Lowering::lower_try(const pb::Stmt& s) {
         }
 
         actual_ = cuerpo;
-        // El binding vive SOLO en el ambito de su rama: si tapa un
-        // nombre de fuera, ese nombre vuelve al salir. Sin restaurarlo,
-        // un 'catch (x)' se llevaba por delante la 'x' del resto de la
-        // funcion.
+        // El binding vive solo en su rama: si tapa un nombre de fuera, ese
+        // nombre vuelve al salir.
         const bool tapaba = nombres_.count(rama.name()) != 0;
         const std::uint32_t previo_slot =
             tapaba ? nombres_[rama.name()] : 0;
         const auto tipo_previo = tipos_.find(rama.name());
         const bool tenia_tipo = tipo_previo != tipos_.end();
         const std::uint32_t tipo_anterior = tenia_tipo ? tipo_previo->second : 0;
-        // El binding de una rama con tipo ES de ese tipo: anotarlo es lo
-        // que deja escribirlo en un f-string ('{e}') o leer sus campos.
-        // Sin tipo ('catch (e)') queda desconocido, como en la Semantica.
+        // El binding de una rama con tipo es de ese tipo (para '{e}' o sus
+        // campos); sin tipo queda desconocido, como en la Semantica.
         const std::uint32_t tipo_rama =
             rama.has_type() ? written_type_id(rama.type()) : 0;
         Type shape = Type::I64;
@@ -309,8 +304,7 @@ bool Lowering::lower_try(const pb::Stmt& s) {
         nombres_[rama.name()] = slot;
         if (tipo_rama != 0) tipos_[rama.name()] = tipo_rama;
         else tipos_.erase(rama.name());
-        // el tipo ESCRITO de la rama, por si no esta en el pool de la
-        // unidad (un 'catch (cu.Error e)' que nada mas de la unidad usa)
+        // El tipo escrito de la rama, por si no esta en el pool de la unidad.
         const auto escrito_previo = escritos_.find(rama.name());
         const pb::Type* escrito_anterior =
             escrito_previo != escritos_.end() ? escrito_previo->second : nullptr;
@@ -351,11 +345,9 @@ bool Lowering::lower_try(const pb::Stmt& s) {
         } else {
             etiqueta_de_binding_.erase(rama.name());
         }
-        // El 'catch' es DUEÑO de lo que atrapa y lo destruye al cerrar su
-        // bloque (el frontend anota ese drop). Su slot nace aqui, asi que
-        // su bandera tambien: sin ella el valor lanzado no se destruia.
-        // Lo atrapado es del 'catch'. Con tipo, si es un objeto propio;
-        // sin tipo, quiza (lo decide la etiqueta al ejecutar).
+        // El 'catch' es dueño de lo que atrapa y lo destruye al cerrar su
+        // bloque: su slot, y su bandera, nacen aqui. Con tipo, si es un objeto
+        // propio; sin tipo, lo decide la etiqueta al ejecutar.
         const bool sin_tipo = !rama.has_type();
         const bool is_owned = sin_tipo || formas_.is_owned(concrete(rama.type()));
         if (is_owned) {
@@ -385,14 +377,14 @@ bool Lowering::lower_try(const pb::Stmt& s) {
         else escritos_.erase(rama.name());
         if (tenia_etiqueta) etiqueta_de_binding_[rama.name()] = etiqueta_anterior;
         else etiqueta_de_binding_.erase(rama.name());
-        // la salida normal del catch tambien pasa por el 'finally'
+        // La salida normal del catch tambien pasa por el 'finally'.
         if (con_finally && !emit_finally(region, false)) return false;
         jump(fin);
         actual_ = next_pending;
     }
 
     if (con_finally) {
-        // ninguna rama lo atrapo: el 'finally' corre y la excepcion sigue
+        // Ninguna rama lo atrapo: el 'finally' corre y la excepcion sigue.
         jump(pad_catch);
         protegido_ = previo;
         std::vector<std::uint32_t> del_catch = std::move(en_try_.back());
@@ -419,15 +411,13 @@ bool Lowering::lower_try(const pb::Stmt& s) {
             b.has_value = true;
             b.tag = -1;   // se relanza con la etiqueta que ya traia
         }
-        // sus declaraciones originales ya no se usan: cada copia tuvo las suyas
+        // Sus declaraciones originales no se usan: cada copia tuvo las suyas.
         consume_slots(nodo.finally_block());
         actual_ = fin;
         return true;
     }
 
-    // ninguna rama sabe manejarlo: sigue propagandose. Es lo que hace util
-    // filtrar por tipo — un 'catch' que no entiende el fallo no se lo
-    // queda.
+    // Ninguna rama sabe manejarlo: sigue propagandose.
     if (!closed()) {
         Reg valor = new_reg();
         Inst leer;

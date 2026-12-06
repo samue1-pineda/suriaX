@@ -17,17 +17,10 @@ class CastsMixin:
     __slots__ = ()
 
     def _expr_sizeof(self, node: ast.SizeofExpr) -> Optional[Type]:
-        """``sizeof(T)``: valida T y enlaza su ``__sizeof__``.
-
-        El enlace lo hacia la pasada de tipos; vive aqui porque el tipo se
-        busca en el scope, y el hook se busca por el nombre CANONICO del tipo
-        ('int8'), no por el cualificado con el que se escribe ('dt.int8').
-        """
+        """``sizeof(T)``: valida ``T`` y enlaza su ``__sizeof__``; sin hook es un error."""
         self.types.bind_sizeof(node)
         if node.hook is None and node.medido is not None:
-            # decision del mantenedor: un 'sizeof' que siempre fallaria al
-            # ejecutar (RT011) no compila. Sobre un parametro de tipo lo
-            # decide cada instancia, como 'hash' y las copias.
+            # sobre un parámetro de tipo lo decide cada instancia
             if _is_bare_param(_core(node.medido), self._generic_params()):
                 self._note_per_instance("sizes", _core(node.medido),
                                         "'sizeof'", node)
@@ -39,13 +32,8 @@ class CastsMixin:
         return node.restype
 
     def _size_problem(self, t: Optional[Type]) -> Optional[str]:
-        """Por que ``sizeof`` de un ``t`` no puede responder, o ``None`` si
-        puede (su tipo declara ``__sizeof__``) o no se sabe.
-
-        El tamano lo da SIEMPRE el hook ``__sizeof__`` del tipo: el layout de
-        un primitivo es cosa de cada motor, y ninguno lo expone. La comparten
-        ``sizeof`` con un tipo concreto y cada instancia de un generico que
-        lo pide de su ``T``: la misma regla dentro y fuera."""
+        """Por qué ``sizeof`` de ``t`` no puede responder, o ``None`` si su
+        tipo declara ``__sizeof__`` o no se sabe. Se usa también por instancia."""
         if t is None:
             return None
         nucleo = _core(t)
@@ -67,35 +55,14 @@ class CastsMixin:
                 "fijo usa un tipo de 'd_types' (p. ej. 'sizeof(dt.int32)')")
 
     def _expr_cast(self, node: ast.CastExpr) -> Optional[Type]:  # noqa: D401
-        """``cast<T>(x)``: la ÚNICA vía de conversión del lenguaje (cero
-        coerciones implícitas, ``int8 b = cast<int8>(10);``).
-
-        Resolución en orden (primer acierto gana):
-
-        1. identidad ``T -> T`` (siempre válida, no-op);
-        2. par NATIVO entre primitivos (:data:`_NATIVE_CASTS` — definido por
-           el lenguaje, no anulable por librerías);
-        3. TABLA DE CONVERSIONES (``SymbolTable.casts``): el ``__cast__``
-           registrado para el par exacto ``(origen, destino)`` — cubre
-           cualquier par que una librería declare (``int -> int8``,
-           ``str -> Estado``, ``Estado -> vec``...). Enlaza ``node.hook``.
-        4. nada: ``SEM016`` listando las conversiones declaradas que tocan
-           alguno de los dos tipos (accionable).
-
-        El ENCADENAMIENTO es explícito: ``cast<vec>(cast<Estado>(s))`` — la
-        tabla nunca busca caminos intermedios. Origen desconocido (``None``):
-        permisivo, cero falsos positivos (el par se re-verifica en el MIR).
+        """``cast<T>(x)``: identidad, par nativo, enum <-> ``int`` o el
+        ``__cast__`` del par exacto (enlaza ``node.hook``); si no, ``SEM016``
+        con las conversiones declaradas de esos tipos. Nunca encadena.
         """
-        # el destino se valida y CANONICALIZA antes de buscar en la tabla:
-        # la libreria registro sus conversiones bajo el nombre con el que
-        # declaro el tipo ('int8'), no bajo el cualificado ('dt.int8').
         self.types.bind_cast(node)
         value_type = self.visit_expr(node.value)
         target = node.restype
-        # origen DESCONOCIDO (incluido el 'error' sin envolver de un
-        # 'catch (e)'): permisivo, cero falsos positivos. Es tambien la unica
-        # via para sacar el valor capturado a un tipo concreto — el par se
-        # re-verifica en el MIR.
+        # origen desconocido (p. ej. un 'catch (e)'): se acepta
         if target is None or type_service.es_desconocido(value_type):
             return target
         if target == value_type:

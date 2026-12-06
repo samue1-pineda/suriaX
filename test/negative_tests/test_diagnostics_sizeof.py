@@ -1,10 +1,7 @@
-"""negative_tests/diagnostics: ``sizeof`` sin ``__sizeof__`` no compila.
+"""``sizeof`` sin ``__sizeof__`` no compila (SEM001).
 
-Decisión del mantenedor: el tamaño de un tipo lo da SIEMPRE su hook
-``__sizeof__``, y un ``sizeof`` que no puede responder (un primitivo, un
-tipo propio sin el hook, una función) fallaba siempre al ejecutar con
-``RT011``. Ahora es ``SEM001`` al compilar. Dentro de un genérico,
-``sizeof`` de su ``T`` lo decide cada instancia, en la llamada, como
+El tamaño de un tipo lo da siempre su hook ``__sizeof__``. Dentro de un
+genérico, ``sizeof`` de su ``T`` lo decide cada instancia, en la llamada, como
 ``hash`` y las copias.
 """
 

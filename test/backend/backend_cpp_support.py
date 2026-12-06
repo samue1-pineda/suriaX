@@ -1,34 +1,8 @@
-"""Lo compartido por los ``test_backend_cpp_*.py`` (antes un solo archivo,
-``test_backend_cpp.py``, partido por tema). Aqui van los imports, las constantes y los
-helpers; cada modulo de pruebas importa lo que usa.
+"""Lo compartido por los ``test_backend_cpp_*.py``: diferencial entre el lector
+de HIR en C++ (``suriax-hir --pretty``/``--summary``) y el de Python.
 
-backend/backend_cpp — prueba DIFERENCIAL: lector de HIR en C++ vs. el de Python.
-
-Un solo `.phir`, dos lectores escritos en lenguajes distintos:
-
-    python  -> runtime.interpreter.loader + compiler/hir/pretty/
-    C++     -> build/bin/suriax-hir --pretty / --summary
-
-Si los dos no producen EXACTAMENTE el mismo texto, uno de los dos está
-interpretando el contrato a su manera — y eso es un bug del contrato, no del
-consumidor. Es la Capa 5 de ``compiler-ir-testing`` (diferencial ENTRE
-consumidores), la misma garantía que ``test_web_wasm.py`` da entre el
-intérprete y WebAssembly.
-
-La identidad byte a byte es deliberada. Una vista "parecida" no probaría
-nada: el diferencial solo sirve mientras la comparación sea exacta.
-
-El programa de referencia toca CADA forma del esquema al menos una vez
-(Capa 6): las dos formas de ``enum``, hooks de las tres clases, tipos
-envueltos, `move`/`free`/`&`, `try` con ramas filtradas y sin filtrar,
-interpolación, `cast`, `sizeof`, bloque `test`, `#extern cpp` y la
-destrucción que el compilador INSERTA (drops de ámbito y de campo,
-`transfers` del retorno, drop del temporal). Es más barato de mantener que N
-programas pequeños y falla antes.
-
-Se OMITE (``helpers.omitir``, visible en el resumen) si el binario no está
-construido: el frontend no depende del backend nativo. El HIR ya no necesita
-protobuf para emitirse, así que eso no es motivo de omisión.
+Las dos vistas de un mismo ``.phir`` tienen que ser idénticas byte a byte.
+Sin el binario construido, las pruebas se omiten:
 
     cmake -S . -B build && cmake --build build --target suriax-hir
 """
@@ -39,8 +13,6 @@ import subprocess
 import sys
 import tempfile
 
-# helpers.omitir: la única forma de saltarse una prueba (el runner la cuenta
-# como OMITIDA, nunca como pasada).
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from helpers import omitir  # noqa: E402
 
@@ -51,9 +23,7 @@ _COMPILER = os.path.join(_V0_ROOT, "main.py")
 #: dónde deja CMake el CLI del lector (`RUNTIME_OUTPUT_DIRECTORY`).
 
 #: Programa de REFERENCIA: toca cada forma del esquema al menos una vez.
-#: Ampliarlo es la forma de estrenar una construcción nueva en este
-#: diferencial — si el emisor la escribe y el lector C++ no la entiende, la
-#: prueba lo dice el mismo día.
+#: Ampliarlo es la forma de estrenar una construcción nueva en este diferencial.
 _REFERENCIA = """\
 #from io #import stdp
 #import d_types.dt_variables as dt
@@ -217,12 +187,9 @@ def _compilar(destino: str) -> str:
 
 
 def _en_el_path() -> None:
-    """Pone el repositorio y ``compiler/`` donde Python los encuentre.
-
-    Lo llaman TODOS los que importan del compilador, y no solo ``_cargar``:
-    si solo lo hiciera uno, importar ``compiler.hir.pretty`` funcionaría o no
-    según qué prueba hubiera corrido antes.
-    """
+    """Pone el repositorio y ``compiler/`` donde Python los encuentre. Lo
+    llaman todos los que importan del compilador: si solo lo hiciera uno, el
+    import dependería del orden de las pruebas."""
     for ruta in (_REPO_ROOT, _V0_ROOT):
         if ruta not in sys.path:
             sys.path.insert(0, ruta)
@@ -271,18 +238,15 @@ def _con_programa(fuente: str, comprobar) -> None:
     with tempfile.TemporaryDirectory(dir=_REPO_ROOT,
                                      prefix="suriax-vm-") as tmp:
         # el destino de los volcados se ancla a la RAÍZ DEL PROYECTO (el
-        # directorio del yaml), así que el temporal declara la suya: sin
-        # esto el .phir aterrizaba en el 'dumps/' del repositorio.
+        # directorio del yaml), así que el temporal declara la suya
         with open(os.path.join(tmp, ".suriaX_config.yaml"), "w",
                   encoding="utf-8") as fh:
             fh.write("version: 1\ntarget: native\n")
         ruta = os.path.join(tmp, "prog.srcx")
         with open(ruta, "w", encoding="utf-8") as fh:
             fh.write(fuente)
-        # ./lib junto al fuente: el linker ancla la búsqueda al directorio
-        # del que importa, así que sin esto un programa con '#import' no
-        # compila aquí. Un enlace y no una copia — son los archivos REALES
-        # del repositorio los que se están probando.
+        # ./lib junto al fuente (el linker ancla la búsqueda al directorio del
+        # que importa); un enlace y no una copia: se prueban los archivos REALES
         _enlaza_lib(tmp)
         phir = os.path.join(tmp, "prog.phir")
         proc = subprocess.run(
@@ -291,8 +255,7 @@ def _con_programa(fuente: str, comprobar) -> None:
             encoding="utf-8", errors="replace", cwd=tmp, timeout=120)
         assert os.path.isfile(phir), (proc.stdout, proc.stderr)
         # las unidades de librería se resuelven RELATIVAS al .phir principal,
-        # y el compilador ya las deja a su lado (antes iban a 'dumps/' y
-        # había que copiarlas aquí)
+        # y el compilador ya las deja a su lado
         # el intérprete, como oráculo: su código de salida son los 8 bits
         # bajos de lo que devuelve 'main'
         corrida = subprocess.run([sys.executable, _COMPILER, ruta, "--run"],

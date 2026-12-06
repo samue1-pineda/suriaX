@@ -1,33 +1,8 @@
-"""Pasada 1 — Recolección: símbolos de nivel superior al scope global.
+"""Pasada 1 de la Semántica: registra en el scope global lo declarado en el nivel superior.
 
-Recorre ``Program.items`` UNA sola vez, sin recursión a cuerpos de función
-(``ARQUITECTURA.md`` secc. 1): registra ``fn`` / ``struct`` / ``enum`` /
-imports / variables globales ANTES de que ninguna otra pasada mire un cuerpo
-— así ``main()`` puede llamar a una función declarada más abajo sin
-retrocesos.
-
-También registra los *hooks* de tipo (``__free__``/``__make__``/
-``__sizeof__``/``__print__``/``__len__``): son siempre declaraciones de
-nivel superior (la gramática no permite ``fn`` anidada), así que esta pasada
-es su lugar natural. La validación es de firma COMPLETA (parámetros y
-retorno, ver ``hooks.validate_hook``). Un ``__foo__`` con forma válida pero
-nombre no reconocido se registra como función normal, sin error (escribir un
-dunder no es obligatorio ni cerrado).
-
-Los ``#import``/``#from`` se resuelven DE VERDAD contra su ``.libsrx``
-(``src/linker_p/``, el linker de librerías nativas, con caché): el símbolo
-IMPORT queda con los exports en ``Symbol.members`` y los hooks de la
-librería se fusionan en la tabla del consumidor.
-
-``type`` (``const type int8;``) declara un tipo nominal OPACO: se registra en
-el namespace de TIPOS sin miembros — su representación la aporta el backend
-o sus hooks. Es la forma en que una librería publica tipos no nativos
-(``int8``/``float16``...) usables como cualquier ``struct``.
+Funciones, tipos, globales, hooks, dunders, traits e imports (resueltos
+contra su ``.libsrx``), sin entrar en ningún cuerpo.
 """
-
-# Este paquete reemplaza al modulo collect.py de un solo archivo:
-# cada responsabilidad vive en su propio archivo y aqui se reexporta todo,
-# asi que un 'import' de este paquete sigue funcionando igual.
 
 from __future__ import annotations
 

@@ -1,11 +1,6 @@
-/**
- * PUREZA: qué expresión se puede quitar sin cambiar lo que el programa hace.
- */
+// Pureza para el DCE: qué expresión se puede quitar sin cambiar lo que el programa hace.
 import { type Expr, type Stmt, type Type, TypeKind } from "../../hir/schema.ts";
 
-// --------------------------------------------------------------------------- //
-// pureza
-// --------------------------------------------------------------------------- //
 
 const PRIMITIVE_KINDS: ReadonlySet<TypeKind> = new Set([
   TypeKind.VOID, TypeKind.BOOL, TypeKind.INT,
@@ -58,8 +53,12 @@ export function isPure(expr: Expr): boolean {
     case "index":      // puede despachar '__index__'
     case "call":       // cualquier efecto
     case "assignment": // escribe
+    case "moveExpr":   // transfiere: invalida el origen
+    case "lambdaExpr": // conservador: no se elimina
     case "none":       // nodo malformado: no se toca
       return false;
+    default:
+      return node satisfies never;
   }
 }
 

@@ -1,5 +1,5 @@
-"""negative_tests/diagnostics: 'result.Result<T, E>', 'Dictionary.get_or',
-'Dictionary.items()' y 'collections.pair.Pair<K, V>'.
+"""'result.Result<T, E>', 'Dictionary.get_or', 'Dictionary.items()' y
+'collections.pair.Pair<K, V>'.
 
 - ``Result`` es un enum genérico: sin sus argumentos de tipo (o con otro
   número) es ``SEM027``; dos instancias distintas no se mezclan
@@ -10,10 +10,10 @@
   ``unwrap_or``) es ``SEM038`` en la llamada; ligar un ``Pair`` o un
   ``Result`` que posee un recurso a otro nombre es ``SEM032``.
 
-Va por ``analyze`` y no por ``helpers.error_codes``/``assert_ok``: lo que
-pasa por ``error_codes`` entra en el corpus del diferencial compiler/V1, y la V1
-no conoce los enums genéricos ni las lambdas. Se comprueban el CÓDIGO, la
-POSICIÓN y que no salga NADA más.
+Va por ``analyze`` y no por ``helpers.error_codes``: lo que pasa por
+``error_codes`` entra en el corpus del diferencial con la V1, que no conoce
+los enums genéricos ni las lambdas. Se comprueban el código, la posición y
+que no salga nada más.
 """
 
 import os

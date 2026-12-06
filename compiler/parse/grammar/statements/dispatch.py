@@ -23,12 +23,11 @@ from .var_decl import parse_var_decl
 
 def parse_statement(cursor: Cursor, ctx: ParserContext,
                     visibility: Optional[str] = None) -> ast.Statement:
-    """Despacha una sentencia. ``visibility`` solo lo pasa
-    ``grammar/modifiers.py`` para un binding de NIVEL SUPERIOR
-    (``public const int MAX = 10;``); se adjunta al nodo si es una declaracion
-    que la admite (``VarDecl``/``TypeDecl``/``ImportBinding``) y es un error en
-    cualquier otra forma. Dentro de un bloque siempre llega ``None`` (los
-    tokens de visibilidad tienen su propio handler de mal uso)."""
+    """Despacha una sentencia.
+
+    ``visibility`` solo llega para un binding de nivel superior; se adjunta a
+    ``VarDecl``/``TypeDecl``/``ImportBinding`` y es un error en otra forma.
+    """
     start = cursor.peek()
     node = _dispatch_statement(cursor, ctx)
     if visibility is not None:
@@ -46,15 +45,9 @@ def parse_statement(cursor: Cursor, ctx: ParserContext,
 def _dispatch_statement(cursor: Cursor, ctx: ParserContext) -> ast.Statement:
     tok = cursor.peek()
     if tok.type is TokenType.IDENTIFIER or tok.type is TokenType.DUNDER:
-        # Un tipo nominal puede llamarse '__x__' (ver Cursor.expect_name):
-        # 'DUNDER' arranca la misma ambiguedad que 'IDENTIFIER' aqui.
-        #
-        # 'IDENTIFIER = #import/#from ...;' SIN qualifier (ver ast_nodes.ImportBinding):
-        # debe probarse ANTES que 'parse_var_decl' porque ese solo se alcanza
-        # via CONST/MUTABLE/tipo-keyword -- una forma sin qualifier nunca
-        # llegaria ahi (bug encontrado en revision de calidad). Los alias de
-        # import NO son parte del sistema de hooks, asi que este lookahead
-        # sigue exigiendo IDENTIFIER (no DUNDER) para el nombre del alias.
+        # 'DUNDER' arranca la misma ambigüedad que 'IDENTIFIER'. El
+        # 'IO = #import IO;' sin qualifier se prueba antes que la declaración
+        # tipada, y su alias exige IDENTIFIER
         if _looks_like_import_binding(cursor):
             return _parse_import_binding(cursor, ctx, tok, qualifier=None)
         if _looks_like_typed_decl(cursor):
@@ -72,7 +65,7 @@ _STATEMENT_DISPATCH: Dict[TokenType, Callable[[Cursor, ParserContext], ast.State
     TokenType.CONST: parse_var_decl,
     TokenType.VAR: parse_var_decl,
     TokenType.TYPE: parse_type_decl,  # 'type X;' sin qualifier
-    TokenType.MUTABLE: _parse_mutable_misuse,  # mal uso historico como qualifier
+    TokenType.MUTABLE: _parse_mutable_misuse,  # 'mutable' como qualifier de variable
     TokenType.VOID: parse_var_decl,
     TokenType.BOOL: parse_var_decl,
     TokenType.INT: parse_var_decl,
@@ -86,14 +79,14 @@ _STATEMENT_DISPATCH: Dict[TokenType, Callable[[Cursor, ParserContext], ast.State
     TokenType.THROW: parse_throw_stmt,
     TokenType.TRY: parse_try_stmt,
     TokenType.EXPECT: parse_expect_stmt,   # solo dentro de un 'test'
-    TokenType.POINTER: _parse_ptr_prefix_misuse,  # 'ptr' ya no arranca un tipo (es postfijo)
+    TokenType.POINTER: _parse_ptr_prefix_misuse,  # 'ptr' no arranca un tipo (es postfijo)
     TokenType.IF: parse_if_stmt,
     TokenType.WHILE: parse_while_stmt,
     TokenType.MATCH: parse_match_stmt,
     TokenType.RETURN: parse_return_stmt,
     TokenType.BREAK: parse_break_stmt,
     TokenType.CONTINUE: parse_continue_stmt,
-    TokenType.MOVE: parse_move_stmt,     # 'move expr;' o 'move region a -> region b;'
+    TokenType.MOVE: parse_move_stmt,     # 'move expr;'
     TokenType.FREE: parse_free_stmt,
     # mal uso dentro de un bloque: visibilidad/especificador solo top-level
     TokenType.PUBLIC: _parse_visibility_misuse,

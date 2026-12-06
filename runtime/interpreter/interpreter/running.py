@@ -12,23 +12,20 @@ from .uncaught import _describe_uncaught
 
 def run(image: Image, config: Optional[dict] = None,
         events: Optional[list] = None, depurador=None) -> int:
-    """Ejecuta la imagen. Los errores de runtime (``RTxxx``) se reportan a
-    stderr con su posición y devuelven exit code 70 (EX_SOFTWARE).
+    """Ejecuta la imagen y devuelve el código de salida: el ``int`` de la entrada, 0, o 70 (EX_SOFTWARE) si hubo un error sin atrapar.
 
-    ``events``: lista donde ACUMULAR la traza en vez de imprimirla (la usa
-    ``--debug`` para volcarla al reporte); ``None`` = traza a consola."""
+    Sin función ``main`` (y sin otra entrada pedida) el nivel de módulo es el
+    programa. ``events``: lista donde acumular la traza en vez de imprimirla.
+    """
     import sys
 
-    # recicla el backend de memoria (nativo o Python) al empezar cada run: los
-    # handles son monotonicos DENTRO de un run; entre runs del mismo proceso se
-    # reinician para no acumular celdas de ejecuciones previas.
     from ..memory import native
     if native.AVAILABLE:
         native.reset()
 
     interp_cfg = ((config or {}).get("interpreter") or {})
     entry_name = interp_cfg.get("entry", "main")
-    # 'sistema.argumento(i)': el 0 es el archivo que se ejecuta (como argv[0])
+    # el argumento 0 es el archivo que se ejecuta, como argv[0]
     from .. import intrinsics
     intrinsics.fijar_argumentos(interp_cfg.get("argumentos") or [image.main.path])
     evaluator = Evaluator(
@@ -41,29 +38,19 @@ def run(image: Image, config: Optional[dict] = None,
     )
 
     every = [*image.units.values(), image.main]
-    # ¿ya se estan destruyendo las globales? Si el error sale DE ahi, no se
-    # vuelve a intentar: el destructor que fallo correria otra vez.
+    # si el error sale de destruir los globales no se vuelve a intentar: el
+    # destructor que falló correría otra vez
     destroying = False
     try:
-        # 1-2. globales + nivel de modulo: libs primero, main al final
         for unit in every:
             unit.globals_frame = _build_globals(unit)
         for unit in every:
             _run_module_level(unit, evaluator)
 
-        # 3. entrada. Dos modos, sin ambigüedad:
-        #   - MODO SCRIPT: no hay 'main' y nadie pidió otra entrada -> las
-        #     sentencias de nivel de módulo que acaban de correr (paso 2) SON
-        #     el programa; termina 0. Es lo que hace 'ejecutable' a un .srcx
-        #     estilo guion (sin 'fn main'), como test_.srcx.
-        #   - ENTRADA EXPLÍCITA AUSENTE: si se pidió una entrada concreta
-        #     ('--entry fn' o 'interpreter.entry' != 'main') y no existe, es un
-        #     error real (RT009): el usuario nombró algo que no está.
         entry = image.main.functions.get(entry_name)
         if entry is None:
             if entry_name == "main":
-                # script: el nivel de módulo fue el programa, y al terminar
-                # mueren sus globales como al volver de 'main'
+                # modo guion: el nivel de módulo fue el programa
                 destroying = True
                 _destroy_globals(every, evaluator)
                 return 0
@@ -74,19 +61,14 @@ def run(image: Image, config: Optional[dict] = None,
                 "'interpreter.entry' en .suriaX_config.yaml o usa --entry"
             )
         result = evaluator.call_function(image.main, entry, [])
-        # 'main' volvio: terminacion NORMAL. Los globales mueren aqui, despues
-        # de los locales de 'main' y antes de entregar el codigo de salida (un
-        # destructor que falla lo convierte en un 70).
+        # antes de entregar el código: un destructor que falla lo vuelve 70
         destroying = True
         _destroy_globals(every, evaluator)
     except (Thrown, SuriaXRuntimeError) as fallo:
-        # un 'throw' que escapó de todo 'try/catch', una excepción EXCxxx que
-        # nadie atrapó o un RT. El error se dice PRIMERO: lo que escriban
-        # después los destructores no puede taparlo.
+        # el error se escribe primero: lo que digan los destructores después
+        # no puede taparlo
         print(_describe_uncaught(fallo, evaluator), file=sys.stderr)
         if not destroying:
-            # los locales ya murieron al desenrollar; mueren también las
-            # globales, sea cual sea el error (ver '_destroy_globals')
             try:
                 _destroy_globals(every, evaluator)
             except (Thrown, SuriaXRuntimeError) as otro:
@@ -94,5 +76,4 @@ def run(image: Image, config: Optional[dict] = None,
                       f"{_describe_uncaught(otro, evaluator)}", file=sys.stderr)
         return 70
 
-    # 4. exit code
     return result if isinstance(result, int) and not isinstance(result, bool) else 0

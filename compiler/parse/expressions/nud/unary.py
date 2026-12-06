@@ -9,9 +9,7 @@ from ...context import ParserContext
 from ...cursor import Cursor
 
 
-# --- prefijos unarios: 'unary = ( "not" | "-" | "&" ) unary | placement' ---
-# '&' construye su nodo propio (AddrOf): las reglas de punteros (lvalue,
-# mutabilidad heredada) son semantica de ese nodo, no de un operador generico.
+# '&' construye su propio nodo (AddrOf), no un UnaryOp
 _UNARY_OPS: Dict[TokenType, str] = {
     TokenType.NOT: "not",
     TokenType.MINUS: "-",
@@ -29,12 +27,8 @@ def parse_unary(cursor: Cursor, ctx: ParserContext) -> ast.Expression:
     if operator is not None:
         cursor.advance()
         operand = parse_unary(cursor, ctx)  # right-recursivo: '- - x' es valido
-        # '-' PEGADO a un literal numerico produce el literal NEGATIVO, no una
-        # negacion de uno positivo. No es una optimizacion: es la unica forma
-        # de escribir el minimo de 'int'. El rango de un entero con signo no
-        # es simetrico —el minimo (-2^63) existe pero su opuesto (+2^63) NO—,
-        # asi que leerlo como "menos el literal 9223372036854775808" obliga a
-        # pasar por un valor que el tipo no puede representar.
+        # '-' pegado a un literal numérico da el literal negativo: es la única
+        # forma de escribir el mínimo de 'int', cuyo opuesto no cabe
         if operator == "-" and isinstance(operand, ast.Literal) \
                 and operand.literal_kind in ("int", "float"):
             return ast.Literal(ln=tok.ln, col=tok.col, value=-operand.value,

@@ -1,10 +1,4 @@
-"""Construccion de nodos INFIJOS (la mitad ``led`` del bucle de ``pratt.py``).
-
-Dado un operador ya consumido y sus dos operandos (izquierdo ya resuelto,
-derecho recien parseado por el propio motor), arma el nodo AST
-correspondiente. ``ASSIGN`` es el unico caso especial: valida que el operando
-izquierdo sea un lvalue antes de construir la asignacion.
-"""
+"""Construcción de los nodos infijos (la mitad ``led`` de ``pratt.py``); la asignación exige un lvalue."""
 
 from __future__ import annotations
 
@@ -41,8 +35,7 @@ _BINARY_OPS: Dict[TokenType, str] = {
     TokenType.SHIFT_RIGHT: ">>",
 }
 
-# asignacion COMPUESTA -> el operador binario que la expande. Es azucar: no
-# hay nodo AST propio, 'n += 2' se construye como 'n = n + 2'.
+# asignación compuesta -> el operador binario que la expande ('n += 2' es 'n = n + 2')
 _COMPOUND_OPS: Dict[TokenType, str] = {
     TokenType.PLUS_ASSIGN: "+",
     TokenType.MINUS_ASSIGN: "-",
@@ -75,15 +68,10 @@ def build_led(op_tok: Token, left: ast.Expression, right: ast.Expression) -> ast
 
 def expandir_compuesta(op_tok: Token, left: ast.Expression,
                        right: ast.Expression, operador: str) -> ast.Expression:
-    """``x op= v`` -> ``x = x op v``. Tambien expande ``x++`` (con ``v`` = 1).
+    """``x op= v`` -> ``x = x op v``; también ``x++`` (con ``v`` = 1).
 
-    Azucar PURO del parser: no hay nodo propio, asi que ni la Semantica, ni el
-    HIR, ni el interprete se enteran de que existe.
-
-    El destino aparece DOS veces en el arbol resultante, asi que solo se
-    admite un destino cuya evaluacion se pueda repetir sin cambiar nada
-    (:func:`_repetible`). ``v[f()] += 1`` llamaria a ``f`` dos veces, y eso no
-    es lo que nadie escribe queriendo; se rechaza diciendo como escribirlo.
+    El destino aparece dos veces, así que debe ser ``_repetible``:
+    ``v[f()] += 1`` se rechaza con la forma de escribirlo.
     """
     _exigir_lvalue(op_tok, left, f"'{op_tok.lexeme}'")
     if not _repetible(left):
@@ -126,12 +114,9 @@ def _repetible(expr: ast.Expression) -> bool:
 
 
 def _copiar(expr: ast.Expression) -> ast.Expression:
-    """Copia del destino para la lectura de la expansion.
+    """Copia del destino para la lectura de la expansión (solo las formas ``_repetible``).
 
-    Se COPIA en vez de compartir el mismo objeto porque las fases siguientes
-    anotan el arbol EN SITIO (``restype``, dueños, drops): dos posiciones
-    distintas del arbol apuntando al mismo nodo se anotarian la una a la otra.
-    Solo cubre las formas que :func:`_repetible` deja pasar.
+    No se comparte el nodo: las fases siguientes anotan el árbol en sitio.
     """
     if isinstance(expr, ast.Identifier):
         return ast.Identifier(ln=expr.ln, col=expr.col, name=expr.name)

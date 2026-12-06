@@ -7,11 +7,7 @@ from ..error import CompilerError
 
 
 class ParseError(CompilerError):
-    """Base para los errores del parser.
-
-    Se usa cuando el flujo de tokens no encaja con la gramática del lenguaje o
-    cuando una construcción sintáctica no puede cerrarse correctamente.
-    """
+    """Base de los errores del parser (fase ``parsing``)."""
 
     def __init__(
         self,
@@ -78,17 +74,11 @@ class UnexpectedEOFError(ParseError):
 class ExpressionTooDeepError(ParseError):
     """La construcción anida más de lo que el lenguaje admite.
 
-    Una declaración puede anidar hasta 500 niveles en su árbol: bloques
-    dentro de bloques, llamadas dentro de llamadas y también las cadenas de
-    operadores, que no anidan al escribirse pero sí al analizarse (``a + b +
-    c`` es ``(a + b) + c``: un nivel por operador). El límite existe porque
-    el árbol lo recorren pasadas recursivas y el HIR lo guarda anidado; sin
-    él, una expresión muy larga acababa en un fallo interno más adelante.
-
-    Qué hacer: reparte la expresión en variables intermedias o saca los
-    bloques interiores a funciones. Los paréntesis no cuentan como niveles,
-    pero miles de ellos anidados agotan al propio parser y dan este mismo
-    diagnóstico.
+    Una declaración admite hasta 500 niveles: bloques, llamadas y cadenas de
+    operadores (``a + b + c`` es ``(a + b) + c``, un nivel por operador). Las
+    pasadas son recursivas y el HIR guarda el árbol anidado. Qué hacer:
+    repartir la expresión en variables intermedias o sacar bloques a
+    funciones.
     """
 
     def __init__(self, message: Any = "expresión demasiado anidada", **kwargs: Any):

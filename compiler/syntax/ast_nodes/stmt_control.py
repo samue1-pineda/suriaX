@@ -23,8 +23,7 @@ class WhileStmt(Statement):
 
 @dataclass(slots=True)
 class CaseArm(Statement):
-    """``case <expression> : (statement | block)``. El patron es una
-    expresion: la gramatica de suriaX no define un lenguaje de patrones aparte."""
+    """``case <expression> : (statement | block)``; el patrón es una expresión."""
     pattern: Expression
     body: Statement
     binds: bool = False

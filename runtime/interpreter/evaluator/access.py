@@ -17,13 +17,8 @@ class AccessMixin:
         node = expr.index
         base = self.eval_expr(node.obj, frame)
         idx = self.eval_expr(node.index, frame)
-        # 'v[i]' sobre un tipo NOMINAL con hook __index__: despacha al hook
-        # (v.gr. un vector de librería). El indexado crudo de puntero/bloque
-        # sigue por _element_cell.
-        # 's[i]' sobre una CADENA: nativo, igual que 'len(s)'. Una cadena es
-        # inmutable y sus elementos son code points, asi que el indice cuenta
-        # CARACTERES y no bytes — es lo mismo que cuenta 'len', y contar dos
-        # cosas distintas con la misma cadena habria sido la trampa.
+        # un nominal con __index__ despacha al hook; 's[i]' de una cadena
+        # cuenta code points, como 'len'
         if isinstance(base, str):
             if not isinstance(idx, int) or isinstance(idx, bool):
                 raise IndexOutOfRangeError(
@@ -44,16 +39,11 @@ class AccessMixin:
             ln=expr.ln, col=expr.col)
 
     def _index_hook(self, base: Any, kind: int, *, ln: int, col: int):
-        """``(hook, receptor)`` si ``base[i]`` despacha a ``__index__`` /
-        ``__index_set__``; ``None`` si es indexado crudo.
+        """``(hook, receptor)`` si ``base[i]`` despacha a ``__index__``/``__index_set__``; ``None`` si es indexado crudo.
 
-        Vale para el valor Y para un PUNTERO a una celda que lo contiene: la
-        Semántica ya tipaba ``v[i]`` con ``v: Vector<T> ptr`` a través del
-        hook (igual que ``v.len()`` se desreferencia solo), y el intérprete lo
-        indexaba como memoria cruda — ``RT013: solo [0] es válido``. Con el
-        puntero, el receptor que recibe el hook es el PROPIO puntero, así que
-        ``__index_set__`` escribe en el original y no en una copia. Un puntero
-        a un BLOQUE (``mem.reserve``) sigue siendo indexado crudo.
+        Vale también para un puntero al valor: el receptor es el propio
+        puntero, así ``__index_set__`` escribe en el original. Un puntero a un
+        bloque sigue siendo indexado crudo.
         """
         objetivo = base
         if isinstance(base, Pointer):
@@ -85,9 +75,6 @@ class AccessMixin:
                                 ln=expr.ln, col=expr.col).read(
                                     ln=expr.ln, col=expr.col)
 
-    # ------------------------------------------------------------------ #
-    # helpers
-    # ------------------------------------------------------------------ #
     def _namespace_member(self, ns: Namespace, member: str, *,
                           ln: int, col: int) -> Any:
         unit = self.image.units.get(ns.alias)
@@ -102,9 +89,8 @@ class AccessMixin:
         cell = unit.globals_frame.try_lookup(member) if unit.globals_frame else None
         if cell is not None:
             return cell.read(ln=ln, col=col)
-        # ...y si la unidad es el PADRE de un paquete, el miembro puede ser un
-        # submódulo: son unidades hermanas calificadas ('IO' + 'IO.stdp'), no
-        # declaraciones del padre. Una sola búsqueda en dict, sin listar nada.
+        # en el padre de un paquete, el miembro puede ser un submódulo: una
+        # unidad hermana calificada ('IO' + 'IO.stdp')
         sub = self.image.units.get(f"{ns.alias}.{member}")
         if sub is not None:
             return Namespace(sub.alias)

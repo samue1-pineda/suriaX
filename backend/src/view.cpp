@@ -1,3 +1,4 @@
+// Vistas del HIR (legible y resumen) y la unidad de C++ de los '#extern cpp'.
 #include "hir/view.hpp"
 
 #include <algorithm>
@@ -12,12 +13,11 @@
 namespace suriax::hir {
 namespace {
 
-// columna donde se alinean las posiciones '@ln:col' (espejo de _POS_COL).
+// Columna donde se alinean las posiciones '@ln:col' (espejo de _POS_COL).
 constexpr std::size_t kPosCol = 66;
 
-// Longitud en PUNTOS DE CODIGO, no en bytes. La alineacion la calcula Python
-// sobre 'str', asi que un identificador o un literal con acentos —que el
-// lenguaje admite— desalinearia la columna si aqui se contaran bytes.
+// Longitud en puntos de codigo: Python alinea sobre 'str', y un identificador
+// con acentos desalinearia la columna si se contaran bytes.
 std::size_t codepoints(std::string_view text) {
     std::size_t count = 0;
     for (unsigned char byte : text) {
@@ -26,12 +26,9 @@ std::size_t codepoints(std::string_view text) {
     return count;
 }
 
-// 'repr(float)' de Python, que es lo que imprime la vista de referencia.
-//
-// No es 'el double como salga': Python usa la representacion mas corta que
-// vuelve al mismo valor, con punto decimal siempre presente en notacion fija
-// y exponente de al menos dos digitos. Reproducirlo es parte de la identidad
-// byte a byte de la vista; aproximarlo la rompe en el primer literal float.
+// 'repr(float)' de Python: la representacion mas corta que vuelve al mismo
+// valor, con punto decimal siempre en notacion fija y exponente de al menos
+// dos digitos.
 std::string python_repr_double(double value) {
     if (std::isnan(value)) return "nan";
     if (std::isinf(value)) return value < 0 ? "-inf" : "inf";
@@ -39,8 +36,8 @@ std::string python_repr_double(double value) {
     const bool negative = std::signbit(value);
     const double magnitude = negative ? -value : value;
 
-    // digitos significativos mas cortos que hacen round-trip, en notacion
-    // cientifica ('to_chars' garantiza esa propiedad).
+    // Los digitos significativos mas cortos que hacen round-trip, en notacion
+    // cientifica ('to_chars' lo garantiza).
     std::array<char, 64> buffer{};
     auto [end, ec] = std::to_chars(buffer.data(), buffer.data() + buffer.size(),
                                    magnitude, std::chars_format::scientific);
@@ -101,9 +98,8 @@ public:
     Printer(const pb::Module& module, std::ostream& out,
             std::vector<Unknown>& unknown)
         : module_(module), out_(out), unknown_(unknown) {
-        // el pool se resuelve UNA vez a texto: cada nodo lo consulta por
-        // indice y no vuelve a formatear el mismo tipo. Es el mismo motivo
-        // por el que el pool existe en el artefacto.
+        // El pool se resuelve una vez a texto; cada nodo lo consulta por
+        // indice.
         types_.reserve(static_cast<std::size_t>(module.types_size()));
         for (const pb::Type& type : module.types()) types_.push_back(format_type(type));
     }
@@ -117,9 +113,9 @@ private:
         return "";
     }
 
-    // El tipo como SUFIJO de una expresion. Un tipo funcion va entre
-    // parentesis: sin ellos, 'f:fn(int) -> int(3)' no deja ver donde termina
-    // el tipo y empieza la llamada. Espejo de 'pretty._type_suffix'.
+    // El tipo como sufijo de una expresion. Un tipo funcion va entre
+    // parentesis ('f:fn(int) -> int(3)' no deja ver donde termina). Espejo de
+    // 'pretty._type_suffix'.
     std::string type_suffix(std::uint32_t type_id) const {
         const std::string type = type_of(type_id);
         return type.rfind("fn(", 0) == 0 ? "(" + type + ")" : type;
@@ -137,9 +133,8 @@ private:
         }
         out_ << body << "\n";
         if (!lambdas_.empty()) {
-            // el cuerpo de cada lambda de esta linea, debajo y sangrado: que
-            // LEE del entorno (sus capturas) y sus sentencias. Espejo de
-            // 'pretty._Printer.line'.
+            // El cuerpo de cada lambda de esta linea, debajo y sangrado: sus
+            // capturas y sus sentencias. Espejo de 'pretty._Printer.line'.
             std::vector<const pb::Expr*> pending;
             pending.swap(lambdas_);
             for (const pb::Expr* e : pending) {
@@ -182,18 +177,15 @@ private:
     std::ostream& out_;
     std::vector<Unknown>& unknown_;
     std::vector<std::string> types_;
-    // las LAMBDAS de la linea que se esta armando: una expresion es una sola
-    // linea y el cuerpo de una lambda son sentencias; se escriben debajo de
-    // la linea que las contiene (ver 'line')
+    // Las lambdas de la linea en curso: su cuerpo son sentencias y se escribe
+    // debajo de la linea que las contiene (ver 'line').
     std::vector<const pb::Expr*> lambdas_;
 };
 
 std::string Printer::expr(const pb::Expr& e) {
     const std::string text = expr_text(e);
     const std::string type = type_suffix(e.type_id());
-    // El sufijo ':tipo' solo aparece donde APORTA: en un literal el tipo es
-    // evidente y ensucia; en una llamada o una variable es la informacion que
-    // uno vino a buscar.
+    // El sufijo ':tipo' solo donde aporta: en un literal es evidente.
     const auto kind = e.node_case();
     if (!type.empty() && kind != pb::Expr::kLiteral &&
         kind != pb::Expr::kStructLiteral && kind != pb::Expr::kIdentifier &&
@@ -255,7 +247,7 @@ std::string Printer::expr_text(const pb::Expr& e) {
                    temp_drop(e.struct_literal().temp_drop());
         }
         case pb::Expr::kLambdaExpr: {
-            // la FIRMA en linea (ya es su tipo); el cuerpo, debajo
+            // La firma en linea (ya es su tipo); el cuerpo, debajo.
             lambdas_.push_back(&e);
             const pb::LambdaExpr& lam = e.lambda_expr();
             std::string params;
@@ -282,9 +274,8 @@ std::string Printer::expr_text(const pb::Expr& e) {
             unknown("Expr", "", e.ln(), e.col());
             return "<vacio>";
     }
-    // Un caso del 'oneof' que este lector no conoce: se ANOTA con su posicion
-    // en vez de saltarse, que es lo que impide que una construccion nueva
-    // cruce la frontera en silencio.
+    // Un caso del 'oneof' que este lector no conoce: se anota con su posicion
+    // en vez de saltarse.
     unknown("Expr", std::to_string(static_cast<int>(e.node_case())), e.ln(), e.col());
     return "<desconocido>";
 }
@@ -307,8 +298,7 @@ std::string Printer::literal(const pb::Literal& lit) {
 }
 
 std::string Printer::hook(const pb::HookRef& ref) {
-    // La anotacion del hook enlazado: la decision que tomo la Semantica y que
-    // el consumidor ejecuta sin volver a decidirla.
+    // La anotacion del hook enlazado que decidio la Semantica.
     if (ref.owner_type().empty()) return "";
     const std::string name =
         ref.hook_name().empty() ? hook_kind_name(ref.kind()) : ref.hook_name();
@@ -316,10 +306,8 @@ std::string Printer::hook(const pb::HookRef& ref) {
 }
 
 std::string Printer::temp_drop(const pb::HookRef& ref) {
-    // El '__free__' de un valor que POSEE recursos y que nadie recibe: el
-    // frontend lo ata a la expresion para que muera al terminar la sentencia.
-    // Se marca distinto del hook que dispara la sintaxis porque responde a
-    // otra pregunta.
+    // El '__free__' de un valor que posee recursos y que nadie recibe: muere
+    // al terminar la sentencia. Se marca distinto del hook de la sintaxis.
     if (ref.owner_type().empty()) return "";
     const std::string name =
         ref.hook_name().empty() ? hook_kind_name(ref.kind()) : ref.hook_name();
@@ -328,9 +316,7 @@ std::string Printer::temp_drop(const pb::HookRef& ref) {
 
 void Printer::block(const pb::Block& b, int indent) {
     for (const pb::Stmt& statement : b.statements()) stmt(statement, indent);
-    // Los drops los INSERTA el compilador al cerrar el bloque: nadie los
-    // escribe. Verlos es la unica forma de contestar "que decidio el frontend
-    // que hay que destruir aqui" sin leer el protobuf crudo.
+    // Los drops que inserta el compilador al cerrar el bloque.
     for (const pb::Drop& d : b.drops()) {
         std::string path;
         for (int i = 0; i < d.path_size(); ++i) {
@@ -370,8 +356,7 @@ void Printer::stmt(const pb::Stmt& s, int indent) {
                                           ? " " + expr(s.return_stmt().value())
                                           : std::string();
             // 'transfers': la propiedad pasa al llamador y el ambito que lo
-            // tenia NO debe destruirlo. Sin verlo, los drops de arriba
-            // parecen incompletos.
+            // tenia no lo destruye.
             const std::string mark =
                 s.return_stmt().transfers() ? "  ⟨transfiere⟩" : "";
             line("return" + value + mark, ln, col, indent);
@@ -413,17 +398,15 @@ void Printer::stmt(const pb::Stmt& s, int indent) {
             line("throw " + expr(s.throw_stmt().value()), ln, col, indent);
             break;
         case pb::Stmt::kExpectStmt:
-            // la comprobacion de un 'test' (la VM todavia no corre pruebas:
-            // aqui solo se LEE, igual que la vista de Python)
+            // La comprobacion de un 'test' (solo se lee, como en Python).
             line("expect " + expr(s.expect_stmt().condition()), ln, col, indent);
             if (s.expect_stmt().has_body()) block(s.expect_stmt().body(), indent + 1);
             break;
         case pb::Stmt::kTryStmt: {
             line("try", ln, col, indent);
             block(s.try_stmt().try_block(), indent + 1);
-            // las ramas se prueban EN ORDEN y el filtro es opcional: sin
-            // 'type' la rama atrapa cualquier valor. El tipo se imprime
-            // porque es lo que decide cual gana.
+            // Las ramas se prueban en orden; sin 'type' la rama atrapa
+            // cualquier valor.
             for (const pb::CatchClause& arm : s.try_stmt().catches()) {
                 const std::string filter =
                     arm.has_type() ? format_type(arm.type()) + " " : std::string();
@@ -453,13 +436,10 @@ void Printer::stmt(const pb::Stmt& s, int indent) {
             break;
         }
         case pb::Stmt::NODE_NOT_SET:
-            // Sin caso puesto: el productor escribio un tag que este lector no
-            // conoce y protobuf lo dejo en los campos desconocidos. Se ANOTA
-            // con su posicion en vez de saltarse. El caso contrario —un caso
-            // NUEVO del oneof— no llega hasta aqui: sin 'default', anadirlo al
-            // esquema rompe la compilacion de este switch, que es la
-            // exhaustividad verificable por el compilador que promete
-            // PROTOBUF_BRIDGE.md.
+            // Sin caso puesto: un tag que este lector no conoce, que protobuf
+            // deja en los campos desconocidos; se anota con su posicion. Un
+            // caso nuevo del oneof no llega aqui: sin 'default', anadirlo al
+            // esquema rompe la compilacion de este switch.
             unknown("Stmt", "", ln, col);
             line("<vacio>", ln, col, indent);
             break;
@@ -512,10 +492,8 @@ void Printer::decl(const pb::Decl& d) {
                 if (i != 0) items += ", ";
                 const pb::EnumItem& item = d.enum_decl().items(i);
                 items += item.name();
-                // Una variante con PAYLOAD no es un entero sino un
-                // constructor que se invoca. Sin sus tipos, las dos formas
-                // del enum se leen igual — que es justo lo que el esquema
-                // evita.
+                // Una variante con payload es un constructor, no un entero:
+                // se escriben sus tipos.
                 if (item.payload_type_ids_size() > 0) {
                     items += "(";
                     for (int j = 0; j < item.payload_type_ids_size(); ++j) {
@@ -631,7 +609,7 @@ void Printer::run() {
     }
     out_ << "\n\n";
 
-    // el POOL de tipos, que es lo que hace legible todo lo de abajo
+    // El pool de tipos.
     if (module_.types_size() > 1) {
         out_ << "types\n";
         for (std::size_t i = 1; i < types_.size(); ++i) {
@@ -677,9 +655,8 @@ void Printer::run() {
 
 namespace {
 
-// Un tipo funcion ENVUELTO se escribe entre parentesis: un sufijo tras
-// 'fn(int) -> int' se pegaria al retorno ('(fn(int) -> int)?' no es
-// 'fn(int) -> int?'). Espejo de 'pretty._wrapped'.
+// Un tipo funcion envuelto va entre parentesis: '(fn(int) -> int)?' no es
+// 'fn(int) -> int?'. Espejo de 'pretty._wrapped'.
 std::string wrapped_type(const pb::Type& type) {
     const std::string text = format_type(type);
     return is_function_type(type) ? "(" + text + ")" : text;
@@ -688,9 +665,8 @@ std::string wrapped_type(const pb::Type& type) {
 }  // namespace
 
 std::string format_type(const pb::Type& type) {
-    // 'fn(A) -> R': 'args' son los parametros e 'inner' el retorno (ver
-    // hir.proto). Va antes del switch porque el kind se nombra por su numero
-    // (ver 'kFunctionTypeKind' en loader.hpp).
+    // 'fn(A) -> R' ('args' = parametros, 'inner' = retorno). Va antes del
+    // switch porque el kind se nombra por su numero ('kFunctionTypeKind').
     if (is_function_type(type)) {
         std::string params;
         for (int i = 0; i < type.args_size(); ++i) {
@@ -705,7 +681,7 @@ std::string format_type(const pb::Type& type) {
         case pb::NULLABLE:
             return wrapped_type(type.inner()) + "?";
         case pb::ERROR:
-            // 'error' sola (sin inner) es un tipo legitimo: solo error.
+            // 'error' sola (sin inner) es un tipo legitimo.
             return type.has_inner() ? "error " + wrapped_type(type.inner()) : "error";
         case pb::NOMINAL: {
             if (type.args_size() == 0) return type.name();
@@ -725,11 +701,8 @@ std::string format_type(const pb::Type& type) {
 
 std::string type_key(const pb::Type& type) {
     // Espejo de 'runtime/interpreter/hook/dispatch.type_key': la identidad
-    // ESTRUCTURAL del tipo, no su notacion. Se indexa por esto y no por
-    // 'format_type' porque la notacion es para leer — dos tipos distintos con
-    // la misma notacion (un nominal que se llamara como un primitivo)
-    // colisionarian en el indice, y un indice no puede depender de que eso no
-    // pase nunca.
+    // estructural, no la notacion (dos tipos distintos pueden escribirse
+    // igual, p. ej. un nominal que se llame como un primitivo).
     std::string key = std::to_string(static_cast<int>(type.kind())) + ":" +
                       type.name() + ":" + (type.mut() ? "1" : "0") + ":(";
     if (type.has_inner()) key += type_key(type.inner());
@@ -760,9 +733,8 @@ std::vector<ExternBlock> collect_extern(const Image& image) {
                 decl.extern_block().requires_()});
         }
     };
-    // librerias primero y el main al final: el mismo orden en el que el
-    // interprete inicializa las unidades, para que dos backends que compilen
-    // esto no discrepen sobre que definicion vio antes el compilador de C++.
+    // Librerias primero y el main al final: el orden en que el interprete
+    // inicializa las unidades.
     for (const auto& unit : image.units()) recoger(*unit);
     recoger(image.main());
     return blocks;
@@ -789,11 +761,9 @@ bool write_extern_cpp(const std::vector<ExternBlock>& blocks, std::ostream& out,
     for (const ExternBlock& block : blocks) {
         out << "\n// unidad '" << (block.unit.empty() ? "<principal>" : block.unit)
             << "'\n";
-        // '#line N' numera la linea SIGUIENTE como N, y lo siguiente a la
-        // directiva es lo que queda de la linea del '#extern' (el lexer captura
-        // el salto que va tras la llave). Por eso la linea del propio bloque,
-        // sin sumar: asi el contenido cae en el numero que tiene en el .srcx,
-        // tanto si el bloque ocupa varias lineas como si cabe en una.
+        // '#line N' numera la linea SIGUIENTE como N, y lo que sigue a la
+        // directiva es el resto de la linea del '#extern' (el lexer captura el
+        // salto tras la llave): por eso la linea del bloque, sin sumar.
         out << "#line " << block.line << " \"" << block.source << "\"\n";
         out << block.raw;
         if (!block.raw.empty() && block.raw.back() != '\n') out << "\n";

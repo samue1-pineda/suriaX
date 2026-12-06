@@ -1,11 +1,7 @@
-"""e2e/llamadas_al_host — lo que el nicho necesitaba pedirle a la máquina.
-
-suriaX apunta a herramientas de línea de comandos que analizan código o
-texto. Escribiéndolas faltaba: leer la entrada estándar (usarlas en una
-tubería), borrar y renombrar archivos y saber cuándo cambiaron (un build,
-un almacén que se compacta), lanzar otro programa (un script de build) y el
-reloj. Aquí se prueban en el intérprete, que es el motor de referencia; la
-VM y el target web todavía no las tienen (ver ``stdlib/LLAMADAS_AL_HOST.md``).
+"""Llamadas al host para herramientas de línea de comandos: entrada estándar,
+borrar y renombrar archivos, fecha de modificación, lanzar otro programa y el
+reloj, probadas en el intérprete (la VM y el target web no las tienen; ver
+``stdlib/LLAMADAS_AL_HOST.md``).
 """
 
 from __future__ import annotations

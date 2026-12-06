@@ -20,31 +20,23 @@ class ExceptionsMixin:
         value = self.eval_expr(expr, frame)
         tipo = self._type_of(expr)
         if self._is_unknown(tipo):
-            # 'catch (e) { ...; throw e; }': el tipo de 'e' no se sabe al
-            # compilar, pero el valor LLEGÓ con uno. Se relanza con ese —como
-            # 'raise' en Python— para que un 'catch (T x)' de más arriba lo
-            # siga reconociendo. Antes se relanzaba como "error" y caía en la
-            # rama equivocada.
+            # 'throw e;' en un 'catch (e)' relanza con el tipo con que llegó
             if expr.WhichOneof("node") == "identifier":
                 tipo = frame.lanzado(expr.identifier.name) or tipo
         if expr.WhichOneof("node") not in self._NEW_KINDS and \
                 expr.WhichOneof("node") != "move_expr":
-            # lo lanzado lo recibe el 'catch' por VALOR, como un 'return': una
-            # copia. Sin ella 'throw g;' le daba al 'catch' la global misma.
+            # el 'catch' recibe una copia, como un 'return'
             value = copy_on_bind(value)
         if self._user_call is not None and self._is_stdlib(self.unit):
             raise self._thrown_at_user_call(value, tipo)
         raise Thrown(value, ln=stmt.ln, col=stmt.col, tipo=tipo)
 
     def _thrown_at_user_call(self, value, tipo) -> "Thrown":
-        """Un ``throw`` de la STDLIB, situado en la llamada del programa que
-        entro en ella (H03): la linea de ``vector.libsrx`` no le dice nada a
-        quien llamo a ``v.get(9)``, y sin atrapar el error tiene que nombrar
-        SU linea. Si lo lanzado es una excepcion con posicion
-        (``linea``/``columna``) que la libreria dejo en 0 porque no la conoce
-        (``IndiceFueraDeRango`` de ``Vector``), se rellena con la misma. Una
-        posicion distinta de 0 ya la puso quien la sabia (un ``catch`` que
-        relanza): no se toca."""
+        """Un ``throw`` de la stdlib, situado en la llamada del programa que entró en ella.
+
+        Una excepción con ``linea``/``columna`` en 0 recibe esa misma posición;
+        una distinta de 0 no se toca.
+        """
         caller, ln, col = self._user_call
         if isinstance(value, StructValue):
             line = value.fields.get("linea")
@@ -85,25 +77,21 @@ class ExceptionsMixin:
         if not node.HasField("finally_block"):
             self._try_catch(stmt, frame)
             return
-        # 'finally': corre al salir por CUALQUIER camino. Los errores
-        # fatales (RTxxx que no son del programa) no lo corren: terminan el
-        # programa, como un proceso que muere.
+        # 'finally' corre al salir por cualquier camino, salvo un RT: ese
+        # termina el programa
         try:
             self._try_catch(stmt, frame)
         except (Thrown, ExcepcionDelPrograma) as en_vuelo:
             self._run_finally(stmt, frame, en_vuelo)
             raise
         except (_Return, _Break, _Continue, ExpectFallido):
-            # un 'expect' fallido sale como un salto: no lo atrapa nadie,
-            # pero el 'finally' corre
+            # un 'expect' fallido no lo atrapa nadie, pero el 'finally' corre
             self._run_finally(stmt, frame, None)
             raise
         self._run_finally(stmt, frame, None)
 
     def _run_finally(self, stmt, frame: Frame, en_vuelo) -> None:
-        """El bloque ``finally``. Si lanza mientras ``en_vuelo`` ya viajaba,
-        el programa termina con RT022: el ``catch`` de afuera solo puede
-        recibir una excepcion, y la primera se perderia sin rastro."""
+        """El bloque ``finally``; si lanza mientras ``en_vuelo`` ya viajaba, RT022."""
         bloque = stmt.try_stmt.finally_block
         if en_vuelo is None:
             self._exec_block(bloque, Frame(parent=frame))
@@ -127,8 +115,7 @@ class ExceptionsMixin:
 
     def _try_catch(self, stmt, frame: Frame) -> None:
         node = stmt.try_stmt
-        # el depurador cuenta los 'try' que pueden atrapar algo: asi sabe,
-        # cuando se lanza un error, si alguien lo espera.
+        # el depurador cuenta los 'try' para saber si alguien espera un error
         vigila = self.depurador is not None and len(node.catches) > 0
         try:
             if vigila:
@@ -139,16 +126,14 @@ class ExceptionsMixin:
                 if vigila:
                     self.depurador.sale_try()
         except (Thrown, ExcepcionDelPrograma) as fallo:
-            # una excepcion del runtime (EXCxxx) entra por las MISMAS ramas
-            # que un 'throw': se convierte aqui, en el unico sitio que sabe
-            # que alguien quiere atraparla. Si ninguna rama la acepta, el
-            # 'raise' de abajo relanza la ORIGINAL y conserva su codigo.
+            # una EXCxxx entra por las mismas ramas que un 'throw'; si ninguna
+            # la acepta, se relanza la original con su código
             thrown = fallo if isinstance(fallo, Thrown) \
                 else self._as_thrown(fallo)
             for rama in node.catches:
                 if not self._catches(rama, thrown):
                     continue
-                # el binding de la rama vive SOLO en el scope de su bloque
+                # el binding vive solo en el scope de la rama
                 catch_frame = Frame(parent=frame)
                 catch_frame.define(rama.name,
                                    Cell(thrown.value, name=rama.name))
@@ -159,18 +144,12 @@ class ExceptionsMixin:
                               f"{stmt.ln}:{stmt.col}")
                 self._exec_block(rama.block, catch_frame)
                 return
-            # ninguna rama sabe manejarlo: sigue propagandose. Es lo que hace
-            # util filtrar por tipo — un 'catch' que no entiende el fallo no
-            # se lo queda.
+            # ninguna rama lo acepta: sigue propagándose
             raise
 
     @staticmethod
     def _as_thrown(fallo: ExcepcionDelPrograma) -> "Thrown":
-        """La excepcion del runtime como el valor que la libreria
-        ``excepciones`` declara: ``excepciones.DivisionPorCero{mensaje,
-        linea, columna}``. La clave de tipo es la CANONICA (la del export de
-        la libreria), la misma que el HIR escribe en un ``catch
-        (exc.DivisionPorCero e)`` aunque el import use otro alias."""
+        """La excepción del runtime como ``excepciones.<Tipo>{mensaje, linea, columna}``, con su clave canónica."""
         global _NOMINAL_KIND
         if _NOMINAL_KIND is None:
             from compiler.hir.stubs import load_hir_pb2
@@ -188,19 +167,9 @@ class ExceptionsMixin:
     def _catches(self, rama, thrown: "Thrown") -> bool:
         """¿La rama ``catch`` acepta lo que se lanzó?
 
-        Sin tipo declarado, cualquiera. Con tipo, se compara el tipo ESTATICO
-        del valor lanzado —el que la Semántica anotó en la expresión del
-        ``throw`` y viaja en el HIR— con el de la rama, entero y canónico. Es
-        lo que hace la VM de C++ (una etiqueta por tipo).
-
-        Antes se miraba el VALOR en ejecución, y eso confundía dos cosas: un
-        ``char`` es aquí una cadena de longitud 1, así que ``catch (str s)``
-        atrapaba un ``char`` y ``catch (char c)`` atrapaba ``"y"``; y un tipo
-        nominal se comparaba por su nombre CORTO, así que ``catch (b.Error e)``
-        atrapaba un ``a.Error`` de otra librería.
-
-        Si el HIR no trae el tipo (``type_id`` 0), queda la prueba dinámica
-        de antes como respaldo.
+        Sin tipo, cualquiera; con tipo, se compara el tipo estático del valor
+        lanzado con el de la rama, entero y canónico, como la VM. Si el HIR no
+        trae el tipo, queda la prueba dinámica (:meth:`_is_of_type`).
         """
         if not rama.HasField("type"):
             return True
@@ -210,12 +179,7 @@ class ExceptionsMixin:
         return self._is_of_type(thrown.value, rama.type)
 
     def _is_of_type(self, valor: Any, tipo) -> bool:
-        """¿``valor`` es del tipo ``tipo``? (prueba DINAMICA, solo para catch)
-
-        Es la unica parte del intérprete que pregunta el tipo de un valor: en
-        todo lo demas el frontend ya decidió. Aqui no puede, porque lo que
-        lanzo el ``throw`` se sabe en ejecucion.
-        """
+        """¿``valor`` es del tipo ``tipo``? Prueba dinámica, solo para un ``catch`` sin tipo en el HIR."""
         kind = tipo.kind
         if kind == _TK_NOMINAL:
             nombre = tipo.name.rsplit(".", 1)[-1]

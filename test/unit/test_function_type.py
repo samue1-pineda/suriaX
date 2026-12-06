@@ -1,11 +1,8 @@
-"""unit/tipo_funcion — el tipo ``fn(A, B) -> R``: sintaxis, servicio de tipos
-y su forma en el HIR.
+"""El tipo ``fn(A, B) -> R``: sintaxis, servicio de tipos y su forma en el HIR.
 
-El HIR es lo que leen los demás consumidores (la VM, el target web): su forma
-se fija aquí con precisión, porque es el contrato sobre el que se construyen
-los lectores. Un tipo función es ``TypeKind.FUNCTION`` (13; ``FUNCTION_TYPE`` en el ``.proto``) con los
-PARÁMETROS en ``args`` y el RETORNO en ``inner``; ``Tipo.metodo`` es un
-``MemberAccess`` cuyo ``obj`` lleva el tipo ``META``.
+En el HIR un tipo función es ``TypeKind.FUNCTION`` (13; ``FUNCTION_TYPE`` en
+el ``.proto``) con los parámetros en ``args`` y el retorno en ``inner``;
+``Tipo.metodo`` es un ``MemberAccess`` cuyo ``obj`` lleva el tipo ``META``.
 """
 
 from __future__ import annotations
@@ -195,7 +192,7 @@ def test_a_method_value_is_a_member_with_meta_obj():
 
 
 def test_a_program_without_function_values_does_not_use_the_new_kind():
-    """Cambio aditivo: lo que ya existía no cambia ni un byte por esto."""
+    """Cambio aditivo: un programa sin valores función no cambia ni un byte."""
     from compiler.hir.stubs import load_hir_pb2
     pb = load_hir_pb2()
     module = _module("fn doble(int x) -> int { return x * 2; }\n"

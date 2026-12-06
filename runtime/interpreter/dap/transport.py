@@ -9,9 +9,6 @@ from typing import Optional
 class TransportMixin:
     __slots__ = ()
 
-    # ------------------------------------------------------------------ #
-    # el cable
-    # ------------------------------------------------------------------ #
     def _read_message(self) -> Optional[dict]:
         largo = None
         while True:

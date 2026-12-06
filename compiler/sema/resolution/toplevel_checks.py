@@ -15,27 +15,18 @@ from .type_utils import _core
 
 def _no_narrower_type_in_signature(fn: ast.FunctionDecl,
                                    ctx: SemanticContext) -> None:
-    """AVISO (SEM049): una funcion de una LIBRERIA que se ve mas de lo que se
-    ve un tipo de su firma (``fn f() -> P`` con ``private struct P``).
-
-    Quien puede llamar a ``f`` no puede NOMBRAR ``P``: sin inferencia, ni
-    siquiera guardar el resultado en una variable (``var P x = lib.f();`` es
-    ``SEM011``); solo usarlo de paso (``lib.f().n``, ``lib.g(lib.f())``).
-    Es un AVISO y no un error, como el lint ``private_interfaces`` de Rust
-    (que fue el error E0446 hasta que se vio que rechazaba codigo correcto):
-    el programa es valido, y la API casi nunca es la que se queria. Solo en
-    una libreria: un programa no lo importa nadie."""
+    """Aviso SEM049: una función de librería más visible que un tipo de su
+    firma (``fn f() -> P`` con ``private struct P``)."""
     if not (ctx.unit or (ctx.source_path or "").endswith(".libsrx")):
         return
     if fn.specifier in ("hook", "dunder") or fn.name.startswith("__"):
-        return      # un hook se despacha por su tipo, no se llama por nombre
+        return      # un hook no se llama por nombre
     rank = _VISIBILITY_RANK.get(fn.visibility, 2)
     if rank == 0:
         return
     firma = [(f"el parametro '{p.name}'", p.restype) for p in fn.params]
     firma.append(("el retorno", fn.return_restype))
-    # los parametros de tipo ('T') se registran como tipos 'internal' (ver
-    # collect), pero no son tipos de la firma: el consumidor pone el suyo
+    # los parámetros de tipo son 'internal' pero el consumidor pone el suyo
     own_params = set(fn.type_params or ()) | set(
         getattr(fn, "impl_type_params", None) or ())
     for where, typ in firma:
@@ -63,8 +54,7 @@ def _no_narrower_type_in_signature(fn: ast.FunctionDecl,
 
 
 def _nominal_names(t: Optional[Type]):
-    """Los nombres nominales que aparecen en ``t`` (envoltorios, argumentos
-    de tipo, parametros y retorno de un tipo funcion incluidos)."""
+    """Los nombres nominales que aparecen en ``t``, a cualquier profundidad."""
     pending = [t]
     while pending:
         t = pending.pop()
@@ -78,14 +68,10 @@ def _nominal_names(t: Optional[Type]):
 
 def _no_global_before_declaration(stmt: ast.Statement, pending: dict,
                                   ctx: SemanticContext) -> None:
-    """``var int a = b + 1;`` con ``b`` declarada DESPUES: SEM045.
+    """SEM045: una sentencia de nivel superior nombra una global declarada después.
 
-    El nivel superior se ejecuta en el orden en que se escribe: al iniciar
-    ``a``, ``b`` todavia no tiene valor. Antes compilaba y era ``RT006`` al
-    ejecutar ("'b' no esta ligado"). Solo se mira el uso DIRECTO (el nombre
-    escrito en la sentencia de nivel superior): una funcion llamada desde ahi
-    que lee una global posterior sigue siendo ``RT006``, porque decidirlo
-    exige saber que camino toma la funcion al ejecutar."""
+    Solo el uso directo; a través de una función llamada sigue siendo ``RT006``.
+    """
     global_values = ctx.table.global_scope.values
     for node in _walk(stmt):
         if node.__class__ is not ast.Identifier:
@@ -112,9 +98,8 @@ def _no_global_before_declaration(stmt: ast.Statement, pending: dict,
 
 
 def _is_generic(fn: ast.FunctionDecl) -> bool:
-    """¿El cuerpo de ``fn`` habla de un parametro de tipo? Los suyos, los de
-    su ``@impl``, o los de un receptor generico (``__index__(Vector<T> ptr
-    self, ...)``)."""
+    """¿El cuerpo de ``fn`` habla de un parámetro de tipo (suyo, de su
+    ``@impl`` o de un receptor genérico)?"""
     if fn.type_params or getattr(fn, "impl_type_params", None):
         return True
     receptor = _core(fn.params[0].restype) if fn.params else None

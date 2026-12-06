@@ -10,9 +10,6 @@ from .channel import _THREAD_ID, _THREAD_NAME
 class InspectionMixin:
     __slots__ = ()
 
-    # ------------------------------------------------------------------ #
-    # mientras está detenido
-    # ------------------------------------------------------------------ #
     def _pide_threads(self, peticion, args) -> None:
         self._respond(peticion, {"threads": [{"id": _THREAD_ID, "name": _THREAD_NAME}]})
 

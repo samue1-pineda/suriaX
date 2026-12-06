@@ -1,13 +1,7 @@
-"""Entrega del ``.phir`` al intérprete, y cierre del reporte de depuración.
+"""Ejecución del ``.phir`` ya compilado (intérprete o VM) y cierre del reporte de ``--debug``.
 
-Compilar y ejecutar son dos cosas, y estaban en la misma función. Separarlas
-es lo que permite que ``suri run`` decida por su cuenta —compilar sin
-ejecutar, ejecutar un ``.phir`` ya compilado, o compilar y ejecutar con otro
-runtime— sin tocar el pipeline.
-
-El reporte de ``--debug`` se cierra AQUÍ y no en el pipeline por una razón
-concreta: incluye la traza de ejecución, que todavía no existe cuando la
-compilación termina.
+El reporte se cierra aquí y no en el pipeline porque incluye la traza de
+ejecución.
 """
 
 from __future__ import annotations
@@ -28,20 +22,13 @@ def execute(result: CompileResult, *,
             argumentos: Optional[list] = None,
             pruebas: bool = False,
             depurador=None) -> int:
-    """Ejecuta el ``.phir`` de ``result`` EN PROCESO y devuelve su código.
+    """Ejecuta el ``.phir`` de ``result`` en proceso y devuelve su código.
 
-    Con ``pruebas`` no corre ``main``: corre los bloques ``test`` (``--test``)
-    y devuelve 1 si alguno falla. Siempre en el intérprete: la VM todavía no
-    corre pruebas.
-
-    En proceso —sin subproceso ni reparseo— porque el HIR ya está en memoria
-    del lado del compilador y volver a leerlo solo añadiría latencia. Con
-    ``--debug`` la traza se ACUMULA en ``result.trace_events`` para el reporte
-    en vez de imprimirse.
-
-    Con ``depurador`` (``runtime.interpreter.depurador.Depurador``) el
-    programa corre en el intérprete y se detiene donde él diga: la VM no se
-    puede depurar todavía.
+    Con ``pruebas`` corre los bloques ``test`` (``--test``) en vez de ``main``
+    y devuelve 1 si alguno falla. Con ``--debug`` la traza se acumula en
+    ``result.trace_events``. Con ``depurador`` corre en el intérprete y se
+    detiene donde él diga. Un fallo que no es del programa se lanza como
+    ``InternalCompilerError``.
     """
     reporter = reporter or SilentReporter()
     if not result.should_run or result.phir_path is None:
@@ -75,11 +62,10 @@ def execute(result: CompileResult, *,
         fase = "ligado de #extern cpp"
         _ligar_extern_cpp(image, result, reporter)
         fase = "interprete"
-        # los errores DEL PROGRAMA (RTxxx, throw sin capturar) los atrapa
-        # 'interp.run' y devuelve 70; lo que llegue aquí es del compilador.
+        # los errores del programa (RTxxx, throw sin capturar) los atrapa
+        # 'interp.run' (devuelve 70): lo que llegue aquí es del compilador
         if depurador is not None:
-            # quien compilo sabe cual es el fuente del programa: un punto de
-            # parada se pone sobre ese archivo, no sobre el .phir.
+            # los puntos de parada van sobre el fuente, no sobre el .phir
             depurador.fija_ruta(image.main, result.path)
         if pruebas:
             exit_code = interp.run_tests(image, {"interpreter": icfg},
@@ -89,10 +75,8 @@ def execute(result: CompileResult, *,
                                    events=result.trace_events,
                                    depurador=depurador)
     except Exception as exc:  # noqa: BLE001 - se reporta como ICE, nunca se traga
-        # Incluye HIRLoadError: el .phir lo acaba de escribir el propio
-        # compilador, así que si su lector lo rechaza el fallo es del emisor
-        # o del lector — no una "dependencia faltante" (exit 3), que es lo
-        # que se decía antes.
+        # incluye HIRLoadError: el .phir lo acaba de escribir el compilador,
+        # así que si se rechaza el fallo es del emisor o del lector
         raise InternalCompilerError.desde(exc, phase=fase,
                                           file=result.path) from exc
     result.times["interprete"] = time.perf_counter() - t
@@ -120,15 +104,13 @@ def _en_la_vm(result: CompileResult, reporter: Reporter,
               argumentos: Optional[list]) -> Optional[int]:
     """Ejecuta el ``.phir`` en la VM (``suriax-hir``) y devuelve su codigo.
 
-    ``None`` = no se pudo, y se interpreta: la VM no esta construida o el
-    MIR no cubre el programa. Se AVISA siempre —ejecutar en otro motor del
-    que se pidio no puede pasar en silencio—; la semantica es la misma, y es
-    lo que comprueba el diferencial.
+    ``None`` si no se pudo (la VM no está construida o el MIR no cubre el
+    programa) y hay que interpretar; siempre se avisa.
     """
     import subprocess
 
-    # los hooks de las extensiones del proyecto (HTIMS) los implementa Python:
-    # solo el interprete puede llamarlos
+    # los hooks de las extensiones (HTIMS) los implementa Python: solo el
+    # intérprete puede llamarlos
     extensiones = result.config.get("_extensions")
     if extensiones is not None and (extensiones.modules or extensiones.hooks):
         reporter.info("el proyecto declara extensiones (HTIMS): las ejecuta el "
@@ -149,8 +131,7 @@ def _en_la_vm(result: CompileResult, reporter: Reporter,
         reporter.warn(f"la VM no cubre este programa ({motivo}): se ejecuta en "
                       "el interprete")
         return None
-    # lo que el compilador ya escribio sale ANTES que lo del programa: la VM
-    # escribe directo en el descriptor, sin pasar por el buffer de Python
+    # vacía lo ya escrito: la VM escribe directo en el descriptor
     import sys
     sys.stdout.flush()
     sys.stderr.flush()
@@ -167,13 +148,9 @@ def _en_la_vm(result: CompileResult, reporter: Reporter,
 def _ligar_extern_cpp(image, result: CompileResult, reporter: Reporter) -> None:
     """Compila los ``#extern cpp`` del programa y liga sus prototipos.
 
-    Va AQUÍ y no en el pipeline porque es parte de preparar la EJECUCIÓN, no
-    de compilar: un programa que solo emite su HIR no necesita que exista un
-    compilador de C++ en la máquina.
-
-    Un fallo se avisa y no detiene: quizá los prototipos los cumpla el host
-    en Python, y si de verdad falta uno el intérprete lo dirá al llamarlo,
-    con el nombre y la posición — que es mejor diagnóstico que este.
+    Es parte de preparar la ejecución: emitir el HIR no exige un compilador
+    de C++. Un fallo se avisa y no detiene (si falta un prototipo, el
+    intérprete lo dirá al llamarlo, con su posición).
     """
     from runtime import extern_cpp
 

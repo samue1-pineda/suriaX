@@ -1,3 +1,5 @@
+"""Errores de construcción y validación del AST (``AST0xx``)."""
+
 from __future__ import annotations
 
 from typing import Any, Optional
@@ -115,7 +117,7 @@ class InvalidReturnTypeError(ASTError):
         super().__init__(message, code="AST012", **kwargs)
 
 
-# Alias de compatibilidad.
+# alias camelCase
 invalidASTNode = InvalidASTNodeError
 missingASTNode = MissingASTNodeError
 unexpectedASTStucture = UnexpectedASTStructureError

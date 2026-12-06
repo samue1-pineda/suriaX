@@ -1,19 +1,9 @@
-"""backend/backend_cpp: lambdas (``LambdaExpr``, campo 27 del ``oneof`` de
-``Expr``) y ``print(x)`` de un primitivo.
+"""Lambdas (``LambdaExpr``) y ``print(x)`` de un primitivo en el backend C++.
 
-Hoy las dos cosas solo las ejecuta el intérprete. La VM las RECHAZA al bajar
-a MIR, con su posición y un código estable, y nunca ejecuta otra cosa:
-
-- una lambda, con ``VM004`` (antes que ``VM001``: su tipo es un
-  ``fn(A) -> R``, pero lo que falta es también el marco que lee);
-- ``print(5)``, con ``VM005`` (antes salía sin código: "el único nativo que
-  baja al MIR es 'len' de una cadena").
-
-Las VISTAS (``--pretty``, ``--summary``, ``--verify``) leen la lambda —su
-firma en la línea, su cuerpo debajo con lo que lee— byte-idénticas a las de
-Python, que es lo que exige el diferencial entre consumidores.
-
-Lo compartido está en ``backend_cpp_support.py``.
+La VM las rechaza al bajar a MIR, con su posición: una lambda con ``VM004``
+(antes que ``VM001``: lo que falta es también el marco que lee) y
+``print(5)`` con ``VM005``. Las vistas leen la lambda, idénticas a las de
+Python.
 """
 
 import os

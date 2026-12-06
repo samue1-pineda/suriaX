@@ -98,8 +98,7 @@ def test_los_privados_y_pycache_no_se_escanean():
 
 
 def test_la_lista_del_yaml_funciona_sin_manifiesto():
-    """'o se configura a mano': un proyecto puede declarar extensiones sin
-    escribir un extends.srcx."""
+    """Un proyecto puede declarar extensiones sin escribir un extends.srcx."""
     with _Project({"plugins/physics.py": _PHYSICS}) as proj:
         extensions, errors = htims.build(
             proj.root, config_entries=[{"path": "plugins/physics.py"}])

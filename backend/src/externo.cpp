@@ -1,3 +1,4 @@
+// '#extern cpp' en la VM: construir, cargar y llamar el C++ del programa.
 #include "mir/externo.hpp"
 
 #include <algorithm>
@@ -28,7 +29,7 @@ namespace suriax::mir {
 namespace fs = std::filesystem;
 
 namespace {
-// una ruta en UTF-8 -> path ('u8path' es obsoleto en C++20)
+// Una ruta en UTF-8 -> path ('u8path' es obsoleto en C++20).
 fs::path ruta_utf8(const std::string& s) {
     return fs::path(std::u8string(s.begin(), s.end()));
 }
@@ -53,7 +54,7 @@ bool Externo::cargar(const std::string& ruta, std::string& error) {
     if (m == nullptr) {
         const DWORD codigo = GetLastError();
         error = "no se pudo cargar '" + ruta + "' (error " + std::to_string(codigo) + ")";
-        // ERROR_BAD_EXE_FORMAT: la biblioteca es de otra arquitectura
+        // ERROR_BAD_EXE_FORMAT: la biblioteca es de otra arquitectura.
         if (codigo == 193) {
             error += ": es de otra arquitectura que la VM (una de 32 bits en una VM de "
                      "64?); compila con -m64 (SURIAX_CPP_FLAGS)";
@@ -93,8 +94,8 @@ std::vector<Externo::Funcion> ligar_externo(
     std::vector<Externo::Funcion> tabla(program.hosts.size(), nullptr);
     for (std::size_t i = 0; i < program.hosts.size(); ++i) {
         const std::string& nombre = program.hosts[i];
-        // la biblioteca no lo exporta: puede ser una primitiva de la VM
-        // ('__write__'), asi que no es un error de nadie
+        // La biblioteca no lo exporta: puede ser una primitiva de la VM
+        // ('__write__').
         Externo::Funcion f = externo.simbolo(nombre);
         if (f == nullptr) continue;
         const Firma* firma = i < program.firmas_host.size() ? &program.firmas_host[i] : nullptr;
@@ -123,15 +124,11 @@ std::vector<Externo::Funcion> ligar_externo(
 
 namespace {
 
-// Arma la llamada tipada de a un parametro por vez: cada uno es un entero de
-// 64 bits o un double, asi que para n parametros hay 2^n firmas y con el tope
-// de 6 son 127 por tipo de retorno, todas generadas al compilar. Es lo que
-// hace libffi en general, reducido a lo que la frontera admite.
-//
-// Llamar por un puntero a funcion de otro tipo que el declarado no esta
-// definido por el estandar de C++; lo que lo hace correcto es la ABI (ver
-// 'kMaxParamsExterno'): un 'bool' o un 'uint32_t' viajan en el mismo
-// registro que un entero de 64 bits, y quien los recibe mira solo su parte.
+// Arma la llamada tipada un parametro por vez: cada uno es un entero de 64
+// bits o un double, asi que con el tope de 6 hay 127 firmas por tipo de
+// retorno, generadas al compilar. Llamar por un puntero a funcion de otro
+// tipo no esta definido por el estandar; lo hace correcto la ABI (ver
+// 'kMaxParamsExterno').
 template <typename R, typename... A>
 R invocar(Externo::Funcion f, const Crudo* args, std::size_t n, A... hechos) {
     if constexpr (sizeof...(A) < kMaxParamsExterno) {
@@ -154,8 +151,8 @@ Value llamar_externo(Externo::Funcion f, Abi retorno, const std::vector<Crudo>& 
     switch (retorno) {
         case Abi::Entero: v.i = invocar<std::int64_t>(f, a, n); break;
         case Abi::Flotante: v.f = invocar<double>(f, a, n); break;
-        // el retorno SI se lee con su tipo: de un 'bool' solo vale el byte
-        // bajo del registro, el resto es basura
+        // El retorno si se lee con su tipo: de un 'bool' solo vale el byte
+        // bajo del registro.
         case Abi::Logico: v.i = invocar<bool>(f, a, n) ? 1 : 0; break;
         case Abi::Caracter: v.i = static_cast<std::int64_t>(invocar<std::uint32_t>(f, a, n)); break;
         case Abi::Byte: v.i = static_cast<std::int64_t>(invocar<std::uint8_t>(f, a, n)); break;
@@ -210,7 +207,7 @@ std::vector<std::string> definidos_coff(const std::string& c) {
         }
         const std::uint8_t clase = static_cast<std::uint8_t>(c[base + tam - 2]);
         const std::uint8_t aux = static_cast<std::uint8_t>(c[base + tam - 1]);
-        // EXTERNO (clase 2) y DEFINIDO (con seccion)
+        // Externo (clase 2) y definido (con seccion).
         if (clase == 2 && seccion > 0) {
             std::string nombre;
             std::uint32_t ceros = 0;
@@ -228,7 +225,7 @@ std::vector<std::string> definidos_coff(const std::string& c) {
                 const std::size_t fin = nombre.find('\0');
                 if (fin != std::string::npos) nombre.resize(fin);
             }
-            // en 32 bits el nombre de C lleva un '_' delante
+            // En 32 bits el nombre de C lleva un '_' delante.
             if (maquina == 0x14C && !nombre.empty() && nombre[0] == '_') nombre.erase(0, 1);
             if (!nombre.empty()) salida.push_back(nombre);
         }
@@ -300,7 +297,7 @@ std::string comillas(const std::string& s) { return "\"" + s + "\""; }
 int ejecutar(const std::string& orden, const fs::path& registro) {
     std::string completa = orden + " > " + comillas(registro.string()) + " 2>&1";
 #ifdef _WIN32
-    // cmd /c quita las comillas de los extremos: se envuelve todo una vez mas
+    // cmd /c quita las comillas de los extremos: se envuelve todo una vez mas.
     completa = "\"" + completa + "\"";
 #endif
     return std::system(completa.c_str());
@@ -330,8 +327,8 @@ ReporteExterno construir_externo(const hir::Image& image, const std::string& car
     if (bloques.empty()) return r;
     r.hubo_bloques = true;
 
-    // las banderas: primero las que traen los bloques, despues las de esta
-    // maquina (la ultima palabra la tiene quien compila)
+    // Primero las banderas de los bloques, despues las de esta maquina (la
+    // ultima palabra la tiene quien compila).
     std::vector<std::string> banderas;
     for (const hir::ExternBlock& b : bloques) {
         for (const std::string& f : b.banderas) {
@@ -355,8 +352,8 @@ ReporteExterno construir_externo(const hir::Image& image, const std::string& car
     fs::create_directories(dir, ec);
     const fs::path registro = dir / "extern_cpp_vm.log";
 
-    // para que maquina produce: con la ABI de MSVC hay que exportar a mano,
-    // y un clang de Windows produce 32 bits si nadie dice otra cosa
+    // Para que maquina produce: con la ABI de MSVC hay que exportar a mano, y
+    // un clang de Windows produce 32 bits si nadie dice otra cosa.
     std::string objetivo;
     if (ejecutar(comillas(cxx) + " -dumpmachine", registro) == 0) {
         objetivo = leer_archivo(registro);
@@ -372,8 +369,8 @@ ReporteExterno construir_externo(const hir::Image& image, const std::string& car
     if (!explicito && de_32 && sizeof(void*) == 8) banderas.insert(banderas.begin(), "-m64");
     const bool msvc = objetivo.find("msvc") != std::string::npos;
 
-    // la unidad de traduccion, con el compilador y las banderas en su
-    // cabecera: cambiarlas cambia el archivo, y la cache se invalida sola
+    // La unidad de traduccion lleva el compilador y las banderas en su
+    // cabecera: cambiarlas cambia el archivo e invalida la cache.
     std::ostringstream fuente;
     fuente << "// compilador: " << cxx << "\n// banderas:";
     for (const std::string& f : banderas) fuente << ' ' << f;
@@ -406,9 +403,9 @@ ReporteExterno construir_externo(const hir::Image& image, const std::string& car
     const std::string estandar = " -std=c++" SURIAX_CXX_ESTANDAR;
     int codigo = 0;
     if (msvc) {
-        // primero el objeto, para saber que define; despues la DLL exportando
-        // justo los prototipos que existen ('/EXPORT' de uno que no existe
-        // rompe el enlazado)
+        // Primero el objeto, para saber que define; despues la DLL exportando
+        // solo los prototipos que existen ('/EXPORT' de uno que no existe
+        // rompe el enlazado).
         const fs::path obj = dir / "extern_cpp_vm.obj";
         codigo = ejecutar(comillas(cxx) + " -c" + estandar + " -O1 " + comillas(cpp.string()) +
                               " -o " + comillas(obj.string()) + resto,
@@ -436,7 +433,7 @@ ReporteExterno construir_externo(const hir::Image& image, const std::string& car
                           registro);
     }
     if (codigo != 0) {
-        // el fuente queda: la proxima vez se reintenta
+        // El fuente queda: la proxima vez se reintenta.
         fs::remove(lib, ec);
         r.error = "el bloque '#extern cpp' no compila:\n" + leer_archivo(registro);
         return r;

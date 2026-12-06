@@ -57,7 +57,7 @@ bool Shapes::is_owned(const pb::Type& t) const {
             if (d.estructura != nullptr) return true;
             return d.enumeracion != nullptr && is_sum(*d.enumeracion);
         }
-        // la celda de un 'int?' es suya: se copia y se libera con el
+        // La celda de un 'int?' es suya: se copia y se libera con el.
         case pb::NULLABLE:
             return t.has_inner() && (is_scalar(t.inner()) || is_owned(t.inner()));
         case pb::ERROR:
@@ -68,9 +68,9 @@ bool Shapes::is_owned(const pb::Type& t) const {
 }
 
 std::int32_t Shapes::shape(const pb::Type& t) {
-    // la CELDA de un 'int?': un objeto de un campo sin nada propio. Tiene
-    // forma para que un bloque de ellas ('Vector<int?>') sepa que sus
-    // celdas son objetos, y para que '--memoria' diga de que son.
+    // La celda de un 'int?': un objeto de un campo sin nada propio. Tiene
+    // forma para que un bloque de ellas ('Vector<int?>') sepa que sus celdas
+    // son objetos, y para que '--memoria' diga de que son.
     if (is_box(t)) {
         const std::string clave = hir::type_key(t);
         const auto hecha = memo_.find(clave);
@@ -93,8 +93,8 @@ std::int32_t Shapes::shape(const pb::Type& t) {
         (d.enumeracion == nullptr || !is_sum(*d.enumeracion))) {
         return -1;
     }
-    // se reserva el indice ANTES de mirar los campos: un tipo puede
-    // nombrarse a si mismo a traves de un nullable
+    // El indice se reserva antes de mirar los campos: un tipo puede
+    // nombrarse a si mismo a traves de un nullable.
     const auto id = static_cast<std::int32_t>(program_.layouts.size());
     memo_.emplace(clave, id);
     program_.layouts.push_back(Layout{hir::format_type(t), d.enumeracion != nullptr, {}, {}, {}, {}, {}});
@@ -110,7 +110,7 @@ std::int32_t Shapes::shape(const pb::Type& t) {
         propios.emplace_back();
         bloques.emplace_back();
         {
-            // los nombres y modos de 'ToStr' de sus campos, para escribirlo
+            // Los nombres y modos de 'ToStr' de sus campos, para escribirlo.
             std::vector<std::string> names;
             std::vector<std::int32_t> modos;
             for (int i = 0; i < st.fields_size(); ++i) {
@@ -145,8 +145,8 @@ std::int32_t Shapes::shape(const pb::Type& t) {
             forma_enum.textos.emplace_back();
             for (int k = 0; k < it.payload_type_ids_size(); ++k) {
                 const pb::Type* p = type_in(*d.modulo, it.payload_type_ids(k));
-                // se lee otra vez: 'shape()' de un payload puede crecer
-                // el vector de formas
+                // Se lee otra vez: 'shape()' de un payload puede crecer el
+                // vector de formas.
                 program_.layouts[static_cast<std::size_t>(id)].textos.back().push_back(
                     p == nullptr ? -1 : text_mode(*p));
                 if (p == nullptr) continue;
@@ -180,7 +180,7 @@ int Shapes::text_mode(const pb::Type& t) {
         case pb::STR: return 4;
         case pb::NOMINAL: {
             const Declaration d = declaration(t.name());
-            // un struct se escribe con sus campos (su forma los nombra)
+            // Un struct se escribe con sus campos (su forma los nombra).
             if (d.estructura != nullptr) return 7;
             if (d.enumeracion == nullptr) return -1;
             if (is_sum(*d.enumeracion)) return 5;
@@ -189,9 +189,9 @@ int Shapes::text_mode(const pb::Type& t) {
         case pb::NULLABLE: {
             if (!t.has_inner()) return -1;
             const int dentro = text_mode(t.inner());
-            // null es -1: un escalar viaja en su celda, una cadena o un
-            // enum suma ya son un indice o un handle, y un enum sin
-            // payload es un entero que (salvo que declare -1) no lo vale
+            // null es -1: un escalar viaja en su celda, una cadena o un enum
+            // suma son un indice o un handle, y un enum sin payload es un
+            // entero que (salvo que declare -1) no lo vale.
             return dentro < 0 ? -1 : dentro | static_cast<int>(kTextoNulable);
         }
         case pb::ERROR: return t.has_inner() ? text_mode(t.inner()) : -1;

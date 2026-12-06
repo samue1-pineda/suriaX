@@ -1,23 +1,4 @@
-"""Modelo de valores en runtime (secc. 5).
-
-Los primitivos se representan con nativos de Python (``int``/``float``/
-``bool``/``str``; ``char`` = ``str`` de 1 code point; ``null`` = ``None``):
-cero envoltura en el camino caliente. Solo lo que Python no trae se
-representa con clases propias (``__slots__``, comparación explícita):
-
- - :class:`FunctionValue` — una ``fn`` ligada a su unidad (sus globales).
- - :class:`Namespace` — un import ligado (``const IO = #import IO;``).
- - :class:`StructValue` — instancia de struct: campos como CELDAS (para
-   que ``&p.x`` y la escritura a través de punteros tengan destino real).
- - :class:`TypeValue` — un valor del metatipo ``type`` (``const type int8;``).
-
-Los punteros viven en :mod:`memory.pointer` (son instrucción de memoria,
-no un valor más).
-"""
-
-# Este paquete reemplaza al modulo values.py de un solo archivo:
-# cada responsabilidad vive en su propio archivo y aqui se reexporta todo,
-# asi que un 'import' de este paquete sigue funcionando igual.
+"""Modelo de valores en runtime: los primitivos son nativos de Python; lo demás, estas clases."""
 
 from __future__ import annotations
 

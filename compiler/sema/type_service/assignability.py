@@ -10,43 +10,28 @@ from .equality import _same_nominal, _same_type_impl, es_desconocido
 def is_assignable(target: Optional[Type], value: Optional[Type]) -> bool:
     """¿Un valor de tipo ``value`` puede asignarse a un binding ``target``?
 
-    Conservador: si alguno de los dos tipos NO se conoce (ver
-    :func:`es_desconocido`), se responde ``True`` — esta fase nunca rechaza un
-    programa por información que no tiene (cero falsos positivos, ver
-    ``ARQUITECTURA.md`` secc. 4.2).
-
-    HOY: identidad estructural estricta + unificación nominal por nombre-hoja
-    (``point.Point`` = ``Point``) + ``T`` asignable a ``T?``.
-    FUTURO (Fase 3): coerciones numéricas, genéricos, unificación fina.
+    Si alguno de los dos es desconocido (:func:`es_desconocido`) responde
+    ``True``. Aparte de la identidad, solo admite ``T`` -> ``T?``,
+    ``error T`` <-> ``T`` y ``ptr mutable T`` -> ``ptr T``.
     """
     if es_desconocido(target) or es_desconocido(value):
         return True
     if target == value or _same_nominal(target, value):
         return True
     if target.kind is TypeKind.FUNCTION:
-        # un valor funcion entra SOLO en su tipo exacto (ni varianza ni
-        # conversiones): 'fn(int) -> int' no es un 'fn(int) -> int?'. Lo que
-        # se compara es la identidad modulo calificacion de los nominales
-        # ('fn(a.Node)' y 'fn(Node)' dentro de 'a' son el mismo tipo).
+        # solo su tipo exacto: 'fn(int) -> int' no es un 'fn(int) -> int?'
         return _same_type_impl(target, value)
-    # T? = T y T? = U?  (envolver en nullable nunca pierde informacion). Se
-    # RECURRE al inner para que las coerciones internas compongan: un
-    # 'ptr mutable T' es asignable a 'ptr T?' (soltar mutabilidad DENTRO del
-    # nullable). 'null' lo cubre 'unify_literal_null', no esta rama.
+    # se recurre al inner para que compongan: 'ptr mutable T' -> 'ptr T?'
     if target.kind is TypeKind.NULLABLE:
         inner_value = value.inner if value.kind is TypeKind.NULLABLE else value
         return is_assignable(target.inner, inner_value)
-    # modelo de errores por EXCEPCIONES: 'error T' es transparente en la ruta
-    # de exito (el throw es control de flujo aparte). Un valor 'error T' se
-    # usa como T (lo que devuelve la funcion cuando NO lanza), y un T plano
-    # es un 'error T' valido (variante sin error). Se compara el nucleo.
+    # 'error T' es transparente en la ruta de éxito: el throw va aparte
     tv = value.inner if value.kind is TypeKind.ERROR else value
     tt = target.inner if target.kind is TypeKind.ERROR else target
     if (value.kind is TypeKind.ERROR or target.kind is TypeKind.ERROR) \
             and tv is not None and tt is not None and tv == tt:
         return True
-    # 'ptr mutable T' es asignable a 'ptr T': SOLTAR el permiso de escritura
-    # siempre es seguro (la direccion contraria nunca: ganaria permisos).
+    # soltar el permiso de escritura es seguro; ganarlo, nunca
     if (
         target.kind is TypeKind.POINTER and value.kind is TypeKind.POINTER
         and value.mut and not target.mut
@@ -58,9 +43,5 @@ def is_assignable(target: Optional[Type], value: Optional[Type]) -> bool:
 
 
 def unify_literal_null(target: Optional[Type]) -> bool:
-    """¿El literal ``null`` es asignable a ``target``?
-
-    HOY: ``null`` unifica con cualquier ``NullableType`` (y con lo
-    desconocido, por la misma regla conservadora de :func:`is_assignable`).
-    """
+    """¿El literal ``null`` es asignable a ``target`` (nullable o desconocido)?"""
     return target is None or target.kind is TypeKind.NULLABLE

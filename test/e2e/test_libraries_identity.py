@@ -1,8 +1,4 @@
-"""e2e/libraries: identidad de un tipo, el vector de la stdlib y la busqueda de la stdlib.
-
-Parte de ``test_libraries.py`` (partido por tema); lo compartido esta en
-``libraries_support.py``.
-"""
+"""Identidad de un tipo, el vector de la stdlib y la búsqueda de la stdlib."""
 
 import os
 import sys
@@ -18,12 +14,10 @@ from libraries_support import (  # noqa: E402
 # --------------------------------------------------------------------------- #
 # IDENTIDAD de un tipo: (unidad, nombre), no solo nombre
 # --------------------------------------------------------------------------- #
-# Los tipos siempre estuvieron separados por unidad para el checker, pero sus
-# HOOKS, conversiones y dunders se indexaban por el nombre a secas. Con dos
-# librerías declarando 'Node', el '__free__' que corría lo decidía el orden de
-# carga — en silencio, sin un diagnóstico. Que un lenguaje de PROPIEDAD
-# destruya con el destructor equivocado es el peor fallo posible del sistema
-# de módulos, y es el que estas pruebas fijan.
+# Los HOOKS, conversiones y dunders de un tipo se indexan por (unidad, nombre):
+# con dos librerías declarando 'Node', el '__free__' que corre no puede
+# depender del orden de carga. Destruir con el destructor equivocado es el
+# peor fallo posible del sistema de módulos.
 
 #: dos librerías independientes, cada una con SU 'Node' y SU '__len__'.
 _HOMONIMOS = {
@@ -75,12 +69,9 @@ def test_dos_tipos_homonimos_no_unifican_entre_si():
 
 
 def test_un_hook_sobre_un_tipo_de_otra_unidad_se_rechaza():
-    """Los hooks de un tipo viven con el tipo.
-
-    No es purismo: la tabla de despacho es una sola, así que dos librerías
-    colgándole un ``__free__`` al mismo tipo ajeno dejarían la elección al
-    orden de carga. Antes esto no fallaba — el hook se registraba bajo el
-    nombre calificado, nadie lo buscaba ahí, y no corría NUNCA."""
+    """Los hooks de un tipo viven con el tipo: la tabla de despacho es una
+    sola, y dos librerías colgándole un ``__free__`` al mismo tipo ajeno
+    dejarían la elección al orden de carga."""
     code, _out, err = run_project({
         "lib/a.libsrx": "public struct { int x; } P;\n#export as a\n",
         "lib/b.libsrx": ("#import a\n"
@@ -94,10 +85,8 @@ def test_un_hook_sobre_un_tipo_de_otra_unidad_se_rechaza():
 
 
 def test_un_tipo_responde_a_su_nombre_corto_dentro_de_su_libreria():
-    """La identidad es ``a.Node``, pero dentro de ``a`` se sigue escribiendo
-    ``Node``: los dos nombres tienen que llevar al mismo tipo. Sin esto, un
-    campo tan común como ``self.datos`` dejaba de resolver DENTRO de la
-    librería que lo declara."""
+    """La identidad es ``a.Node``, pero dentro de ``a`` se escribe ``Node``:
+    los dos nombres llevan al mismo tipo."""
     assert_project_output({
         "lib/a.libsrx": (
             "public struct { int x; } Caja;\n"
@@ -137,12 +126,8 @@ def _con_la_lib_real(programa: str):
 
 def test_el_vector_dinamico_crece_en_vez_de_lanzar():
     """``vec.dynamic<T>(n)``: 'n' es el primer bloque, no un límite.
-
-    Duplicar es lo que hace que N ``push`` cuesten O(N) y no O(N²): desde 1,
-    diez elementos llegan a 16 espacios con cuatro duplicaciones. Se comprueba
-    la CAPACIDAD y no solo que quepan, porque un vector que reservara uno más
-    en cada push también pasaría la prueba de que caben.
-    """
+    Duplicar hace que N ``push`` cuesten O(N); se comprueba la CAPACIDAD (desde
+    1, diez elementos llegan a 16), no solo que quepan."""
     proc = _con_la_lib_real("""\
 #import array.vector as vec
 fn __write__(str s) -> void;
@@ -210,13 +195,8 @@ fn main() -> int {
 
 
 def test_el_vector_de_la_stdlib_guarda_cualquier_tipo():
-    """``Vector<T>``: el mismo código sirve para 'int' y para 'str'.
-
-    Era monomórfico ('int' cableado en la firma) porque no había genéricos de
-    FUNCIÓN: sin ``fn make<T>(...)`` no se podía construir uno de otra cosa.
-    Se ejecuta contra la ``lib/`` REAL del repositorio —no una copia— porque
-    lo que se está comprobando es que esa librería sirva.
-    """
+    """``Vector<T>``: el mismo código sirve para 'int' y para 'str', contra la
+    ``lib/`` REAL del repositorio."""
     import shutil
     import subprocess
     import tempfile
@@ -231,8 +211,8 @@ def test_el_vector_de_la_stdlib_guarda_cualquier_tipo():
         "    nums.push(20);\n"
         "    var vec.Vector<str> textos = vec.make<str>(2);\n"
         "    textos.push(\"hola\");\n"
-        # 'v[i] = x' REEMPLAZA un elemento que ya esta: antes se podia
-        # escribir en el espacio reservado, fuera de 'len'
+        # 'v[i] = x' REEMPLAZA un elemento que ya está; fuera de 'len' no se
+        # escribe
         "    textos.push(\"\");\n"
         "    textos[1] = \"mundo\";\n"
         "    stdp.println(f\"{nums.get(1)} {textos[0]} {textos[1]} {nums.len()}\");\n"
@@ -258,13 +238,8 @@ def test_el_vector_de_la_stdlib_guarda_cualquier_tipo():
 
 
 def test_la_stdlib_del_compilador_se_encuentra_sin_copiarla():
-    """Un programa FUERA del repositorio compila usando solo la stdlib.
-
-    Antes solo se buscaba en el directorio del fuente y en el './lib' del
-    proyecto, así que 'io' no existía para nadie que no tuviera una copia del
-    árbol al lado. Eran dos cosas distintas mezcladas: las librerías que trae
-    el COMPILADOR y las que escribe el USUARIO.
-    """
+    """Un programa FUERA del repositorio compila usando solo la stdlib: las
+    librerías del COMPILADOR no dependen de tener una copia al lado."""
     import subprocess
     import tempfile
 

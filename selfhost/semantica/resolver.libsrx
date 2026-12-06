@@ -1,42 +1,9 @@
-/- semantica.resolver — el tipo de cada expresión, la tabla de globales y la
-   propiedad (`compiler/.../semantic/collect.py` y `scope_resolver.py`, y las
-   anotaciones de `parser/typed_ast.py`).
-
- Dos pasadas, como en la V0:
-
- 1. `recoge`: las declaraciones del módulo entran en la tabla ANTES de mirar
-    ningún cuerpo, para que una función pueda usar lo que está más abajo;
- 2. `resuelve`: recorre cada cuerpo y anota lo que el HIR necesita de cada
-    nodo: su tipo (`tipo_de`), sus marcas (`bandera`: `&mut`, `transfers`,
-    `drops_old`, temporal por tipo), el destructor de un temporal
-    (`temp_hook`), el hook de una llamada o un `free` (`ref_hook`), lo que
-    se destruye al cerrar cada bloque (`drops`) y el nombre de una variante
-    escrito como `.name` (`nombre_de_item`).
-
- Qué nodo lleva tipo y cuál no es parte del contrato con el HIR y copia a la
- V0: está escrito, regla por regla, en `selfhost/hir/contrato.md` (sección 3).
-
- Y el LINKER (lote 16): `#import` y `#from` cargan librerías (una vez por
- ruta, en el `enl.Contexto` de la compilación), las del importador se ven
- como símbolos `IMPORT` con sus exportaciones como miembros, sus hooks se
- fusionan en la tabla del importador, y todo tipo escrito se reescribe con su
- nombre CANÓNICO (`pt.Punto` -> `punto.Punto`). Ver `selfhost/hir/contrato.md`,
- sección 10.
-
- Y los GENÉRICOS (lote 17a): los parámetros de tipo son símbolos `TYPE`
- del archivo, un campo o una llamada se ven SUSTITUIDOS desde su instancia
- (`Caja<int>`), y dentro de un genérico un `T` se destruye por su tipo. Ver
- `selfhost/hir/contrato.md`, sección 11.
-
- Y (lote 17b) los MÉTODOS (`@impl`, `dunder fn`: una tabla aparte por
- `(dueño, nombre)`, que no viaja al HIR), los hooks con receptor genérico
- (`v[i]`, `v[i] = x`), `print`/`len`/`hash` sobre un tipo, `throw`/`try`/
- `catch`/`finally` y el guardián de un `with`. Ver `selfhost/hir/contrato.md`,
- sección 12.
-
- SUBCONJUNTO: lotes 14 a 17b. Supone un programa VÁLIDO: los diagnósticos
- llegan en un lote posterior.
--/
+// semantica.resolver: la Semántica de la V1, con el tipo de cada expresión, la tabla de globales, el linker y la propiedad.
+//
+// Dos pasadas, como la V0: `recoge` mete las declaraciones del módulo en la
+// tabla antes de mirar ningún cuerpo, y `resuelve` recorre cada cuerpo y
+// anota lo que el HIR necesita de cada nodo. Los diagnósticos se informan en
+// el punto del recorrido en que los encuentra la V0, para salir en su orden.
 
 #import frontend.arbol as ar
 #import frontend.diagnosticos as dg
@@ -215,9 +182,7 @@ fn referencia(Analisis ptr mutable r, int n, str owner, int kind) -> void {
     r.ref_hook[n] = r.refs.len() - 1;
 }
 
-/- Un diagnóstico de la Semántica. Van en el orden en que la V0 los
-   encuentra: por eso cada uno se informa en el punto del recorrido que le
-   corresponde en la V0, no donde la V1 ya tenga el dato. -/
+/- Un diagnóstico de la Semántica, en el orden en que la V0 lo encuentra. -/
 fn reporta(Analisis ptr mutable r, str codigo, int linea, int col, str mensaje) -> void {
     r.diagnosticos.push(dg.nuevo(codigo, linea, col, mensaje));
 }
@@ -289,8 +254,7 @@ fn tipo_local(Analisis ptr r, str nombre) -> bool {
 
 /- Valida el tipo escrito `n` (`_check_type`): su núcleo nominal (bajo
    `ptr`, `?` y `error`) y, si existe, sus argumentos; todo se informa en
-   `linea:col`, la posición de quien lo escribe. (La aridad de un genérico,
-   `SEM027`, llega con los genéricos: 18c.) -/
+   `linea:col`, la posición de quien lo escribe. -/
 fn valida_tipo(vec.Vector<ar.Nodo> ptr a, int n, Analisis ptr mutable r, int linea, int col)
         -> void {
     var int x = n;
@@ -554,9 +518,8 @@ fn recoge_tipo(vec.Vector<ar.Nodo> ptr a, int n, Analisis ptr mutable r) -> void
     };
 }
 
-/- `@trait struct { ... } nombre;` (`_collect_trait`): por ahora solo su
-   nombre. (Que sus métodos sean dunder y que un `@impl` lo cumpla llega con
-   la tanda 18c.) -/
+/- `@trait struct { ... } nombre;` (`_collect_trait`): sus métodos tienen
+   nombre dunder (`SEM021`) y el nombre no se repite (`SEM002`). -/
 fn recoge_trait(vec.Vector<ar.Nodo> ptr a, int n, Analisis ptr mutable r) -> void {
     var str nombre = nd.atributo(a, n, "name");
     // un método de trait siempre se cumple con un 'dunder fn': nombre '__x__'
@@ -940,11 +903,11 @@ fn contiene(vec.Vector<str> ptr v, str x) -> bool {
 }
 
 // ------------------------------------------------------------------------ //
-// las librerías (linker_p/ y collect.define_import)
+// las librerías (el linker de la V0 y collect.define_import)
 // ------------------------------------------------------------------------ //
 
 /- Carga `lib` (como se escribió: `calc`, `geo.punto`) para el import de
-   `linea:col` (`suriax_linker.load_library`): su índice en `ctx.libs`, o -1 con
+   `linea:col` (`load_library`): su índice en `ctx.libs`, o -1 con
    el porqué en `errores` (y en `notas`, un `.srcx` usado como librería). Un
    nombre punteado es un SUBMÓDULO de un paquete. -/
 fn carga(Analisis ptr mutable r, str lib, int linea, int col,
@@ -1787,8 +1750,7 @@ fn valida_firma(vec.Vector<ar.Nodo> ptr a, int n, Analisis ptr mutable r) -> voi
 }
 
 /- Los tipos de los campos de un struct (`bind_struct`), cada uno en su
-   posición. (El tamaño infinito, `SEM0..`, llega con la tanda de
-   memoria.) -/
+   posición, y que el struct tenga tamaño finito. -/
 fn valida_campos(vec.Vector<ar.Nodo> ptr a, int n, Analisis ptr mutable r) -> void {
     var vec.Vector<int> campos = nd.hijos(a, n, "fields");
     var int i = 0;
@@ -2820,7 +2782,7 @@ fn dueno_nuevo(vec.Vector<ar.Nodo> ptr a, Analisis ptr mutable r, int n, int des
     if (generico or prop.posee(&r.ctx.u, &r.tabla, destino)) {
         marca(r, n, DROPS_OLD);
         // asignar un dueño por NOMBRE lo copia (en un genérico lo decide la
-        // instancia: SEM038, tanda 18c)
+        // instancia: SEM038)
         var int valor = nd.hijo(a, n, "value");
         if (generico and es_lugar(a, valor, r)) { anota_copia(r, destino); };
         if (not generico and es_lugar(a, valor, r)) {

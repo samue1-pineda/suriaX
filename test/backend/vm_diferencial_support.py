@@ -1,24 +1,9 @@
-"""Lo compartido por los ``test_vm_diferencial_*.py`` (antes un solo archivo,
-``test_vm_diferencial.py``, partido por tema). Aqui van los imports, las constantes y los
-helpers; cada modulo de pruebas importa lo que usa.
+"""Lo compartido por los ``test_vm_diferencial_*.py``: la VM de C++ contra el
+intérprete, programa por programa.
 
-backend/vm_diferencial — la VM de C++ contra el intérprete, programa por programa.
-
-El intérprete es el ORÁCULO (invariante A-4): un programa tiene que dar la
-misma salida, el mismo código de salida y los mismos códigos de error
-(``RTxxx``/``EXCxxx``) en los dos motores. Los dos ejecutan el MISMO
-``.phir``, así que una diferencia es de un motor y no del compilador.
-
-El corpus son los programas que el repositorio ya tiene y cuya salida ya
-está fijada por otras pruebas —la serie de excepciones, los programas de
-fuego, el proyecto de varios archivos y los dos programas del bootstrap
-(el lexer y el parser escritos en suriaX)—, más programas mínimos para cada
-construcción que la VM aprendió a bajar y que el corpus no toca.
-
-Una prueba por programa: cuando algo diverge, el nombre de la prueba ya dice
-cuál.
-
-Se OMITE (``helpers.omitir``) si ``suriax-hir`` no está construido:
+El intérprete es el oráculo: la misma salida, el mismo código de salida y los
+mismos códigos de error en los dos motores, sobre el MISMO ``.phir``. Sin
+``suriax-hir`` construido, las pruebas se omiten:
 
     cmake -S . -B build && cmake --build build --target suriax-hir
 """

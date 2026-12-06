@@ -1,9 +1,5 @@
-"""e2e/hook_units — un hook se ejecuta con el cuerpo de SU unidad.
-
-La tabla de hooks del programa principal trae también los de sus librerías,
-con la línea de su archivo. El intérprete buscaba el cuerpo por (nombre,
-línea) empezando por el programa: un hook de librería en la MISMA línea que
-uno del programa ejecutaba el del programa. Igual con ``__cast__``.
+"""Un hook se ejecuta con el cuerpo de SU unidad, aunque un hook del programa
+esté en la misma línea de otro archivo (también ``__cast__``).
 """
 
 from __future__ import annotations

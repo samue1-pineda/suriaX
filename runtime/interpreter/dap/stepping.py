@@ -9,9 +9,6 @@ from .channel import _STEP_KINDS
 class SteppingMixin:
     __slots__ = ()
 
-    # ------------------------------------------------------------------ #
-    # seguir
-    # ------------------------------------------------------------------ #
     def _resume(self, peticion, cuerpo: Optional[dict] = None) -> None:
         self._respond(peticion, cuerpo)
         self._seguir.set()

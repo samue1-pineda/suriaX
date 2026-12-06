@@ -4,10 +4,9 @@ from __future__ import annotations
 
 
 
-#: Las expresiones regulares de los literales, en la sintaxis de Oniguruma
-#: (la de las gramaticas TextMate de VS Code). Espejo de
-#: 'lexer/scanners/number.py', que no usa expresiones regulares: un test
-#: comprueba que reconocen lo mismo que el lexer (test_lang_info_lexer).
+#: Las expresiones regulares de los literales, en sintaxis Oniguruma (TextMate).
+#: Espejo de 'lexer/scanners/number.py'; test_lang_info_lexer comprueba que
+#: reconocen lo mismo que el lexer.
 NUMBER_REGEX = {
     "int": r"0[xX][0-9a-fA-F](?:_?[0-9a-fA-F])*|0[bB][01](?:_?[01])*"
            r"|0[oO][0-7](?:_?[0-7])*|[0-9](?:_?[0-9])*",
@@ -25,8 +24,7 @@ def _syntax() -> dict:
     except ImportError:  # pragma: no cover - ejecucion directa
         _ESCAPES, FORMAT_SPEC = {}, ""
     return {
-        # los reconoce el lexer en codigo ('lexer.py', 'c_dir.py'): un
-        # comentario de bloque NO se anida (el primer '-/' lo cierra)
+        # un comentario de bloque no se anida: el primer '-/' lo cierra
         "comments": {"line": "//", "block": ["/-", "-/"], "block_nests": False},
         "string": {"quote": '"', "escapes": sorted("\\" + k for k in _ESCAPES)},
         "char": {"quote": "'", "escapes": sorted("\\" + k for k in _ESCAPES)},
@@ -52,12 +50,9 @@ def _syntax() -> dict:
     }
 
 
-#: Plantillas de las construcciones del lenguaje, en la sintaxis de snippets
-#: de VS Code (``${1:nombre}`` es un campo con su valor por defecto; ``$0``,
-#: donde queda el cursor). ``context``: "top" va en el nivel superior del
-#: archivo, "body" dentro de una funcion. Un test las compila todas con sus
-#: valores por defecto (test_lang_info_snippets; las de "impl" y "free" junto
-#: a un ``struct Punto``): una plantilla que no compila no se publica.
+#: Plantillas en sintaxis de snippets de VS Code. ``context``: "top" va en el
+#: nivel superior, "body" dentro de una función. test_lang_info_snippets las
+#: compila todas con sus valores por defecto.
 SNIPPETS = [
     {"prefix": "main", "description": "punto de entrada",
      "context": "top", "body": "fn main() -> int {\n\t$0\n\treturn 0;\n}"},

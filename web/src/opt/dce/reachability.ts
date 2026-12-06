@@ -1,11 +1,6 @@
-/**
- * ALCANZABILIDAD: qué nombres usa cada declaración y cuáles son raíces.
- */
+// Alcanzabilidad para el DCE: qué nombres usa cada declaración y cuáles son raíces.
 import { type Block, type Decl, type Expr, type IfStmt, type Stmt, type Type, TypeKind, testBlocks } from "../../hir/schema.ts";
 
-// --------------------------------------------------------------------------- //
-// alcanzabilidad
-// --------------------------------------------------------------------------- //
 
 /**
  * Recolecta los nombres que una declaración referencia: identificadores,

@@ -1,4 +1,4 @@
-"""Genéricos, compuestos de sus partes. La clase que compone los sub-mixins de este paquete."""
+"""``GenericsMixin``: compone los mixins de ``generics/`` en una base de ``ScopeResolver``."""
 
 from __future__ import annotations
 

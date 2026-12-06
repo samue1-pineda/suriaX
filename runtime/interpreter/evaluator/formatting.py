@@ -8,13 +8,12 @@ from typing import Any
 from .kinds import _TK_BYTE, _TK_FLOAT, _TK_INT
 
 
-#: escapes que se escriben en la representacion de una cadena o un char: los
-#: mismos que acepta el lexer
+#: escapes de la representación de una cadena o un char: los que acepta el lexer
 _ESCAPES = {"\\": "\\\\", "\n": "\\n", "\t": "\\t", "\r": "\\r", "\0": "\\0"}
 
 
 def _string_repr(s: str, comilla: str) -> str:
-    """``"hola\\n"`` / ``'a'``: el texto como se escribiria en el fuente."""
+    """``"hola\\n"`` / ``'a'``: el texto como se escribiría en el fuente."""
     cuerpo = "".join(_ESCAPES.get(c, "\\" + c if c == comilla else c) for c in s)
     return comilla + cuerpo + comilla
 
@@ -25,11 +24,11 @@ _FORMAT_SPEC = re.compile(r"(0?)([1-9][0-9]*)?(?:\.([0-9]+))?([dxXbof]?)")
 def _formatted(valor: Any, tipo, texto: str, spec: str) -> str:
     """El ``texto`` de ``valor`` con el formato ``[0][ancho][.precision][tipo]``.
 
-    Es un algoritmo PROPIO y no el ``format`` de Python, para que la VM haga
-    exactamente lo mismo: ``d x X b o`` escriben el valor absoluto en esa base
-    con el signo delante (``-ff``); ``f``, con la precision pedida (6 si no);
-    el ancho rellena a la IZQUIERDA un numero (con ``0`` despues del signo si
-    se pidio) y a la DERECHA todo lo demas.
+    Algoritmo propio, el mismo de la VM, y no el ``format`` de Python: ``d x X
+    b o`` escriben el valor absoluto en esa base con el signo delante
+    (``-ff``); ``f``, con la precisión pedida (6 si no); el ancho rellena a la
+    izquierda un número (con ``0`` tras el signo si se pidió) y a la derecha
+    todo lo demás.
     """
     m = _FORMAT_SPEC.fullmatch(spec)
     if m is None:

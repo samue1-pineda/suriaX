@@ -1,6 +1,4 @@
-/**
- * Las opciones, las estadísticas y los contadores de una pasada.
- */
+// Las opciones, las estadísticas y los contadores de una pasada del DCE.
 import type { Module } from "../../hir/schema.ts";
 
 
@@ -11,12 +9,9 @@ export interface DceOptions {
   /** Función de entrada. `"main"` por defecto. */
   readonly entry?: string;
   /**
-   * Nombres que hay que conservar aunque nadie los referencie desde este
-   * módulo: los exports que otra unidad usa. Si se omite en una unidad de
-   * librería (la que trae un `#export`), se conservan TODAS sus funciones —
-   * la visibilidad (`public`/`private`) no viaja en el HIR v1, así que el
-   * único supuesto seguro es que cualquiera puede ser llamada desde fuera.
-   * Usa {@link crossUnitRoots} para calcular la lista exacta.
+   * Nombres que hay que conservar aunque este módulo no los use: los exports
+   * que otra unidad usa ({@link crossUnitRoots}). Si se omite en una librería,
+   * se conservan todas sus funciones: la visibilidad no viaja en el HIR.
    */
   readonly roots?: readonly string[];
   /** Conservar los bloques `test "..." { }`. `false` por defecto. */

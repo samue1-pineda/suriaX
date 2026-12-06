@@ -15,10 +15,7 @@ _TYPE_ONLY_STARTS = frozenset({
 
 
 def _parenthesized_type_ahead(cursor: Cursor, start: int) -> bool:
-    """¿Tras el ``(`` de ``start`` y su ``)`` viene un sufijo de tipo (``?``
-    o ``ptr``) seguido de un nombre? Es la forma ``(T ptr)? nombre``, que
-    ninguna expresion tiene. Solo se mira para EXPLICAR un error: no decide
-    como se lee la sentencia."""
+    """¿Es ``(T ptr)? nombre`` (paréntesis, sufijo de tipo y nombre)? Solo sirve para explicar un error."""
     tokens, i, depth = cursor.tokens, start, 0
     while i < len(tokens):
         t = tokens[i].type
@@ -43,16 +40,11 @@ def _parenthesized_type_ahead(cursor: Cursor, start: int) -> bool:
 
 
 def _looks_like_typed_decl(cursor: Cursor) -> bool:
-    """¿El nombre nominal en curso (IDENTIFIER o DUNDER) arranca un 'type'
-    (var_decl) en vez de una expresion? Se cumple si, saltando la cadena
-    cualificada (``.``) y los sufijos de tipo (``?`` y ``ptr [mutable]``),
-    aparece OTRO nombre. Es lookahead puro: no consume tokens ni reparsea.
+    """¿El nombre en curso arranca un tipo (``var_decl``) y no una expresión?
 
-    La cadena cualificada es lo que distingue ``dt.int8 x;`` (declaracion de
-    una variable de un tipo de libreria) de ``dt.int8;`` o ``a.b = c;``
-    (expresiones). Los sufijos cubren ``String ptr s;`` / ``Nodo? n;``: sin
-    saltarlos, un declarador de puntero se tomaria por una expresion (``ptr``
-    es keyword, no operador, asi que solo puede estar formando un tipo aqui).
+    Lo hace si, tras la cadena cualificada y los sufijos ``?``/``ptr
+    [mutable]``, viene otro nombre (``dt.int8 x;``, ``Nodo? n;``). No consume
+    tokens.
     """
     offset = 1
     while (cursor.peek(offset).type is TokenType.DOT

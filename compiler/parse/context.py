@@ -1,11 +1,4 @@
-"""Estado sintactico compartido entre ``grammar/`` y ``expressions/`` durante el parseo.
-
-Solo contexto **puramente sintactico**: profundidad de bucle (valida la
-posicion de ``break``/``continue``), profundidad de region, y decoradores
-pendientes antes de una declaracion. La validacion semantica profunda
-(propiedad/lifetimes de regiones, resolucion de nombres) NO vive aqui: es
-trabajo de la fase de Semantica (Fase 4 del roadmap).
-"""
+"""Estado puramente sintáctico que comparten ``grammar/`` y ``expressions/`` durante el análisis."""
 
 from __future__ import annotations
 
@@ -13,6 +6,8 @@ from typing import Any, List
 
 
 class ParserContext:
+    """Profundidades, banderas de posición y errores recuperados del análisis en curso."""
+
     __slots__ = ("loop_depth", "region_depth", "pending_decorators", "errors",
                  "no_struct_literal", "finally_loops", "with_receivers",
                  "with_count", "in_test", "expects", "in_call_args",
@@ -22,15 +17,10 @@ class ParserContext:
         self.loop_depth = 0
         self.region_depth = 0
         self.pending_decorators: List[str] = []
-        # errores recuperables acumulados durante el modo panico (ver
-        # 'parser/recovery.py'); mismo patron que 'Lexer.errors'.
+        # errores recuperados en modo pánico (ver 'recovery.py')
         self.errors: List[Any] = []
-        # posicion donde un '{' que sigue a un nombre abre un BLOQUE, no un
-        # literal de struct: el patron de un 'case' ('case Origen { ... }',
-        # EBNF 'case_arm'). Sin esto la expresion del patron se come el
-        # bloque como 'Origen{...}' y el 'case' siguiente falla pidiendo ':'.
-        # Es la misma tecnica que usan los lenguajes con literales de struct
-        # y condiciones sin parentesis (Rust: 'no_struct_literal').
+        # un '{' tras un nombre abre un bloque, no un literal de struct: el
+        # patrón de un 'case' ('case Origen { ... }'), como en Rust
         self.no_struct_literal = False
         # la profundidad de bucle al ENTRAR a cada 'finally' que se esta
         # leyendo: un 'break' que salga de un bucle de afuera abandonaria el
@@ -52,11 +42,8 @@ class ParserContext:
         # fuera, ver 'expressions/nud._parse_arg_list')
         self.in_call_args = False
         self.args_hint = ""
-        # dentro de una LAMBDA que esta, a su vez, dentro de un bucle o de un
-        # 'test': la lambda es una funcion aparte y los corta, asi que un
-        # 'break'/'continue'/'expect' de su cuerpo no llega a ellos. Solo
-        # cambia el MENSAJE del PAR013, que antes decia "fuera de un bucle"
-        # con el 'break' escrito dentro de un 'while' (A03).
+        # dentro de una lambda que está dentro de un bucle o de un 'test': la
+        # lambda los corta, y el mensaje del PAR013 lo explica
         self.lambda_hides_loop = False
         self.lambda_hides_test = False
 

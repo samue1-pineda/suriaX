@@ -1,14 +1,8 @@
-"""grammar/exec — la gramática que EJECUTA: parser, HIR e intérprete de acuerdo.
+"""La gramática que EJECUTA: cada construcción hasta el intérprete, comparando
+la salida (una construcción puede parsear bien y perderse al emitir el HIR).
 
-Los otros dos módulos de esta categoría paran en el parser. Éste lleva cada
-construcción hasta el final del pipeline y compara la SALIDA, que es lo que
-detecta las divergencias entre las tres representaciones: una construcción
-puede parsear bien y perderse al emitir el HIR, o llegar al HIR y que el
-tree-walk la evalúe de otra forma.
-
-Autocontenidos (prototipo ``__write__``, ligado a un intrínseco del host):
-no dependen del estado de ``lib/``. Los que sí ejercitan librerías viven en
-``e2e/test_libraries_*.py``.
+Autocontenidos (prototipo ``__write__``): no dependen de ``lib/``; los que
+ejercitan librerías están en ``e2e/test_libraries_*.py``.
 """
 
 from __future__ import annotations

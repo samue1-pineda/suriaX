@@ -1,10 +1,4 @@
-"""Destrucción: qué valores tienen destructor y los drops que el compilador
- anota al cerrar un ámbito.
-
-Parte de la resolución de scopes: un mixin de
-``resolver.ScopeResolver``, que comparte su estado (``self.ctx``,
-``self.locals``...). Movido sin cambios desde ``scope_resolver.py``.
-"""
+"""Destrucción: qué valores tienen destructor y los drops que se anotan al cerrar un ámbito."""
 
 from __future__ import annotations
 
@@ -21,23 +15,12 @@ from .type_utils import _is_pointer
 class DropsMixin:
     __slots__ = ()
 
-    #: aviso de un '__free__' que se olvida de un campo con recursos.
+    #: aviso de un '__free__' que se olvida de un campo con recursos
     NOTE_UNRELEASED_FIELD = "NOTE002"
 
     def _unreleased_fields(self, fn: ast.FunctionDecl) -> None:
-        """``__free__`` que no suelta un campo que posee recursos: NOTE002.
-
-        Un tipo que declara ``__free__`` se hace cargo de TODO lo suyo, sus
-        campos incluidos: el compilador deja de bajar a ellos (ver
-        ``_flatten_drops``). Es una regla razonable —quien escribe el
-        destructor sabe en qué orden hay que soltar— pero silenciosa: si se
-        olvida un campo, ese campo no se destruye nunca y nada lo dice.
-
-        Se avisa, no se rechaza: el campo puede soltarse por una vía que esta
-        comprobación no ve (una función auxiliar, un ``move``). Buscar un
-        ``free`` que lo nombre cubre la forma en que se escribe siempre y no
-        inventa un análisis de flujo que el frontend no tiene.
-        """
+        """NOTE002: un ``__free__`` sin ningún ``free`` que nombre un campo
+        que posee recursos. Es aviso: el campo puede soltarse por otra vía."""
         if fn.dunder != "free" or not fn.params:
             return
         dueno = core_nominal_name(self._canonical(fn.params[0].restype))
@@ -67,28 +50,11 @@ class DropsMixin:
             })
 
     def _annotate_drops(self, block: ast.Block) -> None:
-        """Anota que valores mueren al cerrar ``block``.
+        """Anota en ``block.drops`` los locales y parámetros poseídos que
+        mueren al cerrarlo, en orden inverso al de declaración.
 
-        Se hace AQUI, con el scope todavia abierto, por dos razones: el scope
-        ES la lista de locales del bloque en orden de declaracion, y es el
-        unico momento en que un tipo declarado dentro del bloque
-        (``const type T;``) todavia resuelve. Despues de esta pasada los
-        scopes se descartan y la pregunta ya no se puede hacer.
-
-        Los ``VAR`` y los PARAMETROS por valor que la funcion posee (ver
-        :meth:`_owned_parameter`): pasar por valor algo con destructor exige
-        ``move`` en la llamada (SEM032), asi que el parametro es el UNICO
-        dueño y, si no lo transfiere antes, lo destruye al salir. Antes los
-        parametros no se destruian nunca y ``consumir(move x)`` perdia el
-        recurso en silencio: el llamador ya no era dueño y el llamado tampoco.
-        El orden es INVERSO al de declaracion — lo ultimo que nace es lo
-        primero que muere, para que un valor pueda depender de otro declarado
-        antes (los parametros, declarados primero, mueren al final).
-
-        Que la lista sea estatica no significa que el drop sea incondicional:
-        el runtime la recorre y solo destruye lo que siga vivo (la celda sabe
-        si fue movida o liberada). Por eso un ``move`` dentro de un ``if`` no
-        necesita nada especial aqui.
+        Se llama con el scope todavía abierto. En ejecución solo se destruye
+        lo que siga vivo.
         """
         ctx = self.ctx
         drops: List[ast.Drop] = []
@@ -101,15 +67,12 @@ class DropsMixin:
                 continue
             tipo = symbol.type
             if genericos and type_service.mentions_param(tipo, genericos):
-                # un 'T' (o un 'Caja<T>'): si hay algo que destruir lo dice
-                # la instancia, no la declaracion. Se destruye POR SU TIPO.
-                # Un 'T ptr' es un prestamo, como cualquier puntero.
+                # lo decide la instancia: se destruye por su tipo
                 if not _is_pointer(tipo):
                     drops.append(ast.Drop(path=[symbol.name], by_type=True))
                 continue
             if symbol.kind is SymbolKind.VAR and type_service.es_desconocido(tipo):
-                # 'catch (e)' sin tipo: lo atrapado es suyo, y de que tipo es
-                # se sabe recien al ejecutar
+                # 'catch (e)' sin tipo: el tipo se sabe al ejecutar
                 drops.append(ast.Drop(path=[symbol.name], by_type=True))
                 continue
             if not type_service.owns_resources(tipo, ctx.scope, ctx.table):
@@ -120,31 +83,17 @@ class DropsMixin:
 
     def _flatten_drops(self, t: Optional[Type], ruta: List[str],
                        salida: List[ast.Drop]) -> None:
-        """Traduce "este valor posee recursos" a las destrucciones CONCRETAS.
+        """Traduce "este valor posee recursos" a destrucciones concretas.
 
-        Dos casos, y la regla que los separa es de quien es la
-        responsabilidad:
-
-         - el tipo declara ``__free__``  -> ESE destructor se hace cargo de
-           todo lo suyo, incluidos sus campos. Se emite una sola destruccion y
-           no se baja mas.
-         - no lo declara -> posee solo por sus campos (regla 3 de
-           ``owns_resources``), asi que se baja a ellos, en orden INVERSO al de
-           declaracion. La recursion termina porque ``owns_resources`` solo es
-           cierto si en algun punto del arbol POR VALOR hay un ``__free__``, y
-           los punteros —por donde se cierran los tipos recursivos— no poseen.
-
-        Aplanar aqui y no en ejecucion es lo mismo que se hizo con la lista de
-        drops: que campos poseen recursos es una pregunta sobre el TIPO.
+        Si el tipo declara ``__free__``, una sola destrucción; si no, se baja
+        a los campos que poseen (rutas ``e.c.b``).
         """
         hook = self._destructor_of(t)
         if hook is not None:
             salida.append(ast.Drop(path=list(ruta), hook=hook))
             return
         simbolo = self._nominal_symbol(t)
-        # Lo que no se puede aplanar aqui se destruye POR SU TIPO: un bloque
-        # de un campo (sus celdas no tienen ruta), un enum (el payload depende
-        # de la variante que haya al ejecutar) y un 'T' de un generico.
+        # sin ruta estática se destruye por su tipo: un bloque, un enum, un 'T'
         genericos = self._generic_params()
         if t is not None and (
                 t.kind is TypeKind.POINTER
@@ -154,41 +103,26 @@ class DropsMixin:
             return
         if simbolo is None or not simbolo.members:
             return
-        # El campo de un generico se declara como 'T'; el tipo CONCRETO de
-        # este valor sale de sustituir sus argumentos. Sin eso, 'Caja<R>' no
-        # bajaba a su campo y el destructor de 'R' no se ejecutaba nunca —
-        # una fuga silenciosa, que es justo lo que el modelo promete evitar.
+        # el campo 'T' de 'Caja<R>' es 'R'
         mapa = type_service.bindings(simbolo, self._nominal_of(t))
-        # NO se invierte aqui: '_annotate_drops' invierte la lista COMPLETA al
-        # final, asi que emitir en orden de declaracion es lo que produce el
-        # orden inverso de verdad. Invertir en los dos sitios se cancelaba.
+        # no se invierte aquí: '_annotate_drops' invierte la lista completa
         for campo in simbolo.members.values():
             concreto = type_service.substitute(campo.type, mapa)
-            # un CAMPO puntero posee si guarda el bloque de algo que posee
-            # (regla 4 de 'owns_resources')
             if type_service.field_owns_resources(concreto, self.ctx.scope,
                                                  self.ctx.table):
                 self._flatten_drops(concreto, ruta + [campo.name], salida)
 
     @staticmethod
     def _nominal_of(t: Optional[Type]) -> Optional[Type]:
-        """El nominal bajo ``t``, desenvolviendo ``T?`` y ``error T``.
-
-        Se necesita el TIPO (no su símbolo) porque los argumentos del genérico
-        viven en él: ``Caja<R>`` los lleva, ``Caja`` no.
-        """
+        """El nominal bajo ``t`` (sin ``T?`` ni ``error T``), con sus argumentos de tipo."""
         return unwrap(t, TypeKind.NULLABLE, TypeKind.ERROR)
 
     def _nominal_symbol(self, t: Optional[Type]):
-        """El ``Symbol`` del tipo nominal bajo ``t``, desenvolviendo ``T?`` y
-        ``error T`` (envoltorios) pero nunca ``ptr`` (prestamo)."""
+        """El ``Symbol`` del nominal bajo ``t`` (sin ``T?`` ni ``error T``; nunca bajo ``ptr``)."""
         t = unwrap(t, TypeKind.NULLABLE, TypeKind.ERROR)
         if t is None or t.kind is not TypeKind.NOMINAL or t.name is None:
             return None
-        # por nombre CANONICO: un tipo de libreria viaja como 'caja.Caja'
-        # aunque se haya importado como 'cj', y buscarlo como ruta no lo
-        # encontraba — 'Caja<R>' de libreria no bajaba a su campo 'R' y el
-        # destructor de 'R' no corria nunca.
+        # por nombre canónico: el import puede usar otro alias
         return type_service.resolve_canonical(t.name, self.ctx.scope)
 
     def _destructor_of(self, t: Optional[Type]):
@@ -196,14 +130,9 @@ class DropsMixin:
         return self._type_hook(t, HookKind.FREE)
 
     def _is_owned_local(self, expr, tipo: Optional[Type]) -> bool:
-        """¿``expr`` es algo que un ``throw`` puede CEDER: una variable local
-        (o un parametro por valor), o un campo suyo (``throw c.dentro``), con
-        un tipo que tiene destructor?
-
-        La ruta tiene que ser PROPIA de punta a punta: una global, o cualquier
-        tramo a traves de un puntero (``throw p.x`` con ``p`` prestado), no se
-        ceden — su dueño es otro y sigue vivo despues del ``throw``.
-        """
+        """¿``expr`` es un local, parámetro por valor o campo suyo, con
+        destructor, que un ``throw`` puede ceder? No si es global, capturado
+        o pasa por un puntero."""
         if not type_service.owns_resources(tipo, self.ctx.scope,
                                            self.ctx.table):
             return False

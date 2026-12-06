@@ -1,8 +1,4 @@
-/**
- * Fachada del codegen: HIR -> WIR -> artefactos.
- *
- * Un solo lowering, tres emisores. Quien llama pide artefactos, no fases.
- */
+// Fachada del codegen: un solo lowering HIR -> WIR y los artefactos que salen de él.
 
 import type { Diagnostic } from "../diagnostics.ts";
 import type { Image } from "../hir/link.ts";
@@ -31,11 +27,7 @@ export interface CodegenResult {
   readonly js: string | null;
   /** El mismo módulo en WebAssembly textual, para leerlo. */
   readonly wat: string | null;
-  /**
-   * La vista LEGIBLE del WIR: el mismo árbol, con las expresiones en línea.
-   * El `.wat` dice qué instrucción va después de cuál —la pregunta de quien
-   * depura el emisor—; esta dice qué hace el programa.
-   */
+  /** La vista legible del WIR: el mismo árbol, con las expresiones en línea. */
   readonly pretty: string | null;
   readonly diagnostics: readonly Diagnostic[];
   readonly ok: boolean;
@@ -51,12 +43,8 @@ export function generate(module: Module): CodegenResult {
 }
 
 /**
- * Igual, partiendo de la imagen ligada: la unidad principal Y sus librerías.
- *
- * Antes bajaba solo `image.main.module` y las librerías se perdían — por eso
- * la única ejecutable era `IO`, que no se traduce sino que la sustituye el
- * host. Las unidades CONFIABLES de la política siguen sin traducirse; el
- * resto se baja como cualquier otro código.
+ * Igual, partiendo de la imagen ligada: la unidad principal y sus librerías,
+ * salvo las confiables de `policy`, que aporta el host.
  */
 export function generateFromImage(image: Image,
                                   policy: Policy = WEB_V1_POLICY): CodegenResult {

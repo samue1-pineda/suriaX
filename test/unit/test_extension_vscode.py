@@ -1,23 +1,10 @@
-"""unit/extension_vscode — la extensión dice lo mismo que el compilador.
+"""La extensión de VS Code (``tooling/vscode``) dice lo mismo que el compilador.
 
-La extensión de VS Code (``tooling/vscode``) tiene una parte declarativa que
-se GENERA desde ``lang_info`` y un cliente delgado escrito a mano (ver
-``tooling/vscode/ARQUITECTURA.md``). Aquí se fijan tres cosas:
-
- 1. que lo que hay en el disco es lo que se generaría hoy (una palabra nueva
-    en el lenguaje sin regenerar es una palabra que el editor no pinta);
- 2. que la gramática de colores **decide lo mismo que el lexer**: se tokeniza
-    cada fuente del repositorio con el lexer de verdad y con la gramática, y
-    cada token tiene que caer en el ámbito de su categoría;
- 3. que el código del cliente no trae dependencias ni ejecuta nada que una
-    carpeta sin confianza pueda elegir.
-
-Para lo segundo hace falta ejecutar la gramática sin VS Code. ``_Gramatica``
-es un intérprete mínimo de TextMate: lo justo para las construcciones que el
-generador usa (``match``, ``begin``/``end``, capturas, ``include`` del
-repositorio y de ``$self``). No es el motor del editor —las expresiones
-regulares las evalúa ``re`` de Python y no Oniguruma—, así que prueba la
-gramática, no al editor.
+Lo generado desde ``lang_info`` está al día; la gramática de colores decide lo
+mismo que el lexer sobre cada fuente del repositorio; y el cliente no trae
+dependencias ni ejecuta nada que una carpeta sin confianza pueda elegir.
+``_Gramatica`` es un intérprete mínimo de TextMate (con ``re``, no Oniguruma):
+prueba la gramática, no al editor.
 """
 
 from __future__ import annotations
@@ -176,12 +163,10 @@ _REQUIRE_PERMITIDOS = {"vscode", "child_process", "path"}
 
 
 def test_el_codigo_de_la_extension_es_un_cliente_sin_dependencias():
-    """La extensión ya carga código en el editor —el cliente que lanza el
-    servidor de lenguaje—, y esta prueba cambió A PROPÓSITO el día que lo
-    hizo. Lo que conserva es su espíritu: nada de terceros sin auditar.
-    Ni paquetes de npm, ni scripts que npm/vsce ejecutarían, ni un paso de
-    compilación: dos archivos de JavaScript escritos a mano, que solo piden
-    la API de VS Code, módulos de node y el uno al otro."""
+    """Nada de terceros sin auditar: ni paquetes de npm, ni scripts que
+    npm/vsce ejecutarían, ni un paso de compilación. Dos archivos de
+    JavaScript escritos a mano que solo piden la API de VS Code, módulos de
+    node y el uno al otro."""
     manifiesto = _leer("package.json")
     for clave in ("browser", "dependencies", "devDependencies", "optionalDependencies",
                   "peerDependencies", "bundledDependencies", "scripts", "extensionDependencies"):

@@ -1,7 +1,4 @@
-/**
- * Declaraciones del nivel del módulo: funciones, structs, enums, pruebas,
- * '#extern' y directivas.
- */
+// Lector de las declaraciones de nivel de módulo: funciones, structs, enums, pruebas, '#extern' y directivas.
 import type { Block, Decl, DeclNode, EnumDecl, EnumItem, ExportDirective, Expr, ExternBlock, Field, FromDirective, FunctionDecl, ImportDirective, Parameter, StructDecl, TestDecl, Type } from "../schema.ts";
 import { Reader } from "../wire.ts";
 import { decodeExpr } from "./expressions.ts";
@@ -9,9 +6,6 @@ import { inlineType, mixedSchemas, pooledType, pools, v1TypeId } from "./pools.t
 import { decodeBlock, decodeStmt } from "./statements.ts";
 import { decodeType } from "./symbols.ts";
 
-// --------------------------------------------------------------------------- //
-// declaraciones top-level
-// --------------------------------------------------------------------------- //
 
 export function decodeParameter(r: Reader): Parameter {
   let type: Type | null = null;

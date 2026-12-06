@@ -1,22 +1,6 @@
-/**
- * El ROLLBACK al esquema 1 del HIR, en el lector web.
- *
- * El esquema está versionado: el 1 (cada tipo inline, sin pool) tiene que
- * seguir funcionando junto al 2 (pool de tipos). Lo que se prueba es que el
- * decodificador lleva un `.phir` v1 a EXACTAMENTE el mismo módulo que su v2 —
- * así nada de lo que viene después (contención, DCE, WIR, codegen) sabe cuál
- * llegó— y que lo que no es un v1 limpio se rechaza.
- *
- * Fixtures (bytes REALES del compilador, ver la cabecera de `rollback.srcx`):
- *   - `rollback.phir` / `rollback_v1.phir`: cada campo de tipo que cambió
- *     entre los dos esquemas (expresión, variable, parámetro, retorno de
- *     función, campo de struct, retorno de lambda, payload de enum);
- *   - `calc.phir` / `calc_v1.phir`: un programa que el target web SÍ compila,
- *     para comparar el WASM. `calc_v1.phir` se regenera desde esta carpeta
- *     emitiendo a OTRA (para no pisar los `IO*.phir`, que siguen en el 2):
- *       python ../../../compiler/main.py calc.srcx --emit-hir <tmp>/calc_v1.phir --hir-schema 1
- *     y copiando solo `calc_v1.phir` aquí.
- */
+// El esquema 1 del HIR en el lector web: un `.phir` v1 se decodifica al mismo módulo que su v2.
+// `calc_v1.phir` se regenera emitiendo a otra carpeta (para no pisar los `IO*.phir`) y copiándolo:
+//   python ../../../compiler/main.py calc.srcx --emit-hir <tmp>/calc_v1.phir --hir-schema 1
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -53,7 +37,7 @@ function llevaPool(bytes: Uint8Array): boolean {
   return false;
 }
 
-for (const [v2, v1] of [["rollback.phir", "rollback_v1.phir"], ["calc.phir", "calc_v1.phir"]]) {
+for (const [v2, v1] of [["rollback.phir", "rollback_v1.phir"], ["calc.phir", "calc_v1.phir"]] as const) {
   test(`esquema 1: '${v1}' decodifica al MISMO módulo que '${v2}'`, () => {
     const nuevo = loadModule(fixture(v2), v2);
     const viejo = loadModule(fixture(v1), v1);

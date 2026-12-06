@@ -1,5 +1,4 @@
-"""negative_tests/diagnostics: cotas, conceptos, traits, deducción y métodos
-genéricos (paso 4 del análisis de paradigmas).
+"""Cotas, conceptos, traits, deducción y métodos genéricos.
 
 - COTAS ``<T: A + B>`` en toda declaración genérica (funciones, structs,
   enums, ``const type`` y ``@impl``). Dentro del cuerpo, ``T`` ofrece lo que
@@ -9,8 +8,8 @@ genéricos (paso 4 del análisis de paradigmas).
   en la llamada con el código de la operación que falta (``SEM039`` sin
   orden, ``AST006``/``SEM001`` sin hash, ``SEM001`` sin ``__print__``,
   ``SEM021`` sin ``@impl(Contrato)``). Un parámetro de tipo sin la cota que
-  hace falta es ``SEM043``; sin cota, ``Ord`` y ``Hash`` se siguen
-  comprobando por instancia, como antes.
+  hace falta es ``SEM043``; sin cota, ``Ord`` y ``Hash`` se comprueban por
+  instancia.
 - Una cota que no nombra un trait de este archivo ni un concepto: ``SEM021``.
 - DEDUCCIÓN de argumentos de tipo (``T``, ``T ptr``, ``T?``,
   ``Nombre<..T..>``, ``fn(..T..) -> R``), sin conversiones: dos tipos
@@ -18,9 +17,9 @@ genéricos (paso 4 del análisis de paradigmas).
   son ``AST007``; o se escriben todos o ninguno (``SEM027``).
 - MÉTODOS GENÉRICOS (``fn f<U>`` dentro de ``@impl Caja<T>``).
 
-Todo va por ``analyze`` y no por ``helpers.error_codes``/``assert_ok``: lo
-que pasa por ``error_codes`` entra en el corpus del diferencial compiler/V1
-(``bootstrap/test_diagnosticos_v1``), y la V1 todavía no conoce esta sintaxis.
+Va por ``analyze`` y no por ``helpers.error_codes``: lo que pasa por
+``error_codes`` entra en el corpus del diferencial con la V1
+(``bootstrap/test_diagnosticos_v1``), que no conoce esta sintaxis.
 
 Se comprueban el CÓDIGO, la POSICIÓN y que no salga NADA más.
 """
@@ -226,8 +225,8 @@ def test_impl_bounds_are_checked_on_the_method_call():
 
 
 def test_an_unbounded_caller_keeps_ord_per_instance():
-    """Sin cota todo sigue como antes: ``wrap<U>`` llama a ``menor<T: Ord>``
-    y se comprueba en cada instancia de ``wrap``."""
+    """Sin cota, ``wrap<U>`` llama a ``menor<T: Ord>`` y se comprueba en cada
+    instancia de ``wrap``."""
     _expect(_main("    var int i = wrap(1, 2);\n"
                   "    var P p = wrap(P{ x: 1 }, P{ x: 2 });",
                   P + MENOR + "fn wrap<U>(U a, U b) -> U { return menor(a, b); }\n"),
@@ -250,11 +249,9 @@ def test_a_bounded_caller_of_an_unbounded_orderer_reports_once():
 def test_an_annotation_needs_the_bound_of_its_type():
     """La firma, el cuerpo y un campo: ``Pair<U>`` con ``U`` sin ``Ord``.
 
-    Decision del mantenedor (A06): dentro de una FUNCION, ``Ord`` y ``Hash``
-    que el parametro no promete se comprueban por instancia, como al llamar
-    a una funcion acotada; antes la firma y el cuerpo eran SEM043. En la
-    declaracion de otro tipo (``Node<K>``) no hay instancia que lo decida y
-    sigue siendo SEM043."""
+    Dentro de una FUNCIÓN, ``Ord`` y ``Hash`` que el parámetro no promete se
+    comprueban por instancia; en la declaración de otro tipo (``Node<K>``) no
+    hay instancia que lo decida y es SEM043."""
     _expect("struct { K k; } Pair<K: Ord>;\n"
             "fn g<U>(U a) -> int { var Pair<U> p = Pair<U>{ k: a }; return 1; }\n"
             "fn mk<U>(U a) -> Pair<U> { return Pair<U>{ k: a }; }\n"
@@ -386,8 +383,7 @@ def test_vector_sort_without_order_is_sem039_at_the_call():
 
 def test_vector_sort_bound_is_checked_in_place_not_per_instance():
     """Con la cota, el ``SEM039`` sale en su orden, ANTES del error de la línea
-    siguiente; la comprobación por instancia lo daba al cerrar el módulo,
-    después de todo lo demás."""
+    siguiente."""
     _expect(_main("    var vec.Vector<P> b = vec.dynamic<P>(2);\n"
                   "    b.sort();\n"
                   "    var int z = \"s\";",

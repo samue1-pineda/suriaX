@@ -10,9 +10,6 @@ from .paths import misma_ruta
 class ControlMixin:
     __slots__ = ()
 
-    # ------------------------------------------------------------------ #
-    # lo que pide quien depura
-    # ------------------------------------------------------------------ #
     def pon_puntos(self, ruta: str, lineas) -> None:
         """Sustituye los puntos de parada de un archivo."""
         clave = misma_ruta(ruta)

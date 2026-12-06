@@ -1,22 +1,11 @@
 #!/usr/bin/env python3
-"""Script de prueba del lexer de suriaX.
-
-Pipeline que ejercita:
-
-    archivo .srcx  ->  source_reader (UTF-8 -> str)  ->  Lexer (tokens)
-                   ->  Parser.run_test_directive  (#test lexer -> volcado)
+"""Vuelca los tokens de un ``.srcx`` (por defecto ``sample.srcx``) y sus errores léxicos.
 
 Uso:
     python run_lexer.py [archivo.srcx]
 
-Si no se pasa archivo, usa ``sample.srcx`` que esta junto a este script.
-
-Comportamiento:
- - si el archivo empieza con la directiva ``#test lexer``, el parser vuelca el
-   arreglo de tokens a consola (via ``__repr__``).
- - si NO empieza con esa directiva, este script vuelca los tokens igualmente
-   (modo "dump directo") para que el archivo siga siendo util como prueba.
- - los errores lexicos recuperables se listan al final con su codigo LEXxxx.
+Si el archivo empieza con ``#test lexer`` el volcado lo hace el parser; si
+no, lo hace este script.
 """
 
 from __future__ import annotations
@@ -24,11 +13,7 @@ from __future__ import annotations
 import os
 import sys
 
-# permitir ejecutar el script directamente: anadir la raiz del paquete (V0)
-# a sys.path para que 'src', 'include' y 'error_handler' sean importables.
-# Se cuenta desde la RAIZ del repositorio, no con saltos relativos: este
-# script vivia en 'compiler/test/lexer/' y al mudarse a 'test/manual/lexer/' los
-# '..' apuntaron a 'test/', que no tiene 'src/'.
+# permitir ejecutar el script directamente: la raíz del repositorio en sys.path.
 _REPO_ROOT = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 _V0_ROOT = os.path.join(_REPO_ROOT, "compiler")

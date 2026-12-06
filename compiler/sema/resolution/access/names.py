@@ -16,6 +16,7 @@ class NamesAccessMixin:
     __slots__ = ()
 
     def _expr_identifier(self, node: ast.Identifier) -> Optional[Type]:
+        """Resuelve un nombre (``SEM001`` si no existe) y anota su uso."""
         symbol = self.ctx.scope.resolve_value(node.name)
         if symbol is not None:
             self.ctx.usar(symbol, node.ln, node.col)
@@ -36,24 +37,17 @@ class NamesAccessMixin:
                 ))
                 return None
         if symbol.kind is SymbolKind.FUNCTION:
-            # el NOMBRE de una funcion usado como valor es la funcion misma, y
-            # su tipo es 'fn(params) -> retorno'. Antes era su tipo de RETORNO:
-            # 'var int g = doble;' compilaba y 'g + 1' era un fallo interno.
+            # una función como valor: su tipo es 'fn(params) -> retorno'
             return self._function_value(symbol, node.name, node)
         if self._borrowed_function(symbol) \
                 and id(node) not in self._fn_args_pending:
             self._function_parameter_escapes(node, None)
         if self._capture_of(symbol, node.name) is not None:
-            # lo que la lambda captura lo LEE: un 'ptr mutable' capturado se
-            # ve como 'ptr' (no se escribe a traves de el, ni se entrega a
-            # quien escribiria)
             return _read_only_view(symbol.type)
         return symbol.type
 
     def _import_chain_symbol(self, expr: ast.Expression) -> Optional[Symbol]:
-        """Resuelve una cadena ``io.string`` / ``io`` a su símbolo IMPORT
-        (submódulos incluidos), SIN reportar errores (el llamador decide).
-        Devuelve ``None`` si la cadena no es de imports."""
+        """El símbolo IMPORT de ``io.string`` / ``io``, o ``None``; no reporta errores."""
         if isinstance(expr, ast.Identifier):
             symbol = self.ctx.scope.resolve_value(expr.name)
             if symbol is not None and symbol.kind is SymbolKind.IMPORT:
@@ -69,11 +63,8 @@ class NamesAccessMixin:
         return None
 
     def _named_type(self, expr) -> Optional[Symbol]:
-        """El ``struct``/``enum`` que NOMBRA ``expr`` (``Punto``,
-        ``pt.Punto``) cuando no es un valor; ``None`` si no nombra un tipo.
-
-        Un nombre que es valor gana (``p.x`` con una variable ``p``), igual
-        que en el resto del lenguaje."""
+        """El ``struct``/``enum`` que nombra ``expr`` (``Punto``, ``pt.Punto``),
+        o ``None``; un nombre que es valor gana."""
         if isinstance(expr, ast.Identifier):
             if self.ctx.scope.resolve_value(expr.name) is not None:
                 return None
@@ -86,7 +77,7 @@ class NamesAccessMixin:
             if result.status is not type_service.TypeLookup.OK:
                 return None
             sym = result.symbol
-            self._import_chain_symbol(expr.obj)     # el import se USO
+            self._import_chain_symbol(expr.obj)     # anota el uso del import
         else:
             return None
         if sym is None or sym.kind not in (SymbolKind.STRUCT,

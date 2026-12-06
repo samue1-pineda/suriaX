@@ -143,7 +143,7 @@ La **verificación** ocurre en dos niveles: la etapa **semántica** valida la
 propiedad sobre el flujo del cuerpo (uso tras `move`, doble `move`) y el
 **MIR** (en C++) la repite sobre el grafo de control de flujo, por **todos**
 los caminos que llegan a cada punto. Los tiempos de vida de los préstamos se
-siguen, por ahora, dentro de un bloque (ver [docs/source/internals/mir.md](docs/source/internals/mir.md)).
+siguen, por ahora, dentro de un bloque (ver [docs/source/internals/vm.md](docs/source/internals/vm.md)).
 
 Por qué este modelo y no otro: ownership **degrada bien**. Sin su verificador
 de préstamos sigue siendo seguro —restrictivo, pero nunca acepta un programa

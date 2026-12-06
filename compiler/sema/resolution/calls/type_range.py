@@ -15,21 +15,11 @@ class CallRangeMixin:
 
     def _call_range(self, node: ast.Call, name: str, hook_kind,
                     first_arg, extra_args) -> Optional[Type]:
-        """``min(T)`` / ``max(T)``: el rango que el tipo declara.
+        """``min(T)`` / ``max(T)``: se pliega al entero que declara
+        ``__min__``/``__max__`` (``node.valor_constante``).
 
-        No son keywords —no cuestan vocabulario— sino nombres corrientes que
-        despachan por convención, igual que ``print`` y ``len``; una ``fn min``
-        del usuario tiene prioridad y nunca llega aquí.
-
-        El argumento nombra un TIPO (``min(dt.int8)``) o un VALOR
-        (``min(a)``, el rango del tipo de ``a``), exactamente como ``sizeof``.
-        Se exige que sea un NOMBRE: el resultado se pliega a una constante, y
-        plegar ``min(f())`` tiraría la llamada a ``f`` con sus efectos.
-
-        A diferencia de ``print``/``len``, esto NO despacha en ejecución: el
-        rango ya es una constante de compilación —por eso ``__min__``/
-        ``__max__`` tienen el cuerpo restringido a un literal— así que la
-        llamada se resuelve aquí y viaja al HIR como el entero que es.
+        El argumento es un nombre de tipo o de variable: plegar ``min(f())``
+        tiraría la llamada a ``f``.
         """
         if len(node.args) != 1 or not _is_name(first_arg):
             self.ctx.error(SemanticError.CallArityError(

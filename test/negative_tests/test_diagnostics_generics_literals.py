@@ -1,8 +1,4 @@
-"""negative_tests/diagnostics: SEM038 (genericos que copian T), literales, byte y formatos.
-
-Parte de ``test_diagnostics.py`` (partido por tema); lo compartido esta en
-``diagnostics_support.py``.
-"""
+"""SEM038 (genéricos que copian su T), literales, byte y formatos."""
 
 import os
 import sys
@@ -99,7 +95,7 @@ def test_sacar_un_elemento_de_un_bloque_es_sem036():
 
 
 # --------------------------------------------------------------------------- #
-# lote 10: literales, byte y formatos
+# literales, byte y formatos
 # --------------------------------------------------------------------------- #
 
 def test_un_literal_con_base_mal_escrito_es_lex007():

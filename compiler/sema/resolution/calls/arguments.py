@@ -17,22 +17,11 @@ from ..type_utils import _core
 class CallArgumentsMixin:
     __slots__ = ()
 
-    # ------------------------------------------------------------------ #
-    # helpers
-    # ------------------------------------------------------------------ #
     def _check_call(self, symbol: Symbol, node: ast.Call,
                     arg_types: list[Optional[Type]]) -> Optional[Type]:
-        """Valida una llamada resuelta a un símbolo: ARIDAD (``SEM008``) y, si
-        concuerda, el TIPO de cada argumento contra su parámetro (``AST006``,
-        misma familia que init/asignación).
-
-        Conservador: un tipo de argumento desconocido (``None``) pasa, igual
-        que en init/asignación — cero falsos positivos (ver ``ARQUITECTURA.md``
-        secc. 4.2). Sin coerciones implícitas: ``print(int)`` es un error de
-        tipos; para imprimir un entero usa una f-string (``print(f"{x}")``) o
-        ``cast<str>(x)``. La compatibilidad (incluida la mutabilidad de
-        punteros: ``ptr mutable T`` -> ``ptr T`` sí, la inversa no) la decide
-        ``type_service.is_assignable`` — nunca se compara ``Type`` a mano."""
+        """Valida una llamada resuelta a ``symbol``: liga sus argumentos de tipo,
+        comprueba aridad (``SEM008``), tipos (``AST006``) y cotas, y devuelve
+        el retorno sustituido. Un argumento de tipo desconocido pasa."""
         expected = symbol.param_types
         if expected is None:
             return symbol.type
@@ -40,15 +29,9 @@ class CallArgumentsMixin:
             node, expected,
             "host" if symbol.prototype else
             "variant" if symbol.kind is SymbolKind.ENUM_ITEM else "")
-        # GENERICO: 'make<int>(4)' o 'primero(1)'. La firma esta escrita con
-        # los parametros de tipo sin ligar ('T'), asi que antes de comparar
-        # nada hay que sustituirlos. Es la misma operacion que hace un literal
-        # de struct generico, con el mismo servicio.
         mapa, origins, failed = self._bind_generic(symbol, node, arg_types)
         if failed:
-            # la deduccion fallo (dos argumentos dan tipos distintos, AST007
-            # ya dicho): sin mapa no hay firma con la que comparar nada mas
-            # que la aridad
+            # la deducción falló (AST007): solo queda comprobar la aridad
             if len(node.args) != len(expected):
                 self.ctx.error(SemanticError.CallArityError(
                     f"'{symbol.name}' espera {len(expected)} argumento(s), "
@@ -60,15 +43,10 @@ class CallArgumentsMixin:
         if unbound:
             return self._check_partial_call(symbol, node, mapa, unbound,
                                             arg_types)
-        # el RETORNO se sustituye igual que los parametros: 'make<int>(4)'
-        # produce un 'Vector<int>', no un 'Vector<T>'. Sin esto la llamada
-        # entregaria un tipo con una 'T' sin ligar y nada unificaria con el.
         retorno = type_service.substitute(symbol.type, mapa) if mapa \
             else symbol.type
         if mapa:
             expected = tuple(type_service.substitute(t, mapa) for t in expected)
-            # las COTAS, despues de ligar: el error dice desde que argumento
-            # se dedujo el tipo que no las cumple
             self._check_bounds(symbol, mapa, node, _call_name(node, symbol),
                                origins)
             self._record_instance(symbol, mapa, node)
@@ -77,12 +55,8 @@ class CallArgumentsMixin:
 
     def _missing_type_arguments(self, symbol: Symbol, node: ast.Call,
                                 mapa: dict) -> frozenset:
-        """Los parametros de tipo que la llamada NO escribio ni se dedujeron,
-        si la firma habla de ellos (en un parametro o en el retorno).
-
-        Vacio si no falta nada: la llamada los escribio (``make<int>(4)``;
-        si escribio otro numero, ``SEM027`` ya lo dijo) o se dedujeron todos
-        de los argumentos (``primero(1)``, ``func.map(&v, f)``)."""
+        """Los parámetros de tipo que la firma usa y la llamada no escribió ni
+        se dedujeron; vacío si no falta ninguno."""
         if not symbol.type_params or node.type_args:
             return frozenset()
         unbound = frozenset(p for p in symbol.type_params if p not in mapa)
@@ -96,15 +70,9 @@ class CallArgumentsMixin:
     def _check_partial_call(self, symbol: Symbol, node: ast.Call, mapa: dict,
                             unbound: frozenset,
                             arg_types: list) -> Optional[Type]:
-        """Faltan argumentos de tipo que no se pueden deducir (AST007).
-
-        Antes la firma se comparaba con sus ``T`` sin ligar y salia un
-        ``AST006`` por argumento ("se esperaba 'vector.Vector<T> ptr'") mas
-        otro al usar el resultado: tres errores que no decian lo que faltaba.
-        Ahora sale UNO, en la llamada, con lo que no se pudo deducir y por
-        que (un parametro que solo aparece en el retorno, uno del que solo
-        llega un ``null``, un argumento con otra forma). Los argumentos que
-        no dependen de lo que falta se siguen comprobando."""
+        """Un solo ``AST007`` con los argumentos de tipo que no se pudieron
+        deducir y por qué; los argumentos que no dependen de ellos se siguen
+        comprobando."""
         name = _call_name(node, symbol)
         params = symbol.param_types or ()
         reasons = [self._undeduced_reason(param, params, symbol.type, node,
@@ -139,19 +107,13 @@ class CallArgumentsMixin:
     def _bind_method_params(self, method: Symbol, node: ast.Call, mapa: dict,
                             origins: dict, arg_types: list,
                             name: str) -> bool:
-        """Los parametros de tipo PROPIOS de un metodo generico (``fn
-        map<U>(...)`` dentro de ``@impl Caja<T>``): escritos
-        (``c.map<str>(f)``) o deducidos de los argumentos, con las mismas
-        reglas que una funcion. Los del tipo (``T``) ya los dio el receptor.
-
-        Completa ``mapa``/``origins`` en sitio. ``False`` si la deduccion
-        fallo (``AST007`` ya dicho). Si falta alguno que no se pudo deducir
-        lo dice ``AST007`` aqui y la llamada sigue con lo que se sabe (sus
-        argumentos se comparan solo donde no dependen de el)."""
+        """Liga en ``mapa``/``origins`` los parámetros de tipo propios de un
+        método genérico (``fn map<U>`` en ``@impl Caja<T>``), escritos o
+        deducidos. ``False`` si la deducción falló (``AST007`` ya dicho)."""
         own = method.type_params
         written = self.types.bind_call(node, method)
         if not own:
-            return True     # 'v.push<int>(1)' ya es SEM027 (no es generico)
+            return True     # 'v.push<int>(1)' ya es SEM027
         if written:
             mapa.update(zip(own, written))
             return True
@@ -181,19 +143,9 @@ class CallArgumentsMixin:
     def _check_method_args(self, name: str, node: ast.Call, method: Symbol,
                            declared: tuple, mapa: dict,
                            arg_types: list) -> None:
-        """ARIDAD (``SEM008``) y TIPO (``AST006``) de los argumentos de
-        ``x.metodo(...)``, sin el receptor.
-
-        Antes una llamada a un metodo solo comprobaba la propiedad
-        (``move``): ``v.push("hola")`` sobre un ``Vector<int>``,
-        ``v.push(1, 2)`` o ``v.sort_by(f)`` con una ``f`` de otro tipo
-        compilaban y fallaban (o no) al ejecutar.
-
-        Conservador como el resto de la pasada: un parametro que nombra un
-        parametro de tipo del dueño que el mapa NO liga (el receptor llego
-        sin argumentos conocidos) no se compara, porque compararlo con su
-        ``T`` crudo seria un falso positivo. La propiedad la sigue mirando
-        el llamador (no se repite aqui)."""
+        """Aridad (``SEM008``) y tipo (``AST006``) de los argumentos de
+        ``x.metodo(...)``, sin el receptor; no compara un parámetro que nombra
+        un parámetro de tipo sin ligar."""
         if len(node.args) != len(declared):
             self.ctx.error(SemanticError.CallArityError(
                 f"'{name}' espera {len(declared)} argumento(s), "
@@ -206,7 +158,7 @@ class CallArgumentsMixin:
                                     and receptor.kind is TypeKind.NOMINAL
                                     else ())
                    if a.kind is TypeKind.NOMINAL and not a.args and a.name}
-        # ...y los PROPIOS de un metodo generico que no se pudieron deducir
+        # y los propios del método que no se dedujeron
         propios |= set(method.type_params or ())
         sin_ligar = frozenset(propios - set(mapa or {}))
         for index, (arg, declarado, arg_type) in enumerate(
@@ -235,14 +187,11 @@ class CallArgumentsMixin:
 
     def _check_args(self, name: str, node: ast.Call, expected,
                     arg_types: list, only: Optional[frozenset] = None) -> None:
-        """Aridad y cada argumento contra su parametro, ya sustituido.
+        """Aridad y cada argumento contra su parámetro ya sustituido, también
+        su transferencia. Llamada directa y a través de un valor la comparten.
 
-        La comparten la llamada directa y la llamada a traves de un VALOR
-        funcion: es la misma pregunta, y que tuvieran dos respuestas es como
-        un argumento con destructor acabaria pasando sin 'move' por una de
-        las dos vias. ``only`` (indices desde 0) limita la comprobacion a esos
-        argumentos: los demas dependen de un parametro de tipo sin ligar
-        (``_check_partial_call``), y la aridad ya se comprobo."""
+        ``only`` (índices desde 0) limita los argumentos comprobados y omite la aridad.
+        """
         if only is None and len(node.args) != len(expected):
             self.ctx.error(SemanticError.CallArityError(
                 f"'{name}' espera {len(expected)} argumento(s), "
@@ -273,10 +222,5 @@ class CallArgumentsMixin:
                     line=ln, column=col,
                 ))
             else:
-                # 'param_type' ya esta SUSTITUIDO: un 'T' instanciado con un
-                # tipo con destructor tambien exige 'move', y un temporal
-                # pasado ahi ya tiene dueño. Sin esto, 'hace<R>(R{...})'
-                # destruia el temporal al terminar la sentencia aunque el
-                # generico lo hubiera guardado (y 'hace<R>(r)' dejaba DOS
-                # dueños).
+                # sustituido: un 'T' instanciado con destructor también exige 'move'
                 self._transferred_argument(name, index, arg, param_type)

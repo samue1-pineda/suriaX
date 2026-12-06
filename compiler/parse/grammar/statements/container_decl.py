@@ -11,18 +11,9 @@ from ..types import parse_type
 
 
 def _container_after_element(cursor: Cursor, ctx: ParserContext):
-    """El CONTENEDOR de ``int vec.Vector val[8];``, o ``None``.
+    """El contenedor de ``int vec.Vector val[8];``, o ``None`` con el cursor donde estaba.
 
-    Una declaracion corriente tiene un solo tipo (``int val``); la de un
-    contenedor tiene dos (``int vec.Vector val``). Se distinguen mirando: si
-    tras el primer tipo viene algo que TAMBIEN parsea como tipo y despues un
-    nombre, era la forma de contenedor. Si no, el cursor vuelve exactamente
-    donde estaba.
-
-    El retroceso esta acotado —nunca cruza el nombre— y no registra errores
-    en ``ctx``, igual que el de los argumentos de tipo de un generico
-    (``expressions/nud._type_args_de_generico``), que es el otro sitio del
-    parser donde una forma se decide mirando y no adivinando.
+    Retroceso acotado: nunca cruza el nombre y no registra errores en ``ctx``.
     """
     if not cursor.check(TokenType.IDENTIFIER):
         return None
@@ -35,10 +26,7 @@ def _container_after_element(cursor: Cursor, ctx: ParserContext):
     if cursor.peek().type in (TokenType.IDENTIFIER, TokenType.DUNDER):
         return contenedor
     if cursor.check(TokenType.L_BRACKET):
-        # 'int vec.Vector[10];' -- es la forma de CONTENEDOR sin su nombre.
-        # Sin este caso el retroceso tomaba 'vec' por el nombre y el error
-        # salia en el '.' ("se esperaba SEMICOLON, se encontro DOT"), que
-        # apunta al sintoma y no a lo que falta.
+        # 'int vec.Vector[10];': la forma de contenedor sin su nombre
         raise ParseError.MissingTypeAnnotationError(
             f"falta el NOMBRE de la variable: '{_type_text(contenedor)}' "
             f"es el contenedor y '[...]' su capacidad, pero no dice como se "
@@ -51,17 +39,10 @@ def _container_after_element(cursor: Cursor, ctx: ParserContext):
 
 def _container_declaration(start_tok, qualifier, elemento, contenedor, name_tok,
                         capacidad, value) -> ast.VarDecl:
-    """``int vec.Vector val[8];`` -> el ``var`` y la llamada que ya existian.
+    """``int vec.Vector val[8];`` -> ``var vec.Vector<int> val = vec.make<int>(8);``.
 
-    Es AZUCAR y se deshace aqui a proposito: la Semantica, el HIR, el
-    interprete y los backends siguen viendo exactamente lo mismo que ven hoy
-    para ``var vec.Vector<int> val = vec.make<int>(8);``. Una construccion
-    nueva en el AST habria obligado a cada consumidor a aprenderla para no
-    producir nada distinto.
-
-    El CONSTRUCTOR es ``make`` en el modulo del contenedor: ``vec.Vector`` ->
-    ``vec.make``. Es una convencion de la libreria, no del compilador — el
-    mismo criterio que hace que ``print`` viva en ``IO`` y no en la gramatica.
+    El constructor es el ``make`` del módulo del contenedor, por convención
+    de la librería.
     """
     ln, col = name_tok.ln, name_tok.col
     if contenedor is None:

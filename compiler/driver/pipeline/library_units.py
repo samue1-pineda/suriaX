@@ -20,22 +20,12 @@ def build_library_units(libraries: dict, config: dict, *,
                         hir_text: bool = False,
                         reporter: Optional[Reporter] = None,
                         log=None, hir_schema: int = 2) -> tuple:
-    """Compila cada unidad ``.libsrx`` cargada y devuelve SUS BYTES.
+    """Compila cada unidad ``.libsrx`` cargada y devuelve sus bytes.
 
-    Recorre un *worklist*: si una librería importa otras, sus unidades se
-    encolan también (cada ``Module`` referencia solo las suyas). Cada unidad
-    corre su PROPIO pipeline completo (la carga del import solo llegó a la
-    pasada 1).
-
-    Un PAQUETE llega como su carpeta: la unidad que se compila es su archivo
-    padre (``main.libsrx``); sus submódulos vienen aparte, ya calificados
-    (``IO.stdp``), porque la Semántica los registró al resolver el import.
-
-    Construir y ESCRIBIR están separados a propósito: el mismo recorrido lo
-    necesitan quien vuelca los ``.phir`` a disco (:func:`emit_library_units`)
-    y quien solo quiere los bytes para dárselos a otro proceso — el
-    playground los pone junto al módulo principal en un temporal. Duplicar el
-    worklist para eso habría sido mantener dos veces la misma pregunta.
+    Recorre un worklist (las librerías que importa una librería se encolan) y
+    cada unidad corre su propio pipeline. De un paquete se compila su archivo
+    padre; sus submódulos llegan aparte, ya calificados (``IO.stdp``).
+    Construir y escribir están separados: el playground solo quiere los bytes.
 
     Devuelve ``({alias: (bytes, texto|None, ruta)}, error|None)``.
     """
@@ -56,10 +46,9 @@ def build_library_units(libraries: dict, config: dict, *,
             continue
         done.add(alias)
         if os.path.isdir(lib_path):
-            # un PAQUETE es una carpeta: la unidad ejecutable es su archivo
-            # PADRE ('main.libsrx'), los submódulos NO se emiten desde aquí,cada uno llegó a 'libraries' como su propia unidad 
+            # de un paquete se emite el padre; cada submódulo es su propia unidad
             parent = package_parent(lib_path, os.path.basename(lib_path))
-            if parent is None:  # pragma: no cover - el linker ya lo exigio (linker_p/)
+            if parent is None:  # pragma: no cover - el linker ya lo exigió
                 failed = (f"el paquete '{alias}' no tiene archivo padre "
                           f"('{PACKAGE_PARENT}'); su .phir no se emitió")
                 reporter.warn(f"  {failed}")
@@ -72,11 +61,8 @@ def build_library_units(libraries: dict, config: dict, *,
         lib_program = lib_parser.parse()
         resolve_types(lib_program)
         sub_libs: dict = {}
-        # El alias del '#export' (la ÚLTIMA declaración del archivo, igual
-        # que lo lee el linker). Hace falta aquí porque esta pasada vuelve a
-        # analizar la librería por su cuenta para emitir su .phir: sin él sus
-        # tipos saldrían sin calificar y no coincidirían con los que ya
-        # registró el consumidor.
+        # el alias del '#export' (la última declaración): sin él los tipos de
+        # la unidad saldrían sin calificar y no coincidirían con el consumidor
         export = lib_program.items[-1] if lib_program.items else None
         unidad = export.alias if isinstance(export, ast.ExportDirective) else ""
         lib_table, lib_errors = analyze(
@@ -89,26 +75,19 @@ def build_library_units(libraries: dict, config: dict, *,
 
         diagnosticos = [*lib_lexer.errors, *lib_parser.ctx.errors, *lib_errors]
         if diagnosticos:
-            # Se dicen CUALES: antes solo salía "la unidad tiene errores", y
-            # como el consumidor ya había compilado sin quejas, no había
-            # forma de saber qué fallaba ni dónde.
+            # se dicen cuáles: el consumidor ya compiló sin quejas
             titulo = phase_heading(f"de la unidad '{alias}' ({lib_path})",
                                    diagnosticos)
             reporter.diagnostics(titulo, diagnosticos)
             if log is not None:
                 log.error_batch(diagnosticos, source_file=lib_path)
         if blocks(diagnosticos):
-            # solo lo que BLOQUEA impide emitir la unidad: un aviso (un
-            # 'match' no exhaustivo, codigo inalcanzable) se dice y se sigue,
-            # igual que en el programa principal. Antes cualquier aviso en
-            # una libreria dejaba el programa sin poder ejecutarse.
+            # solo lo que bloquea impide emitir la unidad; un aviso se dice y se sigue
             failed = f"la unidad '{alias}' tiene errores; su .phir no se emitió"
             reporter.warn(f"  {failed}")
             continue
 
-        # la ruta PUBLICA (reproducible): relativa a la stdlib o al proyecto
-        # el MISMO esquema que el programa principal ('--hir-schema'): las
-        # unidades viajan juntas
+        # ruta pública (reproducible) y el mismo esquema que el programa
         module, hir_errors = build_module(
             lib_program, lib_table, source_file=ruta_publica(lib_path, config),
             libraries=sub_libs, schema_version=hir_schema,
@@ -132,18 +111,11 @@ def emit_library_units(libraries: dict, config: dict, log,
                        reporter: Optional[Reporter] = None,
                        destino: Optional[str] = None,
                        hir_schema: int = 2) -> Optional[str]:
-    """Escribe un ``<alias>.phir`` (+ ``.txt``) por unidad ``.libsrx`` cargada.
-
-    Los ``.phir`` quedan junto al del módulo principal, así el module-linker
-    del consumidor los resuelve por ruta relativa. Quien decide QUÉ unidades
-    hay y las compila es :func:`build_library_units`; esto solo las vuelca.
-
-    Devuelve un mensaje de error (str) si alguna unidad no pudo generarse.
-    """
+    """Escribe un ``<alias>.phir`` (+ ``.txt``) por unidad ``.libsrx`` junto
+    al ``.phir`` principal, para que el consumidor las resuelva por ruta
+    relativa. Devuelve un mensaje de error si alguna no pudo generarse."""
     reporter = reporter or SilentReporter()
-    # JUNTO al .phir principal (su carpeta real), no en 'dumps/' a secas: con
-    # '--emit-hir otro/sitio.phir' las unidades quedaban en 'dumps/' y el
-    # principal no se podia cargar (con 'target: native' era un ICE000).
+    # en la carpeta real del .phir principal (puede no ser 'dumps/')
     dumps_dir = destino or compilerconfig.dumps_dir(config)
     unidades, failed = build_library_units(
         libraries, config, hir_text=hir_text, reporter=reporter, log=log,

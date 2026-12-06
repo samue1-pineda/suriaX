@@ -1,15 +1,10 @@
-"""e2e/lambdas — funciones sin nombre que no escapan (paso 6).
+"""Funciones sin nombre que no escapan, ejecutadas en el intérprete.
 
 ``lambda (A a) -> R: e`` o ``lambda (A a) -> R { ...; return ...; }``, como
-argumento de un parámetro ``fn(...) -> R``. Lee los locales y parámetros de
-quien la escribe (captura de solo lectura) sin copiarlos: los ve VIVOS, con
-el valor que tienen cuando se la llama. ``return`` devuelve de la lambda.
-Los parámetros que posee y sus locales con destructor mueren al terminar
-cada llamada a la lambda, una vez.
-
-Se comprueba la SALIDA EXACTA del intérprete (``--run interpreter``). La
-VM y el target web las rechazan (``VM004``/``WEB104``; ver
-``backend/test_backend_cpp_lambdas.py`` y ``test/web/lambdas.test.ts``).
+argumento de un parámetro ``fn(...) -> R``. Captura de solo lectura y VIVA (ve
+el valor al llamarla); sus parámetros que posee y sus locales con destructor
+mueren al terminar cada llamada. La VM y el target web las rechazan
+(``VM004``/``WEB104``).
 """
 
 from __future__ import annotations
@@ -173,9 +168,8 @@ def test_a_throw_inside_a_lambda_crosses_the_call():
 
 
 def test_a_block_lambda_that_falls_off_the_end_is_a_runtime_error():
-    """Sin analisis de flujo (decision del mantenedor: fuera), caerse por el
-    final de una lambda que devuelve algo se detecta al ejecutar, como en una
-    funcion: RT, nunca un 'null' silencioso."""
+    """Sin análisis de flujo, caerse por el final de una lambda que devuelve
+    algo se detecta al ejecutar, como en una función: RT, nunca un 'null'."""
     code, out, err = run_source(
         HEAD + "fn apply(fn(int) -> int f, int v) -> int { return f(v); }\n"
         "fn main() -> int {\n"

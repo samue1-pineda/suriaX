@@ -1,13 +1,8 @@
-"""snapshot — golden de los contratos entre fases.
+"""Golden de los contratos entre fases (AST-tipado en JSON, HIR en texto).
 
-Un snapshot congela la FORMA de una salida (AST-tipado en JSON, HIR en texto)
-para que un cambio accidental de contrato salte aquí y no tres fases más
-abajo. Los golden viven en ``test/snapshot/golden/`` y se regeneran con:
+Los golden viven en ``test/snapshot/golden/`` y se regeneran con:
 
     SURIAX_UPDATE_GOLDEN=1 python test/main.py snapshot
-
-Solo se congelan programas PEQUEÑOS y estables: un golden gigante se vuelve
-ruido que nadie revisa (y cada cambio legítimo obliga a regenerar a ciegas).
 """
 
 from __future__ import annotations
@@ -27,10 +22,9 @@ _UPDATE = os.environ.get("SURIAX_UPDATE_GOLDEN") == "1"
 def _compare(name: str, actual: str) -> None:
     """Compara contra el golden ``name``, o lo regenera si se pidió.
 
-    Regenerar NO es pasar: la prueba queda OMITIDA ("se regeneró; no se
-    comparó"), y el cambio se revisa en el diff antes del commit. Un golden
-    que falta es un FALLO: antes se escribía con la salida de hoy y la prueba
-    pasaba, o sea que el esperado salía de lo mismo que se estaba probando.
+    Regenerar no es pasar: la prueba queda OMITIDA. Un golden que falta es un
+    FALLO (si se escribiera con la salida de hoy, el esperado saldría de lo
+    que se está probando).
     """
     os.makedirs(_GOLDEN_DIR, exist_ok=True)
     path = os.path.join(_GOLDEN_DIR, name)
@@ -86,7 +80,6 @@ fn main() -> int {
 
 
 def test_snapshot_ast_tipado():
-    """La forma del AST-tipado (nodos + restype) no cambia por accidente."""
     from compiler.syntax.ast_json import to_json
     program, _, errors = analyze(_PROGRAMA)
     assert not errors, errors
@@ -102,11 +95,8 @@ def test_snapshot_tabla_de_simbolos():
 
 
 def test_snapshot_hir_texto():
-    """El HIR en texto protobuf: el contrato con los targets (C++/intérprete).
-
-    Corre SIEMPRE: el HIR se serializa con el codec propio y no necesita
-    protobuf (antes se saltaba sin él, en silencio y contando como pasada).
-    """
+    """El contrato con los targets. Corre sin protobuf: el HIR se serializa con
+    el codec propio."""
     from compiler.hir.emmit_IR import build_module, module_to_text
     program, table, errors = analyze(_PROGRAMA)
     assert not errors, errors

@@ -1,10 +1,6 @@
-"""HTIMS de punta a punta: la capa previa al léxico, vista desde la CLI.
-
-Comprueba lo que un usuario percibe: que un proyecto con ``extends.srcx``
-compila y puede consultarse con ``--emit-extensions``, que uno con el
-manifiesto roto se detiene ANTES de tokenizar, y —lo más importante— que un
-proyecto SIN extensiones sigue compilando exactamente igual que antes de que
-esta capa existiera.
+"""HTIMS de punta a punta, desde la CLI: un proyecto con ``extends.srcx``
+compila y se consulta con ``--emit-extensions``; uno con el manifiesto roto se
+detiene ANTES de tokenizar; uno sin extensiones compila igual que siempre.
 """
 
 from __future__ import annotations

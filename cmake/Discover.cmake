@@ -1,15 +1,5 @@
-# =============================================================================
-# SuriaXDiscover — descubre los módulos nativos de runtime/ sin registro manual.
-#
-# La automatización que sustituye a "un CMakeLists.txt por carpeta": se
-# recorren las subcarpetas de `runtime/`, y cada una con fuentes C++ en su
-# nivel superior se convierte en un módulo.
-#
-# El NOMBRE del módulo no se inventa desde el de la carpeta —`logic_mem`
-# produce `memory_c`, y adivinarlo habría roto la carga en `cxx_api.py`—: se
-# lee de `PYBIND11_MODULE(<nombre>, m)`, que es donde el nombre está definido
-# de verdad. Una fuente única, igual que en el resto del proyecto.
-# =============================================================================
+# suriax_discover_native_modules(): cada subcarpeta de runtime/ con fuentes
+# C++ es un modulo, con el nombre que declara su PYBIND11_MODULE(...).
 
 include_guard(GLOBAL)
 

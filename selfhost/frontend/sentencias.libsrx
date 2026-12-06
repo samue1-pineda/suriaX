@@ -1,5 +1,4 @@
-/- frontend.sentencias — sentencias y bloques (`compiler/.../grammar/statements.py`,
-   `block.py`, `control_flow.py`, `errors.py`, `memory.py`).
+/- frontend.sentencias: sentencias y bloques.
 
      block     = "{" { statement } "}" [ ";" ]
      statement = var_decl | type_decl | if | while | match | return | break
@@ -444,8 +443,7 @@ fn intenta(cu.Parser ptr mutable p) -> int {
 // with
 // --------------------------------------------------------------------------- //
 
-/- `with`: un recurso, un guardian o un receptor con ambito (la gramatica y
-   el porque, en compiler/parse/grammar/with_stmt.py). Es AZUCAR:
+/- `with`: un recurso, un guardián o un receptor con ámbito. Es azúcar:
    sale un Block con las declaraciones y, dentro, el cuerpo. -/
 fn with_stmt(cu.Parser ptr mutable p) -> int {
     var tk.Token t = cu.exige(p, tk.TType.WITH);

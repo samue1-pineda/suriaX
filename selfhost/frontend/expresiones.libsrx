@@ -1,5 +1,4 @@
-/- frontend.expresiones — el motor Pratt (`compiler/.../pratt.py`, `precedence.py`,
-   `expressions/nud.py` y `led.py`).
+/- frontend.expresiones: las expresiones, con un motor Pratt.
 
      expression = unary { OPERADOR_BINARIO unary }      (por precedencia)
      unary      = ( "not" | "-" | "&" ) unary | postfix
@@ -7,10 +6,8 @@
                           | "{" campos "}" | "<" tipos ">" ( "{" | "(" ) }
      primary    = NAME | literal | "(" expression ")" | sizeof | cast | move
 
- La precedencia de los operadores binarios es una tabla (`poder`); de menor
- a mayor: asignación (a la derecha), or, and, igualdad, comparación, suma,
- producto. Lo demás (unarios, postfijos) se resuelve por estructura, porque
- liga más fuerte que cualquier binario.
+ La precedencia de los binarios es la tabla `poder`; unarios y postfijos
+ ligan más fuerte que cualquier binario y se resuelven por estructura.
 -/
 
 #import frontend.tokens as tk
@@ -293,11 +290,9 @@ public fn postfija(cu.Parser ptr mutable p) -> int {
     return e;
 }
 
-/- Una expresión con los literales de struct PERMITIDOS (dentro de un
-   delimitador), devolviendo `sin_literal` a `previo` pase lo que pase: si
-   la expresión lanza un error, el contexto no puede quedar cambiado para
-   la declaración siguiente. Es el `finally` de la V0, escrito con un
-   `catch` que restaura y relanza. -/
+/- Una expresión con los literales de struct permitidos (dentro de un
+   delimitador). Restaura `sin_literal` también si lanza: un `catch` que
+   restaura y relanza. -/
 fn expresion_protegida(cu.Parser ptr mutable p, bool previo) -> int {
     var int r = -1;
     try {
@@ -327,10 +322,10 @@ fn llamada_a(cu.Parser ptr mutable p, int callee) -> int {
     return n;
 }
 
-/- `<` tipos `>` SI le sigue un '(' (una llamada) o, donde se admite, un
-   '{' (un literal). Si no es eso, el cursor vuelve EXACTAMENTE donde
-   estaba y devuelve un vector vacío: el '<' era una comparación. Es el
-   único retroceso del parser, y nunca cruza el '>'. -/
+/- `<` tipos `>` si le sigue un '(' (una llamada) o, donde se admite, un
+   '{' (un literal). Si no, el cursor vuelve donde estaba y devuelve un
+   vector vacío: el '<' era una comparación. Es el único retroceso del
+   parser. -/
 fn argumentos_de_generico(cu.Parser ptr mutable p) -> vec.Vector<int> {
     var int inicio = p.pos;
     var vec.Vector<int> args = vec.dynamic<int>(2);

@@ -1,4 +1,4 @@
-"""Cotas, compuestas de sus partes. La clase que compone los sub-mixins de este paquete."""
+"""``BoundChecksMixin``: compone los mixins de ``bound_checks/`` en una base de ``ScopeResolver``."""
 
 from __future__ import annotations
 

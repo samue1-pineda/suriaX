@@ -1,8 +1,5 @@
-"""e2e: lo que el lexer y el parser aceptan ahora, ejecutado.
-
-Los diagnosticos de los mismos arreglos (codigo, linea y columna) estan en
-``negative_tests/test_diagnostics_lexing_parsing.py``.
-"""
+"""Lo que el lexer y el parser aceptan, ejecutado (los diagnósticos están en
+``negative_tests/test_diagnostics_lexing_parsing.py``)."""
 
 from __future__ import annotations
 

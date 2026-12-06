@@ -12,10 +12,8 @@ bool Lowering::hook_function(const pb::HookRef& ref, int& indice) const {
         if (resolved_.functions[i].name != simbolo->name()) continue;
         ++candidatos;
         if (unico < 0) unico = static_cast<int>(i);
-        // desempate por el DUENO: el primer parametro de un hook es el
-        // valor sobre el que actua. Su 'type_id' es del pool de la unidad
-        // que DECLARA el hook, no de la que lo llama: leerlo en el pool
-        // propio daba otro tipo, y 'sizeof(dt.int8)' caia en el de int16.
+        // Desempate por el dueño, el primer parametro del hook. Su 'type_id'
+        // es del pool de la unidad que declara el hook, no de la que llama.
         const pb::FunctionDecl* decl = resolved_.functions[i].decl;
         if (decl == nullptr || decl->params_size() == 0) continue;
         const hir::Unit* suya = unit_of(resolved_.functions[i].unit);
@@ -37,10 +35,9 @@ bool Lowering::hook_function(const pb::HookRef& ref, int& indice) const {
 bool Lowering::hook_equality(const pb::Expr& e, Reg izq, Reg der, Reg& dst,
                        bool& hecho) {
     const pb::BinaryOp& nodo = e.binary();
-    // el tipo CONCRETO: en una instancia de un generico, 'x == y' con
-    // 'T' = un struct con '__eq__' es ese '__eq__' (antes se comparaban
-    // los handles y dos claves iguales daban distinto). Tambien de una
-    // celda ('self.keys[i] == k'), que el HIR no anota.
+    // El tipo concreto: en una instancia, 'x == y' con 'T' = un struct con
+    // '__eq__' es ese '__eq__'. Tambien el de una celda ('self.keys[i] ==
+    // k'), que el HIR no anota.
     pb::Type tipo;
     if (!concrete_type_of(nodo.left(), tipo)) return true;
     if (tipo.kind() != pb::NOMINAL || is_simple_enum(tipo.name())) return true;

@@ -1,21 +1,10 @@
-"""bootstrap/diagnosticos_v1 — la V1 da los MISMOS diagnósticos que la V0.
+"""La V1 da los MISMOS diagnósticos que la V0: la lista completa, en orden,
+con el mismo archivo, código, línea y columna (el texto es de cada una).
 
-Lo mismo = la lista completa, en el mismo orden, con el mismo ARCHIVO, CÓDIGO,
-LÍNEA y COLUMNA (el texto del mensaje es de cada una; decisión del mantenedor,
-lote 18). El archivo importa con las librerías: el error de una librería va con
-el suyo. La referencia es el canal real de la V0 (``inspect.emit_diagnostics``:
-léxicos, de sintaxis y —solo sobre un parseo limpio— semánticos).
-
-El corpus son los programas de las pruebas NEGATIVAS y de GRAMÁTICA: se
-capturan al vuelo (cada fuente que esas pruebas le pasan a
-``helpers.error_codes``), así que una prueba negativa nueva es también un
-caso de este diferencial sin escribirlo dos veces. A eso se suman las sondas
-de ``test/bootstrap/v1_diagnosticos/``: un ``.srcx`` suelto, o una CARPETA de
-proyecto (su ``main.srcx`` y su ``lib/``) para lo que necesita librerías.
-
-Los códigos llegan por tandas (18a, 18b, 18c). Un programa cuya lista en la
-V0 usa un código que la V1 todavía no da es PENDIENTE: no se compara, y una
-prueba aparte los cuenta y se omite diciéndolo (nunca en silencio).
+El corpus son los programas que las pruebas negativas y de gramática le pasan
+a ``helpers.error_codes`` (capturados al vuelo), más las sondas de
+``test/bootstrap/v1_diagnosticos/``. Un programa que usa un código que la V1
+todavía no da es PENDIENTE: no se compara, y una prueba aparte los cuenta.
 """
 
 from __future__ import annotations
@@ -41,29 +30,28 @@ from test_bootstrap_v1 import _STDLIB, _correr, _v1  # noqa: E402
 
 _SONDAS = os.path.join(_AQUI, "v1_diagnosticos")
 
-#: los códigos que la V1 ya da. Los léxicos y los de sintaxis son de su
-#: lexer y su parser; los semánticos se suman por tandas (un código entra
-#: cuando la V1 lo da en TODOS los sitios donde lo da la V0).
+#: los códigos que la V1 ya da. Un código semántico entra cuando la V1 lo da
+#: en TODOS los sitios donde lo da la V0.
 _PREFIJOS_HECHOS = ("LEX", "PAR")
 _HECHOS: frozenset = frozenset({
-    # 18a, nombres: no declarado, repetido, tipo inexistente, 'void' como valor
+    # nombres: no declarado, repetido, tipo inexistente, 'void' como valor
     "SEM001", "SEM002", "AST005", "SEM025",
-    # 18a, tipos: el chequeo de tipos y lo que depende de él
+    # tipos: el chequeo de tipos y lo que depende de él
     "AST006", "AST012", "SEM003", "SEM008", "SEM013", "SEM015", "SEM016", "SEM028",
     "SEM031", "SEM035",
-    # 18a, el aviso del 'match' que no cubre todas las variantes
+    # el aviso del 'match' que no cubre todas las variantes
     "SEM030",
-    # 18b, la propiedad: lo movido y lo liberado (la última pasada de la V0),
-    # copias de un dueño, préstamos, direcciones locales, tamaño y capacidad
+    # la propiedad: lo movido y lo liberado, copias de un dueño, préstamos,
+    # direcciones locales, tamaño y capacidad
     "SEM004", "SEM005", "SEM023", "SEM024", "SEM014", "SEM026", "SEM032", "SEM033",
     "SEM034", "SEM036", "SEM037",
-    # 18c-1: hooks, métodos, traits, aridad de un genérico y la nota del
+    # hooks, métodos, traits, aridad de un genérico y la nota del
     # '__free__' que no suelta un campo
     "SEM006", "SEM007", "SEM018", "SEM021", "SEM022", "SEM027", "NOTE002",
-    # 18c-2: el linker (no encontrada, no válida, no exporta, privada, un .srcx
+    # el linker (no encontrada, no válida, no exporta, privada, un .srcx
     # como librería)
     "SEM009", "SEM010", "SEM011", "SEM019", "NOTE001",
-    # 18c-3: un genérico que copia un dueño
+    # un genérico que copia un dueño
     "SEM038",
 })
 
@@ -76,10 +64,9 @@ def _hecho(codigo: str) -> bool:
     return codigo.startswith(_PREFIJOS_HECHOS) or codigo in _HECHOS
 
 
-#: lo que la V0 ya tiene y la V1 todavía no (se construye primero en la V0;
-#: la V1 se pone al día cuando la V0 se estabilice: decisión del mantenedor).
-#: Un programa que lo usa es PENDIENTE: 'expect', 'errfinally', o un 'test'
-#: (que en la V0 exige un 'expect' y la V1 acepta sin él).
+#: lo que la V0 ya tiene y la V1 todavía no: un programa que lo usa es
+#: PENDIENTE ('expect', 'errfinally', o un 'test', que en la V0 exige un
+#: 'expect' y la V1 acepta sin él).
 _SINTAXIS_PENDIENTE = re.compile(r'\b(expect|errfinally)\b|\btest\s*"')
 #: ...y su código nuevo (una prueba sin 'expect')
 _CODIGOS_PENDIENTES = frozenset({"PAR029"})
@@ -123,11 +110,10 @@ def _corpus() -> list:
                             pass
     finally:
         helpers.error_codes = original
-    # Los fallos de las pruebas de origen se ignoran a propósito (se corren
-    # en su categoría); lo que NO se puede ignorar es una cosecha vacía: si
-    # las pruebas dejaran de llamar a 'helpers.error_codes' (un
-    # 'from helpers import error_codes' se salta el parche), la comparación
-    # quedaría sin programas y pasaría sin comparar nada.
+    # Los fallos de las pruebas de origen se ignoran (se corren en su
+    # categoría), pero una cosecha vacía no: si las pruebas dejaran de llamar
+    # a 'helpers.error_codes' (un 'from helpers import error_codes' se salta
+    # el parche), la comparación pasaría sin comparar nada.
     assert capturados, ("no se capturó ningún programa de negative_tests ni de "
                         "grammar: ¿ya no llaman a helpers.error_codes?")
     corpus = [(f"prueba {i}", f) for i, f in enumerate(dict.fromkeys(capturados))]

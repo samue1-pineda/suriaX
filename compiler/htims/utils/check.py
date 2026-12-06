@@ -1,13 +1,4 @@
-"""Verificar tus declaraciones sin compilar un ``.srcx``.
-
-Un error en una declaración detiene la compilación entera (todo ``EXT0xx`` es
-crítico), así que descubrirlo al compilar el proyecto es tarde y caro. Esto
-corre **el mismo escaneo** que usa el compilador —``declarations.scan_files``,
-sin importar ni ejecutar tu archivo— y devuelve lo que diría.
-
-Que sea el mismo escaneo es el punto: una verificación propia sería una
-segunda respuesta a la misma pregunta, y acabaría discrepando del compilador
-justo cuando más importa.
+"""Verifica las declaraciones de hooks sin compilar un ``.srcx``, con el mismo escaneo del compilador.
 
     python -m htims.utils.check extensions/calls/
 """
@@ -23,12 +14,8 @@ from ..errors import ExtensionError
 
 
 def archivos(*rutas: str) -> List[str]:
-    """Los ``.py`` de las rutas dadas (un archivo se toma tal cual).
-
-    Ignora los privados (``_x.py``) y ``__pycache__``, igual que el
-    descubrimiento del compilador: si el compilador no los va a escanear,
-    verificarlos aquí daría una respuesta que no se corresponde.
-    """
+    """Los ``.py`` de las rutas dadas (un archivo se toma tal cual), sin
+    ``_x.py`` ni ``__pycache__``, igual que el compilador."""
     salida: List[str] = []
     for ruta in rutas:
         if os.path.isfile(ruta):
@@ -43,11 +30,7 @@ def archivos(*rutas: str) -> List[str]:
 
 
 def check(*rutas: str) -> tuple[List[HookDecl], List[ExtensionError]]:
-    """Escanea y devuelve ``(declaraciones, errores)``.
-
-    Nunca lanza: los problemas son el valor de retorno, mismo contrato que
-    el resto del compilador.
-    """
+    """Escanea y devuelve ``(declaraciones, errores)``; nunca lanza."""
     _proyecto, decls, errores = scan_files(archivos(*rutas))
     return decls, errores
 

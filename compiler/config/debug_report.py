@@ -1,20 +1,8 @@
-"""Reporte unificado de depuración (``--debug`` -> ``dumps/<fuente>.debug.txt``).
+"""Reporte de ``--debug`` (``dumps/<fuente>.debug.txt``): todo lo que produjo una corrida, en un archivo.
 
-Módulo del paquete ``config/``: reúne EN UN SOLO archivo todo lo que las
-fases ya produjeron —config y dependencias, métricas por fase, tokens,
-AST-tipado, tabla de símbolos, HIR en texto y diagnósticos— para poder
-adjuntarlo a un reporte de bug sin reproducir la corrida.
-
-Diseño (mismo criterio que ``dumps.py``):
-
- - **cero cómputo propio**: recibe los objetos que el pipeline YA construyó
-   y solo los formatea. Activar ``--debug`` no añade pasadas ni recorridos
-   extra al compilador; el costo es la serialización de lo ya calculado.
- - **secciones independientes**: cada bloque se escribe si su insumo está
-   disponible (``None`` = la fase no corrió). Un fallo temprano igual
-   produce un reporte útil con lo que sí alcanzó a existir.
- - **texto plano estable**: pensado para `diff` entre dos corridas (misma
-   razón por la que los golden de ``test/snapshot`` son texto).
+Solo formatea lo que el pipeline ya calculó; cada sección se escribe si su
+insumo existe (``None`` = la fase no corrió). Texto plano estable, para
+comparar corridas con ``diff``.
 """
 
 from __future__ import annotations
@@ -37,8 +25,8 @@ _SEP = "=" * 78
 
 
 class DebugReport:
-    """Acumulador de secciones. El llamador (``compiler/main.py``) va añadiendo lo
-    que cada fase produce y al final llama :meth:`write`."""
+    """Acumulador de secciones; el pipeline añade lo que produce cada fase y
+    al final llama :meth:`write`."""
 
     __slots__ = ("source_path", "config", "_sections")
 

@@ -1,20 +1,5 @@
-/**
- * CLI del backend web — inspecciona un `.phir` sin navegador.
- *
- * Es al target web lo que `--emit-hir`/`--run` son al frontend: la forma de
- * ver qué haría el backend con un módulo, desde la terminal y sin montar el
- * playground.
- *
- * ```
- *   node web/main.ts dumps/a.srcx.phir
- *   node web/main.ts dumps/a.srcx.phir --no-dce --json
- *   node web/main.ts dumps/programa.phir --unrestricted   # sin contención
- * ```
- *
- * Este archivo es el ÚNICO del paquete que toca el sistema de archivos:
- * `src/` es agnóstico del entorno (recibe bytes y un resolutor), que es lo
- * que permite que el mismo código corra en el navegador.
- */
+// CLI del backend web: inspecciona, emite y ejecuta un `.phir` desde la terminal.
+// Es el único archivo del paquete que toca el sistema de archivos.
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import process from "node:process";
@@ -110,9 +95,8 @@ function usage(): void {
 }
 
 /**
- * El perfil pedido: `--policy <nombre>`, o `--unrestricted`, o el del target.
- * `null` si el nombre no existe — un perfil mal escrito NO cae al de por
- * defecto: quien pidió `playground` y recibe `web-v1` cree estar contenido.
+ * El perfil pedido: `--policy <nombre>`, `--unrestricted` o el del target.
+ * `null` si el nombre no existe: un perfil mal escrito no cae al de por defecto.
  */
 function chosenPolicy(args: readonly string[]): Policy | null {
   if (args.includes("--policy")) {
@@ -163,8 +147,7 @@ function main(argv: readonly string[]): number {
   if (policy === null) return 2;
   const bytes = new Uint8Array(readFileSync(path));
 
-  // --reencode no necesita ni contención ni codegen: es leer y volver a
-  // escribir, que es exactamente lo que se quiere verificar.
+  // --reencode no necesita ni contención ni codegen: solo leer y volver a escribir.
   const reencode = optionValue(args, "--reencode");
   if (reencode !== null) {
     try {
@@ -186,9 +169,8 @@ function main(argv: readonly string[]): number {
   }
 
   const codegen = result.codegen;
-  // Con '--json' la salida estándar es PARA UNA HERRAMIENTA: los avisos de
-  // "generado en ..." se van a stderr, porque mezclarlos con el JSON obliga a
-  // quien lo lee a adivinar dónde empieza el dato.
+  // Con '--json' la salida estándar es para una herramienta: los avisos van a
+  // stderr.
   const avisar = json
     ? (texto: string) => process.stderr.write(texto)
     : (texto: string) => process.stdout.write(texto);
@@ -285,13 +267,8 @@ function main(argv: readonly string[]): number {
 }
 
 /**
- * Ejecuta el artefacto generado, igual que `python compiler/main.py --run` hace con
- * el intérprete. Sirve para comparar los dos: mismo programa, mismo `.phir`,
- * dos ejecutores — y la salida tiene que coincidir (lo comprueba
- * `test/e2e/test_web_wasm.py`).
- *
- * Se importa el MÓDULO generado, no una versión adaptada: si esto funciona,
- * el archivo que produce `--emit-js` funciona igual en cualquier sitio.
+ * Ejecuta el artefacto generado, como `python compiler/main.py --run` con el
+ * intérprete. Importa el módulo generado tal cual, no una versión adaptada.
  */
 async function runGenerated(argv: readonly string[]): Promise<number> {
   const args = argv.slice(2);
@@ -329,10 +306,9 @@ async function runGenerated(argv: readonly string[]): Promise<number> {
   };
   const value = await module.run({ write: (text) => process.stdout.write(text) });
 
-  // MISMO contrato que 'python compiler/main.py --run': por stdout sale SOLO lo que
-  // el programa imprime, y el valor de 'main' es el código de salida. Así las
-  // dos ejecuciones son comparables byte a byte (test/e2e/test_web_wasm.py);
-  // cualquier cosa que el ejecutor tenga que contar va por stderr.
+  // El mismo contrato que 'python compiler/main.py --run': por stdout sale solo
+  // lo que el programa imprime y el valor de 'main' es el código de salida; lo
+  // que cuente el ejecutor va por stderr.
   if (value === undefined || value === null) return 0;
   process.stderr.write(`[${useJs ? "js" : "wasm"}] main() -> ${String(value)}\n`);
   const numeric = typeof value === "bigint" ? value : BigInt(Math.trunc(Number(value)));

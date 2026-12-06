@@ -1,12 +1,7 @@
-/- semantica.nodos — leer el árbol del parser (`frontend.arbol`) desde la
-   Semántica.
-
- El parser guarda los escalares de cada nodo YA ESCRITOS, en el formato del
- volcado canónico (` name="main" value=2`): así su prueba diferencial compara
- texto contra la V0. La Semántica necesita esos valores sueltos, y los lee
- de ese mismo texto. Leer el volcado es más frágil que un campo propio, pero
- deja el parser —verificado nodo a nodo contra la V0— sin tocar.
--/
+// semantica.nodos: lee el árbol del parser desde la Semántica.
+//
+// Los escalares de cada nodo se leen del texto del volcado canónico (`attrs`),
+// que es como los guarda el parser.
 
 #import frontend.arbol as ar
 #import array.vector as vec

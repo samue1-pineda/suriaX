@@ -1,14 +1,5 @@
-// suriax-hir — CLI del lector de HIR en C++.
-//
-// La forma de ver, desde el lado nativo, que le llego al backend. No ejecuta
-// nada: el MIR y la VM no existen todavia. Lo que si hace es demostrar que
-// este consumidor entiende el mismo '.phir' que los otros dos, y por eso sus
-// dos vistas son byte-identicas a las de Python:
-//
-//   --pretty   ==  python compiler/main.py <fuente> --emit-hir --hir-pretty
-//   --summary  ==  python runtime/interpreter/main.py <archivo>.phir
-//
-// Compararlas es el diferencial ENTRE CONSUMIDORES de 'test/backend/test_backend_cpp_*.py'.
+// suriax-hir: CLI del backend (vistas del HIR, resolucion, MIR, VM y
+// '#extern cpp').
 
 #include <cstdint>
 #include <cstring>
@@ -47,8 +38,8 @@ bool leer_entero(const std::string& texto, std::uint64_t& n, std::string& error)
     return true;
 }
 
-// Un tamano en bytes: un entero con un sufijo opcional K, M o G (potencias de
-// 1024, como 'ulimit' y 'make'). '512M', '2G', '65536'.
+// Un tamano en bytes: un entero con sufijo opcional K, M o G (potencias de
+// 1024, como 'ulimit'): '512M', '2G', '65536'.
 bool leer_tamano(const std::string& texto, std::uint64_t& n, std::string& error) {
     std::string cifras = texto;
     std::uint64_t factor = 1;
@@ -139,11 +130,11 @@ int main(int argc, char** argv) {
     bool ejecutar = false;
     bool traza = false;
     bool memoria = false;
-    // los limites de --run (ver 'vm.hpp'): pasos y memoria del programa
+    // Los limites de --run (ver 'vm.hpp'): pasos y memoria del programa.
     std::uint64_t pasos = suriax::mir::kDefaultStepLimit;
     std::uint64_t memoria_max = suriax::mir::kSinLimiteDeMemoria;
-    // lo que va despues del primer '--' es del PROGRAMA ('sistema.argumento');
-    // el 0 es el archivo que se ejecuta
+    // Lo que va despues del primer '--' es del programa
+    // ('sistema.argumento'); el 0 es el archivo que se ejecuta.
     std::vector<std::string> argumentos_del_programa;
     int fin_de_opciones = argc;
     for (int i = 1; i < argc; ++i) {
@@ -241,14 +232,11 @@ int main(int argc, char** argv) {
         std::cerr << kUsage;
         return 2;
     }
-    // '--emit-cpp' necesita la imagen: los bloques de una libreria tambien
-    // son C++ que el backend tendra que compilar.
+    // '--emit-cpp' necesita la imagen: una libreria tambien trae C++.
     if (!emit_cpp.empty()) link = true;
-    // resolver exige la imagen ENTERA: una llamada a una libreria no se puede
-    // decidir mirando solo el main.
+    // Resolver, bajar y ejecutar exigen la imagen entera: una llamada a una
+    // libreria no se decide mirando solo el main.
     if (resolve) link = true;
-    // bajar y ejecutar exigen la imagen ENTERA: una llamada a una libreria no
-    // se puede bajar mirando solo el main.
     if (mir || ejecutar || solo_mir) link = true;
     if (!pretty && !link && !verify && !resolve && !mir && !ejecutar && !solo_mir) {
         summary = true;
@@ -256,8 +244,8 @@ int main(int argc, char** argv) {
 
     namespace hir = suriax::hir;
 
-    // '--link' carga la imagen completa (main + librerias, transitivas); el
-    // resto trabaja sobre la unidad sola, que es lo que pide el caso normal.
+    // '--link' carga la imagen completa (main y librerias, transitivas); el
+    // resto trabaja sobre la unidad sola.
     hir::Image image;
     std::unique_ptr<hir::pb::Module> single;
     const hir::pb::Module* module = nullptr;
@@ -276,9 +264,8 @@ int main(int argc, char** argv) {
 
     if (summary) hir::write_summary(*module, std::cout);
 
-    // La vista legible es tambien el recorrido exhaustivo del arbol, asi que
-    // '--verify' la produce y descarta el texto: un solo recorrido, una sola
-    // definicion de que significa "entender el nodo".
+    // '--verify' produce la vista legible y descarta el texto: es el mismo
+    // recorrido exhaustivo del arbol.
     if (pretty || verify) {
         std::vector<hir::Unknown> unknown;
         if (pretty) {
@@ -336,10 +323,8 @@ int main(int argc, char** argv) {
             suriax::mir::lower(image, resuelto);
         if (mir) {
             suriax::mir::write_mir(programa, std::cout);
-            // La verificacion de propiedad y prestamos va con el MIR y no
-            // aparte: es la comprobacion que solo se puede hacer sobre el
-            // CFG, y verla junto al grafo del que sale es lo que la hace
-            // comprobable.
+            // La verificacion de propiedad va con el MIR: solo se puede hacer
+            // sobre el CFG.
             const std::vector<suriax::mir::Finding> hallazgos =
                 suriax::mir::verify(programa);
             std::cout << "\n";
@@ -359,8 +344,7 @@ int main(int argc, char** argv) {
             argumentos.insert(argumentos.end(), argumentos_del_programa.begin(),
                               argumentos_del_programa.end());
             // '#extern cpp': el C++ del programa cumple sus prototipos. Un
-            // fallo se AVISA y no detiene, como en el interprete: si de
-            // verdad falta una primitiva, la llamada lo dice con su posicion.
+            // fallo se avisa y no detiene, como en el interprete.
             suriax::mir::Externo externo;
             std::vector<suriax::mir::FuncionExterna> externos;
             std::string biblioteca = extern_dada;
@@ -419,14 +403,13 @@ int main(int argc, char** argv) {
                     std::cerr << " (" << status.line << ":" << status.col << ")";
                 }
                 std::cerr << ": " << status.error << "\n";
-                // 70 y no 1: es el mismo codigo con el que sale el interprete
-                // ante un fallo de ejecucion, y el diferencial compara
-                // codigos de salida.
+                // 70, el codigo con que sale el interprete ante un fallo de
+                // ejecucion.
                 return 70;
             }
             if (!silencioso) std::cout << "[vm] main() -> " << status.exit << "\n";
-            // el valor ENTERO: POSIX se queda con 8 bits por su cuenta y Windows
-            // conserva 32, igual que el proceso del interprete
+            // El valor entero: POSIX se queda con 8 bits y Windows con 32,
+            // igual que el proceso del interprete.
             return static_cast<int>(status.exit);
         }
     }

@@ -1,7 +1,4 @@
-"""Cargar una librería por su nombre (simple o punteado, ``IO.print``):
-la resolución, la caché y el paquete, en orden. Es la entrada que usa la
-Semántica para cada ``#import``.
-"""
+"""``load_library``: carga una librería por su nombre (simple o punteado) con resolución, caché y paquetes."""
 
 from __future__ import annotations
 
@@ -46,10 +43,8 @@ def load_library(
     dotted = len(parts) > 1
 
     paths = search_paths(source_path, config)
-    # un nombre punteado ('IO.print') SOLO lo satisface un paquete: los
-    # archivos planos homonimos se ignoran (no ganan por orden de busqueda).
-    # el archivo que importa nunca es la librería que pide (ver
-    # 'find_library'): se salta y la búsqueda sigue
+    # un nombre punteado solo lo satisface un paquete; el archivo que
+    # importa nunca es la librería que pide (ver 'find_library')
     found = find_library(root_name, paths, packages_only=dotted,
                          skip=source_path)
     if found is None:
@@ -57,7 +52,7 @@ def load_library(
         propio = ""
         if source_path and not dotted and os.path.splitext(
                 os.path.basename(source_path))[0].lower() == root_name.lower():
-            # si el único candidato era él mismo, decirlo: es la causa
+            # el único candidato era él mismo: decirlo, es la causa
             propio = (f"; se omitió '{os.path.basename(source_path)}' porque "
                       "es el archivo que importa, y un archivo no puede "
                       "importarse a sí mismo (¿se llama igual que la "
@@ -78,11 +73,8 @@ def load_library(
             "file": found.path, "line": ln, "column": col,
         })
 
-    # Un submódulo que importa a un HERMANO ('pk/b.libsrx' -> '#import pk.a')
-    # mientras el paquete 'pk' se está cargando: cargar 'pk' otra vez sería un
-    # import circular (lo era: SEM010), pero 'b' no necesita el paquete
-    # entero, solo el archivo del hermano. Un ciclo REAL entre hermanos
-    # ('a' importa 'b' y 'b' importa 'a') se sigue detectando.
+    # un submódulo importa a un hermano mientras su paquete se carga: se
+    # carga solo el hermano (recargar el paquete sería un ciclo)
     if dotted and found.kind == "package" and cache.is_loading(found.path):
         return _hermano(lib, parts, found, config, errors, notes, ln, col)
 
@@ -90,7 +82,7 @@ def load_library(
     if root is None:
         return root
     if not dotted:
-        # el paquete ENTERO: también sus submódulos rotos
+        # el paquete entero: también reporta sus submódulos rotos
         for nombre in sorted(root.fallidos):
             _reporta_fallido(root, nombre, errors, ln, col)
         return root
@@ -186,9 +178,8 @@ def _load_cached(lib: str, found: Found, config, errors, notes,
     if cached is not None:
         return validated_alias(cached, lib, errors, ln, col)
     if cache.has_failed(found.path):
-        # ya se intento y su diagnostico ya se emitio (con la ruta de la lib):
-        # ni se reparsea ni se duplica el error. El consumidor recibe None y
-        # registra un import OPACO, que corta la cascada de errores derivados.
+        # ya reportado: el consumidor registra un import opaco, que corta la
+        # cascada de errores derivados
         return None
 
     if cache.is_loading(found.path):
@@ -213,7 +204,6 @@ def _load_cached(lib: str, found: Found, config, errors, notes,
         cache.mark_failed(found.path)
         return None
     cache.put(found.path, library)
-    # la validacion del alias va DESPUES de cachear: el archivo es valido, es
-    # este import el que lo llama de otra forma. Asi un import posterior con
-    # el nombre correcto lo encuentra en cache en vez de reparsearlo.
+    # se valida el alias después de cachear: el archivo es válido aunque este
+    # import lo llame mal, y un import posterior lo encuentra en caché
     return validated_alias(library, lib, errors, ln, col)

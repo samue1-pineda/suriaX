@@ -11,11 +11,8 @@ from .vocabulary import RESERVED_HOOKS, _ARGS, _ARGS_CXX, _DECORATORS, _EXTENDS
 
 
 def _decorator_name(node: ast.expr) -> Optional[str]:
-    """El decorador de firma que hay en ``node``, o ``None``.
-
-    Solo la forma LLAMADA: un ``@signature`` sin paréntesis no trae ni dueño
-    ni firma, así que no es una declaración utilizable.
-    """
+    """El decorador de firma que hay en ``node``, o ``None``. Solo la forma
+    llamada: ``@signature`` sin paréntesis no trae firma."""
     if not isinstance(node, ast.Call):
         return None
     func = node.func
@@ -41,8 +38,7 @@ def _scan_decorator(call: ast.Call, decorator: str, *, func_name: str,
     line, column = call.lineno, call.col_offset + 1
     errors: List[ExtensionError] = []
     extiende = decorator in _EXTENDS
-    # el alias obsoleto se escanea con las reglas del puro, salvo que 'logic'
-    # ahí ya no pasa desapercibido (EXT028).
+    # el alias obsoleto '@hook' sigue las reglas de '@signature' (EXT028)
     aceptados = _ARGS + (_ARGS_CXX if extiende else ())
 
     def err(code: str, message: str) -> None:
@@ -62,9 +58,7 @@ def _scan_decorator(call: ast.Call, decorator: str, *, func_name: str,
                         "archivo, así que cada argumento debe ser un literal")
             continue
         if kw.arg in _ARGS_CXX and not extiende:
-            # C++ NEGADO POR DEFECTO: no es un argumento desconocido, es uno
-            # que existe y que este decorador no puede pedir. El mensaje lo
-            # dice con el nombre del que sí puede.
+            # existe, pero solo para '@signature_extends'
             err(EXT028, f"'{kw.arg}' pide lógica nativa, y '{decorator}' "
                         "declara hooks que se resuelven dentro del lenguaje. "
                         "Bajar a C++ se escribe: @signature_extends(..., "
@@ -115,7 +109,7 @@ def _scan_decorator(call: ast.Call, decorator: str, *, func_name: str,
             err(EXT023, "'params' debe ser una lista de cadenas literales con "
                         "los tipos del lenguaje: params=[\"Body ptr\", \"float\"]")
 
-    # --- el contrato con C++: explícito o no hay ------------------------- #
+    # el contrato con C++: cxx=True y logic, o no hay
     logic = ""
     cxx = False
     if extiende:

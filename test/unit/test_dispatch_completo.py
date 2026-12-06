@@ -1,15 +1,8 @@
 """Las tablas de despacho de la Semántica cubren TODO el AST.
 
-Existe por un bug real: ``ast.TypeDecl`` no estaba en el despacho de
-``scope_resolver`` y ``visit_stmt`` se saltaba en silencio lo que no
-encontraba, así que el inicializador de ``const type T = f();`` cruzaba el
-frontend entero sin que ninguna pasada lo mirara — un nombre inexistente solo
-aparecía al ejecutar, como ``RT006``.
-
-El despacho ahora reporta lo que no sabe recorrer, pero eso es la red de
-seguridad, no la solución: un nodo sin handler sigue siendo un fallo. Este
-test lo detecta cuando se añade la clase, no cuando alguien compila un
-programa que la usa.
+Un nodo que el despacho no conoce no lo mira ninguna pasada: el despacho lo
+reporta (la red de seguridad), y esta prueba lo detecta cuando se añade la
+clase, no cuando alguien compila un programa que la usa.
 """
 
 from __future__ import annotations
@@ -60,9 +53,7 @@ def test_toda_expresion_tiene_handler_en_la_resolucion_de_scopes():
 
 
 #: Declaraciones que ``collect`` NO registra, y por qué. La lista es explícita
-#: a propósito: el despacho de la pasada 1 se salta en silencio lo que no
-#: conoce —el mismo patrón que escondió el bug de ``TypeDecl``— así que la
-#: exención tiene que estar escrita y comprobada, no asumida.
+#: porque el despacho de la pasada 1 se salta en silencio lo que no conoce.
 _SIN_RECOLECTAR = {
     "DecoratorDecl":   "se desenvuelve antes del despacho ('item = item.target')",
     "TraitDecl":       "tiene su propia rama antes del despacho",

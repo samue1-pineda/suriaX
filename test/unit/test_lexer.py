@@ -1,8 +1,4 @@
-"""unit/lexer — tokens, keywords, strings, comentarios y posiciones.
-
-Contrato lexer -> parser: si un lexema cambia de ``TokenType`` o de posición,
-el parser entero se rompe sin que ningún test de más arriba diga dónde.
-"""
+"""Tokens, keywords, strings, comentarios y posiciones: el contrato lexer -> parser."""
 
 from __future__ import annotations
 
@@ -37,7 +33,7 @@ def test_keywords_nuevas_del_manejo_de_errores():
 
 
 def test_alloc_ya_no_es_keyword():
-    """'alloc' se retiró del lenguaje: hoy es un identificador normal."""
+    """'alloc' es un identificador normal."""
     tokens, errors = lex("alloc")
     assert not errors
     assert tokens[0].type is TokenType.IDENTIFIER, (
@@ -84,9 +80,8 @@ def test_fstring_interpolada_vs_plana():
 
 
 def test_literales_adyacentes_forman_uno_solo():
-    """Como en C, C++ y Python: es la forma natural de partir un mensaje
-    largo en varias líneas. Antes había que escribir '+', lo que pagaba en
-    EJECUCIÓN algo que se sabe al leer el archivo."""
+    """Como en C, C++ y Python: un mensaje largo se parte en varias líneas sin
+    pagar en ejecución una concatenación."""
     tokens, errores = lex('"parte uno, "\n"parte dos"')
     assert not errores, [e.code for e in errores]
     assert len(tokens) == 2, "dos literales pegados son UN token (+ EOF)"
@@ -146,11 +141,8 @@ def test_error_lexico_se_recupera_y_reporta():
 
 
 def test_un_digito_que_no_es_ascii_es_caracter_inesperado():
-    """Regresion (ICE000): '²' y '٣' pasan 'str.isdigit()', asi que el lexer
-    los trataba como numero y 'int()' reventaba con un ValueError. Un literal
-    numerico de suriaX es solo de digitos ASCII; lo demas es LEX001.
-    (Lo encontro el lexer del bootstrap: al reescribirlo en suriaX hubo que
-    decidir QUE es un digito, y la V0 no lo habia decidido.)"""
+    """'²' y '٣' pasan 'str.isdigit()', pero un literal numérico de suriaX es
+    solo de dígitos ASCII; lo demás es LEX001."""
     for texto in ("x = \u00b2;", "x = \u0663;"):
         tokens, errors = lex(texto)
         assert [e.code for e in errors] == ["LEX001"], (texto, errors)

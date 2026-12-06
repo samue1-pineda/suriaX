@@ -23,7 +23,7 @@ bool Machine::system_call(const std::string& nombre, const Inst& inst,
     };
     status = RunStatus{};
 
-    // stdlib/sistema/rutas: 'os.path' tal cual (ver mir/rutas.hpp)
+    // stdlib/sistema/rutas: 'os.path' tal cual (ver mir/rutas.hpp).
     if (nombre == "__directorio_actual__" && inst.args.empty()) {
         devolver(internal_error(rutas::directorio_actual()));
         return true;
@@ -88,7 +88,7 @@ bool Machine::system_call(const std::string& nombre, const Inst& inst,
         return true;
     }
     if (nombre == "__leer_bytes__" && inst.args.size() == 3) {
-        // directo al buffer compacto del bloque: sin pasar por celdas
+        // Directo al buffer compacto del bloque.
         const std::string ruta = texto(0);
         HeapObject* block = object(arg(1).i);
         const std::int64_t n = arg(2).i;
@@ -125,9 +125,8 @@ bool Machine::system_call(const std::string& nombre, const Inst& inst,
         return true;
     }
     if (nombre == "__crear_carpeta__" && inst.args.size() == 1) {
-        // 'mkdir -p': si ya existe, nada; un archivo con ese nombre, o
-        // una ruta que no se puede crear, es ErrorDeArchivo (el mismo
-        // mensaje que el interprete)
+        // 'mkdir -p': si ya existe, nada; un archivo con ese nombre o una ruta
+        // que no se puede crear es ErrorDeArchivo (el mensaje del interprete).
         const std::string ruta = texto(0);
         std::error_code ec;
         const fs::path p = fs_path(ruta);
@@ -188,8 +187,8 @@ bool Machine::system_call(const std::string& nombre, const Inst& inst,
         return true;
     }
     if (nombre == "__salir__" && inst.args.size() == 1) {
-        // AHORA, sin desenrollar: los '__free__' pendientes no corren
-        // (como 'std::exit'). Lo ya escrito se vuelca antes.
+        // Ahora, sin desenrollar: los '__free__' pendientes no corren (como
+        // 'std::exit'). Lo ya escrito se vuelca antes.
         std::fflush(stdout);
         std::fflush(stderr);
         std::exit(static_cast<int>(arg(0).i));
@@ -220,8 +219,8 @@ bool Machine::list_dir(const std::string& ruta, std::string& problema) {
         problema = "no se pudo listar '" + ruta + "'";
         return false;
     }
-    // 'std::string' compara bytes sin signo, y en UTF-8 el orden de los
-    // bytes es el de los code points: el mismo que 'sorted' en Python
+    // 'std::string' compara bytes sin signo: el orden de los code points, el
+    // mismo que 'sorted' en Python.
     std::sort(listado_.begin(), listado_.end());
     carpeta_listada_ = ruta;
     return true;

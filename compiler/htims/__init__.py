@@ -1,33 +1,14 @@
-"""HTIMS — *hooks / traits / intrinsics management system*.
+"""HTIMS: descubre las extensiones del proyecto (hooks declarados por el usuario) antes del léxico.
 
-La capa que corre **antes del análisis léxico** y responde a una sola
-pregunta: ¿este proyecto extiende el lenguaje, y con qué? Si la respuesta es
-"no" (el caso de todo proyecto de hoy) no cuesta más que un ``stat`` y no
-emite un solo diagnóstico.
+Sin manifiesto ni entradas ``extensions:`` cuesta un ``stat`` y no emite
+nada. No importa nada del frontend y nunca ejecuta el ``.py`` del usuario.
+Diseño en ``docs/source/internals/linker.md``.
 
-Su razón de ser: que los hooks dejen de ser funciones especiales **creadas
-por el compilador** y pasen a ser vocabulario que **declara el usuario**. El
-manifiesto ``extends.srcx`` dice dónde vive esa declaración (``calls_dir``,
-Python) y dónde vivirá su lógica (``logic_dir``, C++, cuando exista la
-VM+JIT).
+Uso::
 
-Frontera (por diseño, ver ``readme.md``):
-
-  - no importa NADA de ``compiler/`` ni de ``src/`` — sobrevive a un rediseño del
-    frontend, y el frontend compila igual sin este paquete;
-  - nunca importa ni ejecuta el ``.py`` del usuario: lo lee con ``ast.parse``;
-  - el backend **web no lo conoce ni lo llama**: los campos que el HIR gana
-    son aditivos y su decodificador salta lo que no conoce.
-
-Uso desde el compilador::
-
-    from htims import discover
-    extensions, errors = discover(config)   # config trae '_root'
-
-Uso desde un test o una herramienta, sin config::
-
-    from htims import build
-    extensions, errors = build("/ruta/al/proyecto")
+    from compiler.htims import discover, build
+    extensions, errors = discover(config)            # config trae '_root'
+    extensions, errors = build("/ruta/al/proyecto")  # sin config
 """
 
 from __future__ import annotations
@@ -40,26 +21,19 @@ from .errors import ExtensionError, Location
 from .manifest import MANIFEST_FNAME, Manifest
 from .registry import ExtensionModule, ExtensionSet, build
 
-#: clave donde el ``ExtensionSet`` viaja dentro de la configuración cargada.
-#: El guion bajo sigue la convención de ``_root``: valor RESUELTO en memoria,
-#: no parte del yaml que el usuario escribe.
+#: clave del ``ExtensionSet`` en la configuración cargada (el ``_`` marca un
+#: valor resuelto en memoria, no escrito en el yaml).
 CONFIG_KEY = "_extensions"
 
 
 def discover(config: dict) -> Tuple[Optional[ExtensionSet], List[ExtensionError]]:
     """Descubre las extensiones del proyecto descrito por ``config``.
 
-    Lee la raíz de ``config['_root']`` (la que ya calcula
-    ``compiler/config/yaml_config``) y la lista ``extensions:`` del yaml. Al terminar
-    deja en ``config``:
-
-      - ``_extensions``: el :class:`ExtensionSet` (o ``None``);
-      - ``project``: el nombre declarado, si la extensión declara uno;
-      - ``extensions``: la lista materializada, para que ``--emit-extensions``
-        muestre exactamente lo que el usuario puede copiar a su yaml.
-
-    **No escribe nada en disco.** El ``.suriaX_config.yaml`` del usuario es
-    suyo; el compilador lo lee y lo completa en memoria.
+    Lee ``config['_root']`` y la lista ``extensions:`` del yaml, y deja en
+    ``config`` (en memoria, nunca en disco): ``_extensions`` (el
+    :class:`ExtensionSet` o ``None``), ``project`` si la extensión lo
+    declara y ``extensions`` materializada (lo que muestra
+    ``--emit-extensions``). Devuelve ``(ExtensionSet | None, errores)``.
     """
     root = config.get("_root")
     if not root:
@@ -79,10 +53,7 @@ def discover(config: dict) -> Tuple[Optional[ExtensionSet], List[ExtensionError]
 
 
 def of(config: dict) -> Optional[ExtensionSet]:
-    """El ``ExtensionSet`` ya descubierto de una configuración, o ``None``.
-
-    Para las fases que solo quieren consultarlo sin volver a descubrir nada.
-    """
+    """El ``ExtensionSet`` ya descubierto de una configuración, o ``None``."""
     return config.get(CONFIG_KEY)
 
 

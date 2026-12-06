@@ -1,15 +1,7 @@
-"""La Semántica hace TRES pasadas, no cuatro.
+"""La Semántica hace TRES pasadas, y la validación de tipos nominales sigue entera.
 
-``type_resolver`` era la pasada 2: un recorrido plano de todo el árbol que
-validaba los tipos nominales sin saber en qué scope estaba. Se fundió dentro
-de ``scope_resolver``, que ya recorría lo mismo CON scopes. Su lógica no se
-duplicó ni se tiró — vive en ``TypeBinder`` y se invoca en el punto donde
-cada anotación entra en juego.
-
-Estos tests fijan las dos cosas que el cambio tenía que conseguir a la vez:
-que el recorrido de más desaparezca (rendimiento) y que la validación siga
-siendo la misma (corrección). Sin el primero, la duplicación de recorridos
-vuelve a colarse; sin el segundo, se pierde silenciosamente cobertura.
+Esa validación vive en ``TypeBinder`` y la invoca ``scope_resolver`` donde
+cada anotación entra en juego, sin un recorrido plano aparte.
 """
 
 from __future__ import annotations
@@ -28,7 +20,7 @@ from helpers import assert_has_code, assert_ok  # noqa: E402
 
 
 def test_la_semantica_corre_tres_pasadas():
-    """Guarda contra la reaparición del recorrido duplicado."""
+    """Guarda contra un recorrido duplicado del árbol."""
     import inspect
 
     from compiler.sema import semantic
@@ -49,7 +41,7 @@ def test_type_resolver_ya_no_expone_una_pasada():
 
 
 # --------------------------------------------------------------------------- #
-# la validación que hacía la pasada 2 sigue entera
+# la validación de tipos nominales sigue entera
 # --------------------------------------------------------------------------- #
 
 def test_un_tipo_inexistente_en_una_variable_se_reporta():
@@ -65,14 +57,13 @@ def test_un_tipo_inexistente_en_el_retorno_se_reporta():
 
 
 def test_un_tipo_inexistente_en_un_campo_de_struct_se_reporta():
-    """Los structs no tienen cuerpo que recorrer, así que ``scope_resolver``
-    no los visitaba: hubo que añadirlos al fundir la pasada."""
+    """Los structs no tienen cuerpo que recorrer: ``scope_resolver`` los
+    visita aparte."""
     assert_has_code("struct { Inexistente a; } T;", "AST005")
 
 
 def test_un_tipo_inexistente_en_un_prototipo_se_reporta():
-    """Un prototipo no tiene cuerpo y ``resolve_function`` cortaba antes de
-    mirar su firma: la validación tiene que ocurrir igual."""
+    """Un prototipo no tiene cuerpo, pero su firma se valida igual."""
     assert_has_code("fn f(Inexistente p) -> void;", "AST005")
 
 

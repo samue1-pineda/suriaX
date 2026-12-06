@@ -12,19 +12,9 @@ from .base import Expression, TypeExpr
 class Lambda(Expression):
     """``lambda (int ptr x) -> bool: x[0] > 3`` o ``lambda (...) -> R { ... }``.
 
-    Una funcion SIN nombre, escrita donde se usa, con TODOS sus tipos
-    escritos (no hay inferencia). Solo vale como ARGUMENTO de una llamada,
-    en un parametro cuyo tipo esta escrito como ``fn(...) -> R``: no se
-    guarda, no se devuelve y no se compara, asi que NO ESCAPA de la llamada
-    que la recibe. Eso es lo que permite que lea los locales y parametros de
-    su entorno sin copiarlos ni moverlos (captura implicita de SOLO
-    LECTURA): la lambda muere antes de que termine la llamada, y lo que lee
-    sigue vivo mientras tanto.
-
-    La forma CORTA (``: expresion``) es azucar: el parser la convierte en un
-    ``body`` de una sola sentencia (``return expresion;``, o la expresion
-    sola si el retorno es ``void``) y lo anota en ``short``. Asi el resto
-    del pipeline solo conoce una forma.
+    Solo vale como argumento de una llamada y no escapa de ella; lee su
+    entorno por captura implícita de solo lectura. La forma corta llega ya
+    convertida en ``body`` (con ``short`` en ``True``).
     """
     params: List["Parameter"] = field(default_factory=list)
     return_type: Optional[TypeExpr] = None

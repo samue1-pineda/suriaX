@@ -1,4 +1,4 @@
-"""Declaraciones, compuestas de sus partes. La clase que compone los sub-mixins de este paquete."""
+"""``DeclarationsMixin``: compone los mixins de ``declarations/`` en una base de ``ScopeResolver``."""
 
 from __future__ import annotations
 

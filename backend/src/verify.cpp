@@ -1,3 +1,4 @@
+// Verificacion de propiedad sobre el CFG del MIR.
 #include "mir/verify.hpp"
 
 #include <algorithm>
@@ -8,8 +9,8 @@ namespace suriax::mir {
 namespace {
 
 // El estado de un slot en un punto del programa. El orden importa: unir dos
-// caminos se queda con el MAYOR, y por eso 'QuizaMovido' esta por encima de
-// los dos estados que lo producen.
+// caminos se queda con el mayor, por eso 'QuizaMovido' esta por encima de los
+// dos estados que lo producen.
 enum class Estado : std::uint8_t {
     NoInicializado = 0,
     Vivo = 1,
@@ -19,7 +20,7 @@ enum class Estado : std::uint8_t {
 
 Estado unir(Estado a, Estado b) {
     if (a == b) return a;
-    // no inicializado no contradice a nada: es "todavia no dice nada"
+    // No inicializado no contradice a nada.
     if (a == Estado::NoInicializado) return b;
     if (b == Estado::NoInicializado) return a;
     if ((a == Estado::Vivo && b == Estado::Movido) ||
@@ -43,9 +44,8 @@ bool unir_en(Mapa& destino, const Mapa& origen) {
     return cambio;
 }
 
-// De que slot viene cada registro que sostiene un prestamo. Se lleva por
-// bloque igual que el estado: un 'ptr' que nace en una rama no presta nada en
-// la otra.
+// De que slot viene cada registro que sostiene un prestamo, por bloque: un
+// 'ptr' que nace en una rama no presta nada en la otra.
 using Prestamos = std::map<Reg, std::uint32_t>;
 
 class Verificador {
@@ -59,13 +59,13 @@ public:
         entradas_.assign(n, Mapa(fn_.slots.size(), Estado::NoInicializado));
         visitado_.assign(n, false);
 
-        // los PARAMETROS llegan vivos: los trajo el llamador
+        // Los parametros llegan vivos.
         for (std::size_t i = 0; i < fn_.params && i < fn_.slots.size(); ++i) {
             entradas_[0][i] = Estado::Vivo;
         }
 
         // Punto fijo por lista de trabajo. Termina porque el reticulo tiene
-        // altura 3 y el estado de un slot solo puede SUBIR.
+        // altura 3 y el estado de un slot solo puede subir.
         std::queue<BlockId> pendientes;
         pendientes.push(0);
         visitado_[0] = true;
@@ -101,8 +101,8 @@ private:
             case Term::Unreachable:
                 break;
         }
-        // la arista de EXCEPCION es una arista: sin ella el pad de un 'try'
-        // se analizaria como codigo muerto y no se verificaria nada dentro.
+        // La arista de excepcion cuenta: sin ella el pad de un 'try' seria
+        // codigo muerto y no se verificaria nada dentro.
         if (b.handler >= 0) salida.push_back(static_cast<BlockId>(b.handler));
         return salida;
     }
@@ -110,14 +110,13 @@ private:
     void recorrer(BlockId id, Mapa& estado, Prestamos& prestamos) {
         const Block& b = fn_.blocks[id];
         for (const Inst& inst : b.insts) {
-            // lo que puso el lowering no es codigo del programa: verificarlo
-            // seria pedirle cuentas al destructor por destruir.
+            // Lo que puso el lowering no es codigo del programa (un
+            // destructor lee un valor que puede estar movido).
             if (inst.synthetic) continue;
             switch (inst.op) {
                 case Op::StoreLocal:
-                    // reasignar REVIVE: 'x = otro' despues de 'move x' vuelve
-                    // a hacerlo suyo, y prohibirlo seria prohibir reutilizar
-                    // una variable.
+                    // Reasignar revive: 'x = otro' despues de 'move x' vuelve
+                    // a hacerlo suyo.
                     if (inst.slot < estado.size()) {
                         estado[inst.slot] = Estado::Vivo;
                     }
@@ -136,7 +135,7 @@ private:
                     if (inst.dst != kNoReg) prestamos[inst.dst] = inst.slot;
                     break;
                 default:
-                    // un prestamo que se copia sigue prestando lo mismo
+                    // Un prestamo que se copia sigue prestando lo mismo.
                     if (inst.op == Op::Move && inst.dst != kNoReg) {
                         const auto origen = prestamos.find(inst.a);
                         if (origen != prestamos.end()) {
@@ -148,8 +147,7 @@ private:
         }
     }
 
-    // Como nombrar un slot en un mensaje. El indice no le dice nada a quien
-    // escribio el programa.
+    // Como nombrar un slot en un mensaje.
     std::string nombre_de(std::uint32_t slot) const {
         if (slot < fn_.slot_names.size() && !fn_.slot_names[slot].empty()) {
             return "'" + fn_.slot_names[slot] + "'";
@@ -170,7 +168,7 @@ private:
     }
 
     // Prestar algo y luego transferirlo deja el puntero apuntando a un valor
-    // que ya no es de nadie: es el tiempo de vida que la Fase 6 pone aqui.
+    // que ya no es de nadie.
     void avisar_prestamo_colgado(const Inst& inst,
                                  const Prestamos& prestamos) {
         for (const auto& par : prestamos) {

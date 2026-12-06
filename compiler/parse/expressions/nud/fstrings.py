@@ -12,21 +12,11 @@ from ...cursor import Cursor
 
 def _parse_interp(interp: Interp, string_tok: Token,
                   ctx: ParserContext) -> ast.Expression:
-    """Analiza el texto crudo de un ``{expr}`` como una expresion completa.
-
-    El lexer solo delimita el texto de la interpolacion (ver ``Interp`` en
-    ``t_types.py``); su analisis es responsabilidad del parser (EBNF).
-    Se re-tokeniza y re-parsea el fragmento de forma aislada (una interpolacion
-    nunca cruza saltos de linea, ver ``scanners/strings/``). Los TOKENS del
-    fragmento se llevan a su posicion real antes de parsearlos
-    (:func:`_shift_tokens`), asi que cada nodo nace en su sitio: en
-    ``f"{doble(mas_uno(3))}"`` cada llamada tiene su columna, y un error
-    dentro de una interpolacion apunta a donde esta.
-    """
+    """Analiza el texto crudo de un ``{expr}``: lo re-tokeniza aislado, con los tokens ya en su posición real."""
     from compiler.lexer.lexer import Lexer as _Lexer
 
-    # la linea de ESTA interpolacion: dos literales adyacentes en lineas
-    # distintas son un solo token, con la linea del primero
+    # la línea de esta interpolación: dos literales adyacentes en líneas
+    # distintas son un solo token, con la línea del primero
     ln = interp.ln or string_tok.ln
     col = interp.col
 
@@ -40,8 +30,7 @@ def _parse_interp(interp: Interp, string_tok: Token,
     sub_lexer = _Lexer(texto)
     sub_tokens = sub_lexer.tokenize()
     if sub_lexer.errors:
-        # sin esto el error lexico se perdia y quedaba un 'token inesperado
-        # en expresion: ERROR' que no decia que paso
+        # el error léxico se reporta tal cual, no como un token ERROR inesperado
         first = sub_lexer.errors[0]
         raise ParseError.InvalidExpressionError(
             f"interpolacion invalida: {first.message}",
@@ -75,15 +64,7 @@ def _parse_interp(interp: Interp, string_tok: Token,
 
 
 def _shift_tokens(tokens: List[Token], ln: int, col: int) -> None:
-    """Lleva los tokens de un fragmento a su posicion en el archivo.
-
-    El mini-lex de una interpolacion cuenta desde 1:1 y no cruza lineas: un
-    token en la columna ``c`` del fragmento esta en la ``col + c - 1`` de la
-    linea ``ln``. Se desplazan los TOKENS y no los nodos ya construidos (lo
-    que se hacia antes, poniendolos TODOS en la posicion de la
-    interpolacion): asi lo que el parser copia de fuera del fragmento —el
-    receptor de un ``with`` en ``{.campo}``— conserva su posicion, y una
-    f-string anidada recibe tambien la suya en sus interpolaciones."""
+    """Lleva los tokens de un fragmento a su posición en el archivo (columna ``c`` -> ``col + c - 1``, línea ``ln``)."""
     for tok in tokens:
         tok.ln = ln + tok.ln - 1
         tok.col = col + tok.col - 1
@@ -96,12 +77,10 @@ def _shift_tokens(tokens: List[Token], ln: int, col: int) -> None:
 
 
 def split_format_spec(texto: str):
-    """``'x!r:>8'`` -> ``('x', 'r', '>8')``; ``'n:08b'`` -> ``('n', '', '08b')``.
+    """``'x!r:>8'`` -> ``('x', 'r', '>8')``; ``'n:08b'`` -> ``('n', '', '08b')``; formato ``None`` sin ``:``.
 
-    El ``!`` y el ``:`` se buscan FUERA de parentesis, llaves, corchetes y
-    literales: dentro de una interpolacion puede haber un literal de struct
-    (``g{k: 1}``), una cadena con dos puntos o un ``!=``. El formato es
-    ``None`` si no hay ``:``.
+    El ``!`` y el ``:`` se buscan fuera de delimitadores y literales
+    (``g{k: 1}``, ``a != b``).
     """
     profundidad = 0
     i, n = 0, len(texto)
@@ -126,19 +105,17 @@ def split_format_spec(texto: str):
     return texto, "", None
 
 
-#: ``[0][ancho][.precision][tipo]`` de un ``{x:spec}``. Una sola fuente: la
-#: usa el parser y la publica ``--emit-lang-info`` (para colorearla).
+#: ``[0][ancho][.precision][tipo]`` de un ``{x:spec}``; también la publica ``--emit-lang-info``.
 FORMAT_SPEC = r"0?([1-9][0-9]*)?(\.[0-9]+)?[dxXbof]?"
 
 
 def formato_valido(formato: str) -> bool:
-    """``[0][ancho][.precision][tipo]``: la sintaxis. Que el tipo del valor
-    admita ese formato lo decide la Semantica."""
+    """¿``formato`` cumple ``[0][ancho][.precision][tipo]``? Si el tipo del valor lo admite lo decide la semántica."""
     import re
     return re.fullmatch(FORMAT_SPEC, formato) is not None
 
 
-# Nombres que archivos anteriores de este paquete usan al ejecutar y que
-# no podían importar al cargar sin formar un ciclo: se los da este archivo.
+# nombres que otros archivos del paquete usan al ejecutar y no pueden importar
+# al cargar sin formar un ciclo
 from . import literals as _literals_module  # noqa: E402
 _literals_module._parse_interp = _parse_interp

@@ -13,16 +13,15 @@ from ..symbol_table import Symbol
 
 
 class TypeBindingMixin:
+    """Enlace de las anotaciones, ``sizeof``, literales, llamadas y casts."""
+
     __slots__ = ()
 
     def bind(self, node) -> None:
-        """Canonicaliza el ``restype`` de una declaracion o expresion.
+        """Canonicaliza el ``restype`` de una variable, parámetro o campo.
 
-        Es el punto por el que pasan las TRES posiciones de valor —variable,
-        parametro y campo de struct—, asi que la regla de que ``void`` no es
-        el tipo de ningun valor se comprueba aqui una vez y no puede quedar
-        una posicion sin cubrir. ``bind_return`` es otro metodo justamente
-        porque ahi ``void`` SI es valido.
+        Rechaza ``void`` (``InvalidValueTypeError``): no es el tipo de ningún
+        valor. Para retornos, :meth:`bind_return`.
         """
         node.restype = self._check_type(node.restype, node.ln, node.col)
         if node.restype is not None and node.restype.kind is TypeKind.VOID:
@@ -34,24 +33,18 @@ class TypeBindingMixin:
             ))
 
     def bind_return(self, node: ast.FunctionDecl) -> None:
+        """Canonicaliza el tipo de retorno de ``node``."""
         node.return_restype = self._check_type(
             node.return_restype, node.ln, node.col)
 
     def bind_sizeof(self, node: ast.SizeofExpr) -> None:
-        """``sizeof(X)``: resuelve QUE se mide y enlaza su ``__sizeof__``.
+        """``sizeof(X)``: resuelve qué se mide y enlaza su ``__sizeof__``.
 
-        ``X`` puede nombrar un TIPO (``sizeof(int8)``) o un VALOR
-        (``sizeof(a)``, el tamaño del tipo de ``a``). Se prueba primero el
-        namespace de tipos: un nombre que es tipo no deja de serlo porque
-        exista una variable homónima. Sin la segunda vía no había forma de
-        preguntar el tamaño de algo sin saber ya su tipo — y por tanto ninguna
-        de imprimirlo.
-
-        El resultado va a ``node.medido`` (el tipo REAL medido, canonicalizado);
-        ``node.type`` sigue siendo lo escrito.
+        ``X`` nombra un tipo o, si no lo es, un valor (el tipo de ``a``). El
+        tipo medido, canónico, va a ``node.medido``; ``node.type`` sigue
+        siendo lo escrito.
         """
-        # el Type interno ('sizeof(Punto)' -> Punto) no queda en restype
-        # (restype de sizeof es 'int'); se valida desde el TypeExpr sintactico.
+        # el restype de sizeof es 'int': lo medido sale del TypeExpr escrito
         inner = node.type
         while isinstance(inner, (ast.PointerTypeExpr, ast.NullableTypeExpr)):
             inner = inner.inner
@@ -67,16 +60,14 @@ class TypeBindingMixin:
             node.hook = self.ctx.table.lookup_hook(canonical, HookKind.SIZEOF)
             return
         if result.status is type_service.TypeLookup.OPAQUE:
-            return  # libreria que no cargo: ya se reporto en el '#import'
+            return  # librería que no cargó: ya se reportó en el '#import'
 
         valor = self.ctx.scope.resolve_value(inner.name)
         if valor is None or valor.type is None:
-            # ni tipo ni valor: el error de TIPO es el util, porque es la
-            # posicion en la que se escribio.
+            # ni tipo ni valor: el error útil es el de tipo
             self._check_nominal(inner.name, node.ln, node.col)
             return
-        # el tipo del simbolo viene de la TABLA, donde se guardo tal como se
-        # escribio ('dt.int32'); el hook esta registrado bajo el canonico.
+        # la tabla guarda el tipo tal como se escribió; el hook va por el canónico
         node.medido = type_service.canonical(
             self._wrap(valor.type, node.type), self.ctx.scope)
         nucleo = core_nominal_name(node.medido)
@@ -85,8 +76,8 @@ class TypeBindingMixin:
 
     @staticmethod
     def _recanonicalize(t: Optional[Type], canonical: str) -> Optional[Type]:
-        """Reescribe el NUCLEO nominal de ``t`` con su nombre canonico,
-        conservando los envoltorios (``T ptr``, ``T?``) tal como se escribieron."""
+        """Reescribe el núcleo nominal de ``t`` con ``canonical``, conservando
+        los envoltorios."""
         if t is None:
             return None
         if t.kind is TypeKind.NOMINAL:
@@ -98,10 +89,7 @@ class TypeBindingMixin:
 
     @staticmethod
     def _wrap(t: Type, escrito: ast.TypeExpr) -> Type:
-        """Aplica a ``t`` los sufijos que se escribieron sobre el nombre.
-
-        ``sizeof(a ptr)`` mide un puntero al tipo de ``a``. Los sufijos se
-        recogen de fuera hacia dentro, asi que se aplican al reves."""
+        """Aplica a ``t`` los sufijos escritos sobre el nombre (``sizeof(a ptr)``)."""
         sufijos = []
         cur = escrito
         while isinstance(cur, (ast.PointerTypeExpr, ast.NullableTypeExpr)):
@@ -114,16 +102,10 @@ class TypeBindingMixin:
 
     def bind_struct_literal(self, node: ast.StructLiteral,
                             symbol: Symbol) -> None:
-        """``T{...}`` / ``Caja<int>{...}``: canonicaliza el nominal que produce
-        el literal y valida sus ARGUMENTOS de tipo.
+        """``Caja<int>{...}``: canonicaliza el nominal del literal y valida sus
+        argumentos de tipo con las mismas reglas que una anotación.
 
-        El símbolo lo resolvió el llamador (necesita distinguir "no existe" de
-        "no es un struct" con sus propios mensajes); aquí se aplica lo que le
-        falta y que una anotación sí recibe: los argumentos son tipos y se
-        validan/canonicalizan como tales, y la aridad se comprueba con la
-        MISMA regla —``_check_arity``— que ``Caja<int>`` en una anotación. Sin
-        esto, ``Caja<int>{...}`` y ``Caja{...}`` producirían tipos que no
-        unifican con la anotación que los recibe.
+        ``symbol`` ya lo resolvió el llamador.
         """
         t = node.restype
         if t is None or t.kind is not TypeKind.NOMINAL:
@@ -135,24 +117,12 @@ class TypeBindingMixin:
         self._check_bounds(symbol, args, node.ln, node.col)
         canonical = type_service.canonical_name(symbol, t.name)
         if canonical != t.name or args != t.args:
-            # el nombre CANONICO es el que viaja al HIR y el que usan la tabla
-            # de hooks y la identidad de tipos; los argumentos, la identidad
-            # del generico instanciado.
             node.type_name = canonical
             node.restype = Type(TypeKind.NOMINAL, name=canonical, args=args)
 
     def bind_call(self, node: ast.Call, symbol: Symbol) -> tuple:
-        """``make<int>(4)``: valida los ARGUMENTOS DE TIPO de una llamada.
-
-        Espeja a :meth:`bind_struct_literal` —los argumentos son tipos y se
-        validan y canonicalizan como tales, con la MISMA regla de aridad— y
-        existe por el mismo motivo: si no se canonicalizaran, ``make<dt.int8>``
-        produciria un nominal que no unifica con el ``int8`` que declaro la
-        libreria.
-
-        Devuelve los tipos ya resueltos (vacio si la llamada no escribio
-        ninguno), para que el llamador sustituya la firma con ellos.
-        """
+        """``make<int>(4)``: valida y canonicaliza los argumentos de tipo de
+        una llamada; devuelve los tipos resueltos (vacío si no escribió ninguno)."""
         if not node.type_args:
             return ()
         args = tuple(self._check_type(resolve_type_expr(a), node.ln, node.col)
@@ -162,25 +132,20 @@ class TypeBindingMixin:
         return args
 
     def bind_cast(self, node: ast.CastExpr) -> None:
-        """``cast<T>(x)`` con T NOMINAL: valida que T exista y CANONICALIZA
-        el destino (``cast<dt.int8>(x)`` -> nominal ``int8``, el nombre bajo
-        el que la librería registró sus conversiones). La resolución contra
-        la tabla de casts es de ``scope_resolver`` (necesita el tipo del
-        VALOR, que esta pasada no conoce)."""
+        """``cast<T>(x)``: valida que ``T`` exista y canonicaliza el destino.
+
+        Buscar la conversión es de la resolución, que conoce el tipo del valor.
+        """
         t = node.restype
         if t is None:
             return
         if t.kind is not TypeKind.NOMINAL:
-            # destino primitivo o ENVUELTO (T ptr / T?): validar el nominal
-            # del nucleo como cualquier anotacion; sin canonicalizar (la
-            # tabla de casts opera sobre nominales planos).
+            # primitivo o envuelto: se valida sin canonicalizar
             self._check_type(t, node.ln, node.col)
             return
         symbol = self._check_nominal(t.name, node.ln, node.col)
         if symbol is None:
-            return  # tipo inexistente u OPACO: ya reportado (o silenciado)
+            return  # inexistente u opaco: ya reportado
         canonical = type_service.canonical_name(symbol, t.name)
         if canonical != t.name:
-            # reescritura EN SITIO (mismo patron que restype): el lookup en
-            # la tabla de casts y el HIR usan el nombre canonico.
             node.restype = Type(TypeKind.NOMINAL, name=canonical)

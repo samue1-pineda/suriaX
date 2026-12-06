@@ -1,16 +1,6 @@
-"""bootstrap/semilla — la V2 versionada en ``selfhost/seed/`` está al día.
-
-La SEMILLA es el compilador de suriaX compilado por sí mismo (la V2): con ella
-y la VM se reconstruye el compilador SIN la V0 (``selfhost/seed/regenera.py``).
-Dos promesas:
-
-1. es la V1 de HOY: unidad por unidad, idéntica a lo que la V0 hace con
-   ``src/`` (la etapa A del bootstrap). Si alguien cambia la V1 y no regenera
-   la semilla, esta prueba lo dice;
-2. se reproduce a sí misma: la semilla compila ``src/`` y da la semilla.
-
-Con una VM de sanitizador la segunda se omite (la etapa tarda horas), como el
-punto fijo.
+"""La V2 versionada en ``selfhost/seed/`` está al día: es la V1 de hoy, unidad
+por unidad, y se reproduce a sí misma (la segunda, omitida con una VM de
+sanitizador).
 """
 
 from __future__ import annotations

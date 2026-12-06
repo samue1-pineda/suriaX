@@ -1,11 +1,8 @@
-"""unit/volcados — los artefactos que se escriben a disco no se leen a medias.
+"""Los artefactos que se escriben a disco no se leen a medias.
 
-Dos compilaciones en la misma carpeta (``make -j``, el editor y una terminal
-a la vez) escriben los MISMOS ``.phir`` de librería en ``dumps/``. Antes el
-archivo se vaciaba al abrirlo para escribir, y la otra compilación podía
-leerlo vacío o cortado: ``schema_version 0`` y un fallo interno. Medido con
-seis programas compilando a la vez, cuatro rondas: 10 de 24 fallaban; con la
-escritura de ahora, ninguno.
+Dos compilaciones en la misma carpeta (``make -j``, el editor y una terminal)
+escriben los mismos ``.phir`` de librería: la escritura tiene que ser atómica
+para que la otra no lea un archivo vacío o cortado.
 """
 
 from __future__ import annotations

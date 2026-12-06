@@ -9,11 +9,10 @@ from .state import LIBERADO, _Muertos
 
 
 class StatementsCheckMixin:
+    """Sentencias: camino lineal; las ramas copian 'muertos' y al cerrar se unen."""
+
     __slots__ = ()
 
-    # ------------------------------------------------------------------ #
-    # statements (camino lineal; las ramas copian y unen 'muertos')
-    # ------------------------------------------------------------------ #
     def check_block(self, statements: List[ast.Statement], muertos: _Muertos) -> None:
         for stmt in statements:
             self.check_stmt(stmt, muertos)
@@ -31,7 +30,7 @@ class StatementsCheckMixin:
         elif cls is ast.VarDecl:
             if stmt.value is not None:
                 self.check_expr(stmt.value, muertos)
-            _revive(muertos, stmt.name)  # binding nuevo: revive el nombre y campos
+            _revive(muertos, stmt.name)  # binding nuevo
         elif cls is ast.Block:
             self.check_block(stmt.statements, muertos)
         elif cls is ast.IfStmt:
@@ -45,8 +44,7 @@ class StatementsCheckMixin:
                     self.check_stmt(branch, else_muertos)
                 else:
                     self.check_block(branch.statements, else_muertos)
-            # union conservadora: movido en ALGUNA rama => movido despues
-            # (salvo en una rama que sale: por ella no hay "despues")
+            # unión conservadora, salvo la rama que sale: no tiene "después"
             if not _exits(stmt.then_block.statements):
                 muertos.update(then_muertos)
             if branch is None or isinstance(branch, ast.IfStmt) \
@@ -78,41 +76,30 @@ class StatementsCheckMixin:
                     return
                 muertos[path] = (LIBERADO, stmt.ln)
             else:
-                # 'free a[i].x;': la lectura si se verifica; el rastreo fino
-                # de una ruta dinamica queda para el MIR (igual que 'move').
+                # ruta dinámica: solo se verifica la lectura, como en 'move'
                 self.check_expr(target, muertos)
         elif cls is ast.ThrowStmt:
             self.check_expr(stmt.value, muertos)
         elif cls is ast.ExpectStmt:
-            # como un 'if' sin 'else': su bloque es un camino que puede no
-            # tomarse (si no se cumple, la prueba termina ahi)
+            # como un 'if' sin 'else'
             self.check_expr(stmt.condition, muertos)
             if stmt.body is not None:
                 rama = dict(muertos)
                 self.check_block(stmt.body.statements, rama)
                 muertos.update(rama)
         elif cls is ast.TryStmt:
-            # el try y el catch son caminos alternativos: cada uno parte del
-            # 'muertos' de entrada (copia) y al cerrar se unen conservadoramente
-            # (mismo criterio que if/else).
-            # El catch parte de la ENTRADA del try, no de su final: el throw
-            # pudo saltar antes de cualquier 'move' del try. Partir del final
-            # (como se hacia) rechazaba un programa valido —'try {
-            # verifica(); toma(move r); } catch (int e) { usa r }'— con
-            # SEM004; si el move si ocurrio, lo caza la ejecucion (RT001).
+            # cada catch parte de la entrada del try, no de su final: el
+            # throw pudo saltar antes de cualquier 'move' (si no, RT001)
             entrada = dict(muertos)
             try_muertos = dict(muertos)
             self.check_block(stmt.try_block.statements, try_muertos)
             muertos.update(try_muertos)
             for clausula in stmt.catches:
                 rama = dict(entrada)
-                # 'catch (R r)' liga un valor NUEVO (el lanzado), como un
-                # 'var': revive el nombre. Sin esto, 'throw move r;' dentro
-                # del try dejaba el 'r' del catch "movido" (SEM004 falso).
+                # 'catch (R r)' liga un valor nuevo, como un 'var'
                 _revive(rama, clausula.name)
                 self.check_block(clausula.block.statements, rama)
                 muertos.update(rama)
-            # el 'finally' corre despues de CUALQUIERA de los caminos: parte
-            # de su union (lo que cualquiera pudo haber movido)
+            # 'finally' parte de la unión de todos los caminos
             if stmt.finally_block is not None:
                 self.check_block(stmt.finally_block.statements, muertos)

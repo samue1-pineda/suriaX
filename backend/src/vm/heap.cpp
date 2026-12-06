@@ -1,4 +1,5 @@
-// El MONTON: objetos con generacion, huecos reutilizables, destruccion, movimiento, copia y sus estadisticas.
+// El monton: objetos con generacion, huecos reutilizables, destruccion,
+// movimiento, copia y estadisticas.
 #include "machine.hpp"
 
 namespace suriax::mir::vm {
@@ -62,13 +63,13 @@ RunStatus Machine::destroy(std::int64_t raiz, const Inst& inst) {
     while (!pendientes.empty()) {
         const std::int64_t h = pendientes.back();
         pendientes.pop_back();
-        // se vuelve a pedir en cada vuelta: un '__free__' crea objetos y
-        // puede mover el monton
+        // Se vuelve a pedir en cada vuelta: un '__free__' crea objetos y puede
+        // mover el monton.
         const HeapObject* obj = object(h);
         if (obj == nullptr) continue;
         if (obj->block) {
             if (obj->elem_layout < 0) continue;   // celdas escalares
-            // apiladas en orden: la ULTIMA sale primero
+            // Apiladas en orden: la ultima sale primero.
             for (const Value& celda : obj->campos) pendientes.push_back(celda.i);
             continue;
         }
@@ -172,7 +173,7 @@ void Machine::release(std::int64_t handle) {
                     if (c < obj->campos.size()) pendientes.push_back(obj->campos[c].i);
                 }
             }
-            // el almacenamiento de un contenedor muere con el
+            // El almacenamiento de un contenedor muere con el.
             if (const auto* bloques = of_shape(*obj, &Layout::bloques)) {
                 for (std::uint32_t c : *bloques) {
                     if (owned_block(*obj, c)) pendientes.push_back(obj->campos[c].i);
@@ -200,10 +201,10 @@ std::int64_t Machine::copy_object(std::int64_t handle) {
     const std::int32_t elem = origen->elem_layout;
     const bool block = origen->block;
     const std::int64_t nuevo = new_object(n, layout);
-    // 'new_object' puede mover el monton: se vuelve a pedir todo
+    // 'new_object' puede mover el monton: se vuelve a pedir todo.
     object(nuevo)->campos = object(handle)->campos;
     object(nuevo)->octetos = object(handle)->octetos;
-    // los campos ya los conto 'new_object' (los mismos que el origen)
+    // Los campos ya los conto 'new_object'.
     add_bytes(object(nuevo)->octetos.size());
     object(nuevo)->de_bytes = object(handle)->de_bytes;
     object(nuevo)->elem_layout = elem;
@@ -213,8 +214,7 @@ std::int64_t Machine::copy_object(std::int64_t handle) {
         for (std::uint32_t i = 0; i < n; ++i) propios.push_back(i);
     } else if (!block) {
         if (const auto* p = owned_of(*object(nuevo))) propios = *p;
-        // copiar un contenedor copia su almacenamiento: dos vectores, no
-        // dos nombres para el mismo bloque
+        // Copiar un contenedor copia su almacenamiento.
         if (const auto* bl = of_shape(*object(nuevo), &Layout::bloques)) {
             for (std::uint32_t c : *bl) {
                 if (owned_block(*object(nuevo), c)) propios.push_back(c);

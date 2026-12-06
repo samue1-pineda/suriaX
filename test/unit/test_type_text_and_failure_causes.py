@@ -1,18 +1,9 @@
 """El texto de los tipos en los diagnósticos y las causas que no se tiran.
 
-Dos defectos de la misma familia —el diagnóstico no dice la verdad— que se
-corrigieron juntos:
-
-1. Los tipos salían en dos notaciones según quién escribiera el mensaje:
-   ``'ptr C'`` (``Type.__repr__``, prefija) y ``'C ptr'``
-   (``extensions.format_type``, la del lenguaje). Ahora hay un solo
-   formateador, el ``repr``, y habla como se escribe el código.
-2. ``semantic/hooks/`` convertía cualquier excepción al leer la firma de un
-   hook en un tipo ``<?>`` dentro de un ``SEM006`` que culpaba al programa, y
-   ``semantic/extensions.py`` devolvía ``None`` ("no es un tipo") ante
-   cualquier excepción, sin decir cuál. Ahora solo se atrapa lo esperado (un
-   diagnóstico del lexer o del parser, y se cita), y un defecto del
-   compilador sube.
+Hay un solo formateador de tipos, el ``repr``, que habla como se escribe el
+código (``'C ptr'``). Al leer la firma de un hook o un tipo declarado solo se
+atrapa lo esperado (un diagnóstico del lexer o del parser, que se cita); un
+defecto del compilador sube.
 """
 
 from __future__ import annotations
@@ -50,8 +41,7 @@ def test_type_text_is_postfix_like_the_source():
 
 
 def test_format_type_is_the_same_formatter():
-    """``format_type`` delega en el ``repr``: antes además perdía los
-    argumentos de tipo (``Vector<int>`` salía ``Vector``)."""
+    """``format_type`` delega en el ``repr`` y conserva los argumentos de tipo."""
     from compiler.syntax.types_ast import PRIMITIVE_TYPES, nominal, pointer_of
     from compiler.sema.extensions import format_type
     t = pointer_of(nominal("Vector", (PRIMITIVE_TYPES["int"],)), mut=True)
@@ -60,8 +50,7 @@ def test_format_type_is_the_same_formatter():
 
 
 def test_a_diagnostic_names_the_pointer_as_it_is_written():
-    """El caso que se veía: SEM015 decía ``'ptr C'`` y aconsejaba ``'ptr
-    mutable C'``, una forma que el parser rechaza."""
+    """SEM015 nombra ``'C ptr'`` y aconseja una forma que el parser acepta."""
     _, _, errors = analyze("struct { int n; } C;\n"
                            "fn f(C ptr p) -> void { p.n = 7; }\n")
     assert [e.code for e in errors] == ["SEM015"], [e.code for e in errors]
@@ -111,9 +100,8 @@ def test_an_internal_failure_while_parsing_a_declared_type_is_not_hidden():
 
 
 def test_an_internal_failure_while_checking_a_hook_is_not_hidden():
-    """``hooks._validate_declared`` dejaba un ``<?>`` y culpaba al programa
-    con un SEM006. El fallo simulado solo ocurre cuando quien llama es
-    un modulo de ``hooks`` (el vocabulario se construye antes con el original)."""
+    """El fallo simulado solo ocurre cuando quien llama es un módulo de
+    ``hooks`` (el vocabulario se construye antes con el original)."""
     from compiler.parse import typed_ast
     from test_extension_vocabulary import _compilar, _declaracion, _extension_set
 

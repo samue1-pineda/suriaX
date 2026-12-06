@@ -1,10 +1,7 @@
 """Las herramientas de ``compiler/htims/utils/``: verificar, y los dos contratos.
 
-De una declaración salen dos cosas que hoy se copiaban a mano: la línea
-``hook fn`` que hay que escribir en el ``.srcx`` y el prototipo C++ que
-``logic_dir`` tendrá que implementar. Que se generen desde la MISMA firma es
-lo que impide que se desincronicen — copiarla es exactamente donde aparecen
-los desajustes que luego reporta la Semántica.
+La línea ``hook fn`` del ``.srcx`` y el prototipo C++ de ``logic_dir`` se
+generan desde la MISMA firma, para que no se desincronicen.
 """
 
 import os

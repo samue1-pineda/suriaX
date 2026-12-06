@@ -13,26 +13,16 @@ from .module_level import _build_globals, _destroy_globals, _run_module_level
 
 def run_tests(image: Image, config: Optional[dict] = None,
               depurador=None) -> int:
-    """Ejecuta los bloques ``test "..." { }`` del módulo PRINCIPAL.
+    """Ejecuta los bloques ``test "..." { }`` del módulo principal; 0 si todas pasan, 1 si alguna falla.
 
-    Cada prueba corre AISLADA: con sus globales RECIÉN iniciadas (las de
-    todas las unidades: se vuelve a correr el nivel de módulo) y destruidas
-    al terminarla. Así el resultado de una prueba no depende de cuáles
-    corrieron antes (decisión del mantenedor); antes se compartían, y una
-    prueba que cambiaba una global hacía fallar a la siguiente.
-
-    Un ``throw`` no capturado, un ``expect`` que no se cumple o un error de
-    ejecución la marca como FALLIDA (no aborta la corrida: sigue con las
-    demás); también un fallo al iniciar o al destruir sus globales. Aciertos
-    y fallos salen por el MISMO canal (la salida estándar), en el orden en que
-    corren: antes los fallos iban a la de error y en una tubería se
-    desordenaban. Devuelve 0 si todas pasan, 1 si alguna falla — el contrato
-    del runner de pruebas (``test/main.py``)."""
+    Cada prueba corre aislada, con globales recién iniciadas y destruidas al
+    terminar. Aciertos y fallos salen por la salida estándar, en orden.
+    """
     import sys
 
     from ..memory import native
     if native.AVAILABLE:
-        native.reset()      # como 'run': las celdas de ESTA corrida
+        native.reset()
 
     interp_cfg = ((config or {}).get("interpreter") or {})
     evaluator = Evaluator(
@@ -57,8 +47,7 @@ def run_tests(image: Image, config: Optional[dict] = None,
         else:
             print(f"  FAIL  {test.name}  ({detalle})")
             failed += 1
-        # lo que la prueba escribió por la salida de error (un 'stdp.eprint')
-        # no puede adelantarse a su resultado en una consola
+        # lo que la prueba escribió por stderr no puede adelantarse a su resultado
         sys.stdout.flush()
 
     if tests:
@@ -67,16 +56,7 @@ def run_tests(image: Image, config: Optional[dict] = None,
 
 
 def _run_isolated_test(evaluator: Evaluator, units: list, test) -> Optional[str]:
-    """Corre UNA prueba con globales propias: ``None`` si pasó, o por qué
-    falló.
-
-    1. globales nuevas en cada unidad y su nivel de módulo, como al empezar
-       un programa (librerías primero);
-    2. la prueba y sus cláusulas (``_run_test_case``);
-    3. sus globales mueren al terminar, en orden inverso, con la regla de
-       ``run``: pase o falle, y falle como falle (``expect``, ``throw``,
-       ``EXCxxx`` o un ``RT``).
-    """
+    """Corre una prueba con globales propias: ``None`` si pasó, o por qué falló."""
     for unit in units:
         unit.globals_frame = _build_globals(unit)
     detalle = None
@@ -86,7 +66,7 @@ def _run_isolated_test(evaluator: Evaluator, units: list, test) -> Optional[str]
     except (Thrown, SuriaXRuntimeError) as fallo:
         detalle = f"al iniciar los globales: {_describe_failure(fallo, evaluator)}"
     else:
-        # el programa principal es la ultima unidad (se inicia al final)
+        # el programa principal es la última unidad
         detalle = _run_test_case(evaluator, test, units[-1].globals_frame)
     try:
         _destroy_globals(units, evaluator)
@@ -98,13 +78,11 @@ def _run_isolated_test(evaluator: Evaluator, units: list, test) -> Optional[str]
 
 
 def _run_test_case(evaluator: Evaluator, test, globales: Frame) -> Optional[str]:
-    """Corre UNA prueba: ``None`` si pasó, o por qué falló.
+    """Corre el cuerpo y sus cláusulas: ``None`` si pasó, o por qué falló.
 
-    Falla con un ``expect`` que no se cumple, un ``throw`` que nadie atrapa o
-    un error de ejecucion. ``errfinally`` corre solo si fallo; ``finally``,
-    siempre y despues. Cada clausula corre en su propio ambito sobre los
-    globales (no ve los locales del cuerpo, que ya murieron). Si una clausula
-    falla a su vez, la prueba falla y se dice cual fue."""
+    ``errfinally`` corre solo si falló; ``finally``, siempre y después. Cada
+    cláusula corre en su propio ámbito sobre los globales.
+    """
     fallo = _failure_of(evaluator, test.body, globales)
     detalle = _describe_failure(fallo, evaluator) if fallo is not None else None
     if fallo is not None and test.HasField("errfinally"):
@@ -122,8 +100,7 @@ def _run_test_case(evaluator: Evaluator, test, globales: Frame) -> Optional[str]
 
 
 def _failure_of(evaluator: Evaluator, bloque, globales: Frame):
-    """Ejecuta ``bloque``; ``None`` si termino bien, o el fallo que lo cortó
-    (``ExpectFallido``, ``Thrown`` o un error de ejecución)."""
+    """Ejecuta ``bloque``: ``None`` si terminó bien, o el fallo que lo cortó."""
     try:
         evaluator._exec_block(bloque, Frame(parent=globales))
     except (ExpectFallido, Thrown, SuriaXRuntimeError) as exc:

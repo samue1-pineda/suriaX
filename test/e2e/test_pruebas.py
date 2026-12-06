@@ -1,12 +1,12 @@
-"""e2e/pruebas — ``test``, ``expect``, ``errfinally`` y ``finally``.
+"""``test``, ``expect``, ``errfinally`` y ``finally``.
 
     test "nombre" { expect (condicion); } errfinally { ... } finally { ... }
 
-Decisiones del mantenedor: ``expect`` es nativo y solo vale dentro de un
-``test``; su bloque es opcional; uno que no se cumple CORTA la prueba y no lo
-atrapa ningún ``catch``; ``errfinally`` (solo en un ``test``) corre si la
-prueba falló y ``finally`` siempre, después; una prueba sin ``expect`` es un
-error. Las pruebas corren con ``--test``, en el intérprete.
+``expect`` es nativo y solo vale dentro de un ``test``; su bloque es opcional;
+uno que no se cumple CORTA la prueba y no lo atrapa ningún ``catch``;
+``errfinally`` (solo en un ``test``) corre si la prueba falló y ``finally``
+siempre, después; una prueba sin ``expect`` es un error. Las pruebas corren
+con ``--test``, en el intérprete.
 """
 
 from __future__ import annotations
@@ -105,10 +105,8 @@ def test_un_throw_sin_atrapar_y_un_error_de_ejecucion_tambien_fallan():
 
 
 def test_los_locales_con_destructor_mueren_pase_o_falle():
-    """Regresión: una prueba no anotaba sus destrucciones (un local con
-    ``__free__`` no se destruía nunca). Y un ``expect`` que corta la prueba
-    desenrolla los ámbitos: destruye lo vivo, de adentro hacia afuera, antes
-    del ``errfinally``."""
+    """Un ``expect`` que corta la prueba desenrolla los ámbitos: destruye lo
+    vivo, de adentro hacia afuera, antes del ``errfinally``."""
     code, programa, _r = _pruebas(
         'struct { int id; } R;\n'
         'hook fn __free__(R ptr r) -> void { stdp.println(f"drop {r.id}"); }\n'
@@ -157,9 +155,7 @@ def test_las_clausulas_van_en_orden_y_no_se_sale_de_ellas():
 
 
 def test_una_prueba_rota_da_un_solo_error():
-    """Regresión: la recuperación del parser descartaba la prueba rota hasta
-    la llave de su cuerpo y dejaba las cláusulas sueltas: un PAR012 por
-    cláusula además del error real."""
+    """Sin un PAR012 por cláusula además del error real."""
     assert _codigos('test "x" { expect (true) } errfinally { } finally { }\n'
                     'fn main() -> int { return 0; }\n') == ["PAR003"]
 

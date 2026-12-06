@@ -10,16 +10,10 @@ from ...cursor import Cursor
 
 
 def _parse_function_type(cursor: Cursor, ctx: ParserContext) -> ast.TypeExpr:
-    """``"fn" "(" [ type { "," type } ] ")" [ "->" type ]`` -- un TIPO funcion.
+    """``"fn" "(" [ type { "," type } ] ")" [ "->" type ]``: un tipo función.
 
-    En posicion de tipo, ``fn`` va seguido de ``(``; en una declaracion, de
-    un nombre. Con eso basta para distinguirlas sin mirar mas lejos.
-
-    Sin flecha, el retorno es ``void``, igual que al declarar una funcion: la
-    misma ausencia significa lo mismo en los dos sitios. Lo que se escribe
-    tras la flecha es un ``type`` COMPLETO, con sus sufijos: por eso
-    ``fn(int) -> int?`` devuelve ``int?`` y para una funcion que puede faltar
-    hacen falta parentesis (``(fn(int) -> int)?``).
+    Sin flecha el retorno es ``void``; tras ella va un ``type`` completo, con
+    sus sufijos.
     """
     tok = cursor.advance()  # 'fn'
     if not cursor.check(TokenType.L_PAREN):
@@ -45,11 +39,7 @@ def _parse_function_type(cursor: Cursor, ctx: ParserContext) -> ast.TypeExpr:
 
 
 def _param_type(cursor: Cursor, ctx: ParserContext) -> ast.TypeExpr:
-    """Un parametro de un tipo funcion: solo su TIPO.
-
-    Si tras el tipo viene un nombre, lo escrito es una DECLARACION a la que le
-    falta el suyo (``fn (int x) -> int { ... }``): se dice eso, que es lo que
-    falta, en vez de un "se esperaba ')'" que apunta al sintoma."""
+    """Un parámetro de un tipo función: solo su tipo; un nombre detrás es una declaración sin nombre, y se dice así."""
     t = parse_type(cursor, ctx)
     nxt = cursor.peek()
     if nxt.type is TokenType.IDENTIFIER:

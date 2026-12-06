@@ -13,25 +13,21 @@ from .dumps import DumpsMixin
 
 
 class Parser(StagesMixin, DumpsMixin):
+    """Analizador sintáctico sobre una lista de tokens ya producida por el lexer."""
+
     __slots__ = ("tokens", "cursor", "ctx", "fuente")
 
     def __init__(self, tokens: List[Token]):
-        # el parser NADA MAS recibe los tokens ya generados por el lexer.
         self.tokens = tokens
         self.cursor = Cursor(tokens)
         self.ctx = ParserContext()
-        # el TEXTO del fuente, si quien lo corre lo tiene (solo para citarlo
-        # en la vista de desugaring; el parser no lo usa)
+        # el texto del fuente, si se tiene: solo lo cita la vista de desugaring
         self.fuente: Optional[str] = None
 
-    # ------------------------------------------------------------------ #
-    # punto de entrada real del parser
-    # ------------------------------------------------------------------ #
     def parse(self) -> ast.Program:
-        """Analiza el flujo completo segun la gramatica y devuelve el AST.
+        """Analiza el flujo completo y devuelve el AST.
 
-        Nunca lanza por errores de sintaxis: se recuperan en modo panico y
-        quedan acumulados en ``self.ctx.errors`` (mismo patron que
-        ``Lexer.errors``); el AST devuelto es el mejor esfuerzo posible.
+        No lanza por errores de sintaxis: se recuperan en modo pánico y
+        quedan en ``self.ctx.errors``.
         """
         return parse_program(self.cursor, self.ctx)

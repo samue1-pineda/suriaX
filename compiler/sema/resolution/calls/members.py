@@ -21,21 +21,15 @@ class CallMembersMixin:
 
     def _member_on_primitive(self, member: ast.MemberAccess,
                              obj_type: Optional[Type], called: bool) -> None:
-        """SEM042: un metodo o un campo sobre un PRIMITIVO (``s.len()``,
-        ``n.abs()``, ``s.length``), con la forma de suriaX como pista.
-
-        Un primitivo no tiene metodos ni campos y no puede tenerlos (SEM006
-        prohibe colgarle un hook). Antes compilaba y era RT011 al ejecutar,
-        con un mensaje que nombraba el VALOR y no el tipo (H04). Es el error
-        mas comun de quien viene de Python, JS o Rust. A traves de un
-        puntero (``str ptr``) es lo mismo."""
+        """SEM042: un método o campo sobre un primitivo (``s.len()``,
+        ``n.abs()``), también a través de un puntero, con la forma de suriaX
+        como pista."""
         core = _core(obj_type)
         if core is None or core.kind not in _PRINTABLE_PRIMITIVES:
             return
         written = format_type(core)
         receiver = _text_of(member.obj)
         if obj_type is not None and obj_type.kind is TypeKind.POINTER:
-            # la pista habla del valor apuntado: 'len(p[0])', no 'len(p)'
             receiver = f"{receiver}[0]"
         name = member.member
         what = (f"'{receiver}.{name}(...)'" if called
@@ -61,7 +55,7 @@ class CallMembersMixin:
         ))
 
     def _unbounded_member(self, typ: Optional[Type], what: str, node) -> None:
-        """``SEM043``: pedirle algo por su NOMBRE a un ``T`` sin cota."""
+        """``SEM043``: pedirle algo por su nombre a un ``T`` que no lo promete."""
         param = _core(typ)
         name = param.name if param is not None else "T"
         prometido = bounds_text(sorted(self._bound_env.get(name, ()),
@@ -80,10 +74,9 @@ class CallMembersMixin:
         ))
 
     def _call_member(self, node: ast.Call, callee: ast.MemberAccess) -> Optional[Type]:
+        """``a.m(...)``: función de un import, variante, método como función,
+        dunder, hook o campo que guarda una función."""
         obj = callee.obj
-        # cadena de imports de cualquier profundidad: 'IO.printf(...)',
-        # 'io.string.printf(...)' — la base (import o submodulo) valida
-        # existencia del miembro y aridad.
         base = self._import_chain_symbol(obj)
         if base is not None:
             member = self._resolve_import_member(base, callee)
@@ -91,7 +84,7 @@ class CallMembersMixin:
             if member is not None:
                 escrito = f"{_text_of(obj)}.{callee.member}"
                 if member.kind in (SymbolKind.VAR, SymbolKind.PARAM):
-                    # una GLOBAL de la libreria que guarda una funcion
+                    # una global de la librería que guarda una función
                     callee.restype = member.type
                     return self._call_through_value(node, member.type, escrito,
                                              arg_types)
@@ -99,49 +92,33 @@ class CallMembersMixin:
                     self._not_callable(node, escrito, "es un modulo")
                     return None
                 return self._check_call(member, node, arg_types)
-            # si la base es opaca (members None) ya se reporto al importar;
-            # si el miembro falta, _resolve_import_member ya reporto SEM011.
+            # librería opaca o miembro ausente: ya reportado
             return None
-        # 'Nodo.Literal(5)': el callee nombra una VARIANTE de un enum, no un
-        # metodo de un valor. Se resuelve antes de visitar 'obj' porque un
-        # nombre de tipo no es un valor y visitarlo daria SEM001.
+        # 'Nodo.Literal(5)': antes de visitar 'obj', que es un tipo y no un valor
         variante = self._named_variant(callee)
         if variante is not None:
             return self._construct_variant(node, variante)
-        # 'Punto.distancia(&p)': el objeto nombra un TIPO, no un valor. Es el
-        # metodo usado como funcion (el receptor va explicito), asi que se
-        # llama a ese valor como a cualquier otro.
+        # 'Punto.distancia(&p)': el método como función, receptor explícito
         if self._type_with_method(obj, callee.member) is not None:
             typ = self.visit_expr(callee)
             arg_types = [self.visit_expr(arg) for arg in node.args]
             if typ is None:
-                return None     # ya se dijo por que (SEM044, metodo inexistente)
+                return None     # ya reportado
             return self._call_through_value(node, typ, _text_of(callee), arg_types)
 
-        # no es una libreria: 'x.__next__()' despacha a un DUNDER del usuario
-        # (indexado por (tipo, nombre)); 'x.print()' a un hook del set fijo.
         obj_type = self.visit_expr(obj)
         arg_types = [self.visit_expr(arg) for arg in node.args]
         if _is_bare_param(_core(obj_type), self._generic_params()):
-            # 'f.aplica(x)' con 'f: F': el cuerpo no sabe con que se
-            # instanciara. Antes se dejaba pasar y era RT011 al ejecutar. Con
-            # una cota que lo promete ('F: Aplicable'), si se puede.
+            # 'f.aplica(x)' con 'f: F': solo si una cota lo promete
             bounded = self._call_on_bounded_param(node, callee, obj_type,
                                                   arg_types)
             if bounded is not _NOT_BOUND:
                 return bounded
             self._unbounded_member(obj_type, f"'.{callee.member}(...)'", node)
             return None
-        # canonicaliza el owner ('vec.Vector' -> 'Vector'): los dunders/hooks se
-        # registran bajo el nombre con el que la librería declaró el tipo, pero
-        # un valor puede venir anotado con el nombre CUALIFICADO (p. ej. un campo
-        # 'vec.Vector buf', que no se canonicaliza en su sitio como sí lo hace
-        # una variable). Sin esto, 'self.buf.push(x)' no encontraría el método.
+        # canónico: un campo 'vec.Vector buf' no se canonicalizó en su sitio
         owner = core_nominal_name(self._canonical(obj_type)) if obj_type is not None \
             else None
-        # dunder del usuario: 'x.__metodo__()' -> el dunder (owner, member).
-        # Anota el nodo (viaja al HIR); la EJECUCION real de dunders del
-        # usuario esta diferida al runtime, no al MIR.
         dunder = self.ctx.table.lookup_dunder(owner, callee.member)
         if dunder is not None:
             node.hook = dunder
@@ -155,16 +132,11 @@ class CallMembersMixin:
             self._record_instance(dunder, mapa, node)
             receptor = (dunder.param_types or (None,))[0]
             if _is_pointer(receptor) and receptor.mut:
-                # 'v[i].push(x)': el metodo modifica su receptor, y el
-                # receptor es la COPIA que entrego '__index__'. El resultado
-                # de una llamada SI se acepta ('abrir(...).write(...)'): es un
-                # valor nuevo, no la copia de algo guardado.
+                # 'v[i].push(x)' modificaría la copia de '__index__'; el
+                # resultado de una llamada sí vale: es un valor nuevo
                 self._no_write_to_copy(
                     obj, f"llamar a '{callee.member}' (modifica su receptor) "
                          "sobre", None, llamadas=False)
-                # ...y no se modifica lo que no es mutable: 'k.sube()' con 'k'
-                # 'const', 'p.sube()' con 'p' un 'C ptr', 'v.push(3)' con 'v'
-                # un 'Vector<int> ptr'. Antes solo 'p.n = 7' era un error.
                 self._check_writable(
                     obj, f"llamar a '{_text_of(obj)}.{callee.member}(...)', que "
                          "modifica su receptor (lo declara "
@@ -176,21 +148,16 @@ class CallMembersMixin:
                                     declarados, mapa, arg_types)
             for index, (arg, declarado) in enumerate(
                     zip(node.args, declarados), start=2):
-                # sustituido: 'v.push(r)' con 'Vector<R>' es un 'T' que se
-                # instancia como 'R', y ahi tambien hay que ceder con 'move'.
+                # sustituido: con 'Vector<R>', 'v.push(r)' también exige 'move'
                 instanciado = type_service.substitute(declarado, mapa)                     if mapa else declarado
                 self._transferred_argument(
                     f"{owner}.{callee.member}", index, arg, instanciado)
             if type_service.mentions_param(
                     dunder.type, frozenset(p for p in dunder.type_params
                                            if p not in mapa)):
-                return None     # un parametro propio sin deducir (AST007)
+                return None     # un parámetro propio sin deducir (AST007)
             return type_service.substitute(dunder.type, mapa)
-        # hook DECLARADO POR EL PROYECTO (HTIMS): se invoca como un método,
-        # por su nombre. No hay sintaxis dedicada que lo dispare —el
-        # compilador no sabe qué significa '__gravity__'—, así que la llamada
-        # explícita es su disparador hasta que la VM+JIT lo ligue a su lógica
-        # nativa. Ver compiler/htims/readme.md y semantic/extensions.py.
+        # un hook del proyecto no tiene sintaxis que lo dispare: se llama por nombre
         if owner is not None:
             extendido = self.ctx.table.lookup_hook(
                 owner, HookKind.EXTENDED, name=callee.member)
@@ -208,14 +175,8 @@ class CallMembersMixin:
     def _call_field(self, node: ast.Call, callee: ast.MemberAccess,
                       obj_type: Optional[Type], owner: Optional[str],
                       arg_types: list) -> Optional[Type]:
-        """``s.op(3)`` sin un metodo ``op``: un CAMPO que guarda una funcion.
-
-        Los metodos ganan (se miraron antes); si no hay ninguno, el nombre
-        puede ser un campo de tipo ``fn(...) -> R``, y entonces se llama a su
-        valor. Si el tipo es CONOCIDO y no tiene ni metodo ni campo con ese
-        nombre, la llamada no puede funcionar: antes pasaba en silencio y era
-        ``RT011`` al ejecutar.
-        """
+        """``s.op(3)`` sin método ``op``: llama al campo ``fn(...) -> R``, o
+        ``SEM042`` si el tipo conocido no tiene ni método ni campo así."""
         text = f"{_text_of(callee.obj)}.{callee.member}"
         core = _core(obj_type)
         if core is not None and core.kind is TypeKind.FUNCTION:
@@ -223,14 +184,13 @@ class CallMembersMixin:
                                "metodos; se llama con '(...)'")
             return None
         if owner is None:
-            # un PRIMITIVO no tiene metodos (H04); un tipo desconocido se
-            # deja pasar (otro error ya lo dijo)
+            # un primitivo no tiene métodos; un tipo desconocido pasa
             self._member_on_primitive(callee, obj_type, called=True)
             return None
         sym = type_service.resolve_canonical(owner, self.ctx.scope)
         if sym is None or sym.kind not in (SymbolKind.STRUCT,
                                                    SymbolKind.ENUM):
-            return None     # opaco o de una libreria que no cargo
+            return None     # opaco o de una librería que no cargó
         field_sym = (sym.members or {}).get(callee.member) \
             if sym.kind is SymbolKind.STRUCT else None
         if field_sym is not None:

@@ -1,12 +1,4 @@
-/**
- * Pruebas del control de flujo en el codegen.
- *
- * Todas EJECUTAN el binario: en una máquina de pila con control estructurado,
- * un `br` con la profundidad equivocada produce un módulo que valida a medias
- * o salta al sitio incorrecto, y eso solo se ve corriéndolo. Los mismos casos
- * se ejecutan por el backend JS para confirmar que los dos emisores están de
- * acuerdo — que es la razón de tener el WIR en medio.
- */
+// Pruebas del control de flujo en el codegen: ejecutan el WASM y comparan con el backend JS.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -38,9 +30,7 @@ async function instantiate() {
 /** Ejecuta la misma función en el backend JS, para comparar. */
 async function jsExports(): Promise<Record<string, (...args: never[]) => unknown>> {
   const { toBase64 } = await import("../../web/src/codegen/js.ts");
-  // el módulo JS exporta las funciones del programa por su nombre, igual que
-  // el WASM: los dos salen del mismo WIR y por eso se pueden comparar función
-  // a función.
+  // el módulo JS exporta las funciones por su nombre, igual que el WASM
   const url = "data:text/javascript;base64," +
     toBase64(new TextEncoder().encode(CONTROL.js!));
   return (await import(url)) as Record<string, (...args: never[]) => unknown>;

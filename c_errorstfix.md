@@ -512,15 +512,6 @@ completo, con lo que sí se cumple, es del mantenedor (`audit/`).
   compila**: es un aviso (`SEM030`), no un error, y la variante que falta no
   hace nada al ejecutar. Decisión pendiente: error (como Rust) o aviso. Prueba:
   `test/regression/sema/types/match_not_exhaustive.srcx` (afirma el aviso de hoy).
-- **[TYP-3]** **El target web no pasa su propia verificación de tipos**: `tsc
-  --noEmit` (TypeScript 5.9.3, con `--module preserve`) da 7 errores en
-  `web/src`. Dos `switch` del codegen no cubren todos los casos del WIR
-  (`codegen/js.ts:263`, `codegen/wat.ts:262`), `opt/dce/purity.ts` tiene una
-  función que puede terminar sin `return`, `target/restrictions.ts` compara
-  con `'lambdaExpr'`, que no existe en su unión (esa rama nunca se toma),
-  `hir/decode/pools.ts` puede devolver `undefined` donde el tipo dice `null`
-  y `target/policy.ts` (dos) choca con `exactOptionalPropertyTypes`.
-
 ## 4. Propiedad y memoria (intérprete y V0)
 
 - **[MEM-1]** **Un puntero a un local sin destructor que escapa** (a un vector, a un
@@ -729,12 +720,6 @@ El detalle está en [tools/playground/ARQUITECTURA.md](tools/playground/ARQUITEC
 - **[REPO-10]** **`.suriaX_config.yaml` está en `.gitignore`** y una prueba habla de "la
   configuración que se distribuye": hoy se omite diciéndolo.
 
-- **[REPO-11]** **`cd web && tsc --noEmit`, el comando que documenta
-  `web/README.md`, no verifica nada**: con `module: nodenext` y sin
-  `package.json`, TypeScript toma los `.ts` como CommonJS y rechaza cada
-  `export` (TS1287). Con `--module preserve --moduleResolution bundler`
-  verifica, y da los errores de `TYP-3`.
-
 ## 13. Límites del lenguaje que parecen errores
 
 No son fallos: son cosas que el lenguaje todavía no tiene. Se listan porque
@@ -767,7 +752,7 @@ quien las encuentra suele pensar que algo se rompió. Cada uno se ve con
   en `@impl(lib.Contrato)`. (`l09_trait_otra_lib`)
 - **[LIM-9]** `.name` de un enum solo vale sobre un item escrito (`TType.PLUS.name`), no
   sobre una variable. (`l10_name_variable`)
-- **[LIM-10]** No hay tablas Unicode en la V1 (ver `selfhost/frontend/readme.md`); las
+- **[LIM-10]** No hay tablas Unicode en la V1 (ver `docs/source/internals/selfhost.md`); las
   subcadenas sí existen (`text.slice`).
 - **[LIM-11]** **Un bloque de `mem` guardado en un campo es del struct que lo guarda**
   (se copia y se libera con él, como el buffer de un `std::vector`). Un

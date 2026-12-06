@@ -9,34 +9,23 @@ from ..typed_ast import resolve_types
 
 
 class StagesMixin:
+    """La tabla ``_TEST_TARGETS`` de fases volcables y cómo se piden."""
+
     __slots__ = ()
 
-    # ------------------------------------------------------------------ #
-    # orquestador de directivas de prueba (#test lexer/parser/ast)
-    # ------------------------------------------------------------------ #
     def consume_test_directive(self) -> Optional[str]:
         """Consume ``#test <objetivo>`` al inicio del flujo y devuelve el objetivo.
 
-        SOLO consume: no ejecuta nada ni imprime nada. Separarlo de
-        ``run_test_directive`` es lo que permite que un consumidor que unicamente
-        quiere PARSEAR el archivo -- el canal de diagnosticos del LSP, ver
-        ``driver/inspect/:emit_diagnostics`` -- salte la directiva igual que hace la
-        ruta normal, sin disparar el volcado de una fase.
-
-        Sin esa separacion ``#test`` llegaba a ``parse_directive``, que no tiene
-        rama para el, y un archivo VALIDO se reportaba con ``PAR020`` (y, por la
-        recuperacion en modo panico, con errores semanticos inventados detras).
-
-        Devuelve el nombre del objetivo (tal cual se escribio) o ``None`` si el
-        flujo no empieza por una directiva de prueba.
+        Solo consume, sin volcar nada: así quien solo quiere analizar el
+        archivo (el canal de diagnósticos) salta la directiva. Devuelve el
+        objetivo tal cual se escribió, o ``None``.
         """
         tok = self.cursor.peek()
         if tok.type is not TokenType.DIRECTIVE or tok.value != "test":
             return None
 
-        # Mirar el token siguiente SIN consumir la directiva todavia: si no hay
-        # objetivo, '#test' no es una directiva de prueba y el flujo debe quedar
-        # intacto para que el parser lo reporte como corresponde.
+        # sin objetivo, '#test' no es una directiva de prueba: el flujo queda
+        # intacto para que el parser lo reporte
         target = self.cursor.peek(1)
         if target.type is not TokenType.IDENTIFIER:
             return None
@@ -48,22 +37,16 @@ class StagesMixin:
     def run_test_directive(self, *, source_path: Optional[str] = None) -> Optional[str]:
         """Detecta y ejecuta ``#test <objetivo>`` al inicio del flujo.
 
-        Implementado: ``lexer`` (tokens), ``parser`` (AST en JSON), ``ast``
-        (AST-tipado en JSON), ``sem`` (tabla de simbolos en JSON). Devuelve
-        el objetivo ejecutado o ``None`` si el flujo no empieza con una
-        directiva de prueba reconocida. ``source_path`` (ruta del archivo
-        fuente) ancla la resolucion de ``.libsrx`` en ``#test sem``.
+        Devuelve el objetivo ejecutado, ``"unknown"`` si no existe, o ``None``
+        si el flujo no empieza por ``#test``. ``source_path`` ancla la
+        resolución de librerías.
         """
         target = self.consume_test_directive()
         if target is None:
             return None
 
-        # matching CASE-INSENSITIVE ('#test HIR' == '#test hir'): cada fase
-        # ejecuta sus prerequisitos internamente (hir corre lexer -> parser
-        # -> AST-tipado -> Semantica); el usuario solo nombra la que quiere
-        # ver. Un objetivo desconocido se reporta con la lista disponible en
-        # vez de caer al pipeline normal (que intentaria parsear '#test X'
-        # como codigo y daria un PAR003 confuso).
+        # sin distinguir mayúsculas; cada fase corre sus prerrequisitos. Un
+        # objetivo desconocido se reporta con la lista, no como un PAR003
         handler = self._TEST_TARGETS.get(target.lower())
         if handler is None:
             available = ", ".join(sorted(self._TEST_TARGETS))
@@ -73,9 +56,6 @@ class StagesMixin:
             return "unknown"
         return handler(self, source_path)
 
-    # tabla de despacho de '#test <fase>': nombre (minusculas) -> metodo.
-    # Agregar una fase nueva es agregar una entrada aqui (mismo patron que
-    # PRIMARY_HANDLERS del parser); el nombre devuelto es el ejecutado.
     def _run_test_lexer(self, source_path: Optional[str]) -> str:
         self._dump_tokens()
         return "lexer"
@@ -93,7 +73,7 @@ class StagesMixin:
     def _run_test_sem(self, source_path: Optional[str]) -> str:
         program = self.parse()
         resolve_types(program)
-        from compiler.sema import analyze  # import diferido, ver docstring del modulo
+        from compiler.sema import analyze  # diferido: el parser no depende de sema al cargar
         table, sem_errors = analyze(program, source_path=source_path)
         self._dump_sem(table, sem_errors)
         return "sem"
@@ -107,9 +87,7 @@ class StagesMixin:
         return "hir"
 
     def _run_test_desugar(self, source_path: Optional[str]) -> str:
-        """Lo que se escribio y lo que el compilador entiende: el HIR legible
-        con cada construccion que salio de un azucar marcada, y la linea del
-        fuente encima (ver ``src/HIR/desugar.py``)."""
+        """El HIR legible con cada construcción que salió de un azúcar marcada y su línea de fuente."""
         program = self.parse()
         resolve_types(program)
         from compiler.sema import analyze  # import diferido, ver docstring del modulo
@@ -138,16 +116,7 @@ class StagesMixin:
         return "desugar"
 
     def run_stage(self, name: str, *, source_path: Optional[str] = None) -> Optional[str]:
-        """Ejecuta el volcado de UNA fase, sin que el fuente traiga '#test'.
-
-        Misma tabla de despacho que ``#test <fase>`` -- una fase nueva sigue
-        siendo una entrada en ``_TEST_TARGETS`` y nada mas. Lo que cambia es
-        quien la pide: la directiva la pide DESDE el archivo, y esto la pide
-        desde fuera, que es lo que necesita un visualizador para mostrar
-        cualquier fase de un archivo que el usuario no quiere modificar.
-
-        Devuelve la fase ejecutada, o ``None`` si el nombre no existe.
-        """
+        """Ejecuta el volcado de una fase pedida desde fuera (``--emit-stage``); ``None`` si no existe."""
         handler = self._TEST_TARGETS.get(name.lower())
         if handler is None:
             return None

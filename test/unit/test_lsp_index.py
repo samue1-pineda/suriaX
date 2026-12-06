@@ -1,8 +1,6 @@
-"""unit/lsp_index — el canal de hover, ir a la definición y completar
-(``--emit-index``) y la vista de desugaring (``--emit-stage desugar``).
-
-Fija el CONTRATO con la extensión: la forma del JSON (``index_version``) y
-lo que promete cada campo. Si cambia, la extensión hay que actualizarla.
+"""El canal de hover, ir a la definición y completar (``--emit-index``) y la
+vista de desugaring (``--emit-stage desugar``): el contrato con la extensión
+(``index_version``).
 """
 
 from __future__ import annotations

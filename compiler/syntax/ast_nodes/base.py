@@ -5,12 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 
-# ============================================================================
-# raiz y marcadores
-# ============================================================================
-
 @dataclass(slots=True)
 class ASTNode:
+    """Raíz de todos los nodos: ``ln``/``col`` del primer token de la construcción."""
+
     ln: int
     col: int
 
@@ -31,9 +29,5 @@ class Declaration(ASTNode):
 
 
 class TypeExpr(ASTNode):
-    """Anotacion de tipo tal como se escribio en el fuente (sin resolver).
-
-    ``grammar/types/`` construye estos nodos; ``parser/typed_ast.py`` los
-    resuelve a un :class:`include.types_ast.Type` estructurado.
-    """
+    """Anotación de tipo tal como se escribió; ``typed_ast`` la resuelve a un ``types_ast.Type``."""
     __slots__ = ()

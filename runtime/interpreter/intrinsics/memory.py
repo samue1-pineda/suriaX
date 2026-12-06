@@ -10,11 +10,7 @@ from ..values import copy_on_bind
 
 
 def _suriax_reserve(size: Any) -> Block:
-    """``__reserve__(int n)`` -> bloque de ``n`` celdas contiguas (``null``).
-
-    Es la reserva CRUDA que una librería de vector (``stdlib/mem``) usa como
-    almacén; la indexación ``buf[i]`` del evaluator recorre estas celdas.
-    """
+    """``__reserve__(int n)`` -> bloque de ``n`` celdas contiguas (``null``)."""
     if not isinstance(size, int) or isinstance(size, bool) or size < 0:
         raise IndexOutOfRangeError(
             f"__reserve__ requiere un tamaño entero >= 0 (recibió {size!r})")
@@ -22,12 +18,7 @@ def _suriax_reserve(size: Any) -> Block:
 
 
 def _suriax_copy(dst: Any, src: Any, n: Any) -> None:
-    """``__copy__(dst, src, n)`` -> copia ``n`` elementos de ``src`` a ``dst``.
-
-    Ambos son bloques de ``__reserve__``; copia por VALOR celda a celda (lo
-    que necesita el crecimiento de un vector: reservar mayor, copiar, liberar
-    el viejo). Verifica límites en ambos extremos.
-    """
+    """``__copy__(dst, src, n)`` -> copia por valor ``n`` elementos de ``src`` a ``dst``, con límites."""
     if not isinstance(dst, Block) or not isinstance(src, Block):
         raise NotIndexableError(
             "__copy__ opera sobre bloques de __reserve__ (dst y src)")
@@ -38,20 +29,15 @@ def _suriax_copy(dst: Any, src: Any, n: Any) -> None:
         raise IndexOutOfRangeError(
             f"__copy__ de {n} elementos excede el tamaño de origen "
             f"({len(src)}) o destino ({len(dst)})")
-    # POR VALOR: un struct se copia (con sus bloques), como en la VM. Antes
-    # los dos bloques compartian el mismo objeto, y soltar el viejo —que
-    # destruye lo que tiene— se llevaba los datos del nuevo.
+    # por valor, como en la VM: soltar el viejo destruye lo que tiene
     for i in range(n):
         dst.cells[i].write(copy_on_bind(src.cells[i].read()))
 
 
 def _suriax_take(block: Any, i: Any) -> Any:
-    """``__take__(bloque, i)`` -> SACA el valor de la celda ``i``.
+    """``__take__(bloque, i)`` -> saca el valor de la celda ``i``, que queda movida.
 
-    La celda queda MOVIDA (vacía): el valor tiene un dueño nuevo —quien lo
-    recibe— y el bloque ya no lo destruye al soltarse. Leerla otra vez es
-    RT001; escribirla la revive. Es lo que necesita ``pop`` de un vector de
-    valores con destructor: devolver una COPIA dejaría dos dueños.
+    El valor pasa a quien lo recibe; el bloque ya no lo destruye al soltarse.
     """
     if not isinstance(block, Block):
         raise NotIndexableError(
@@ -60,13 +46,7 @@ def _suriax_take(block: Any, i: Any) -> Any:
 
 
 def _suriax_move(dst: Any, src: Any, n: Any) -> None:
-    """``__move__(dst, src, n)`` -> MUEVE ``n`` celdas de ``src`` a ``dst``.
-
-    Como ``__copy__``, pero las celdas de origen quedan vacías: cada valor
-    tiene un solo dueño, ahora el bloque nuevo. Es como crece un vector de
-    valores con destructor: reservar mayor, mover y soltar el viejo (que ya
-    no tiene nada que destruir).
-    """
+    """``__move__(dst, src, n)`` -> mueve ``n`` celdas de ``src`` a ``dst``; las de origen quedan movidas."""
     if not isinstance(dst, Block) or not isinstance(src, Block):
         raise NotIndexableError(
             "__move__ opera sobre bloques de __reserve__ (dst y src)")
@@ -82,17 +62,9 @@ def _suriax_move(dst: Any, src: Any, n: Any) -> None:
 
 
 def _suriax_release(block: Any) -> None:
-    """``__release__(bloque)`` -> el bloque deja de ser válido.
+    """``__release__(bloque)`` -> marca cada celda como liberada; un acceso posterior es RT003.
 
-    No devuelve memoria al sistema —de eso se encarga el recolector de
-    Python, y en el backend nativo lo hará el asignador de verdad—: lo que
-    hace es marcar cada celda como LIBERADA, que es el invariante que le
-    importa al lenguaje. Así un acceso posterior falla con el
-    ``UseAfterFreeError`` que ya existe, en vez de leer un bloque que su
-    dueño creía haber soltado.
-
-    Es lo que permite que un contenedor CREZCA sin fugar: reservar mayor,
-    copiar y soltar el viejo (ver ``stdlib/mem/main.libsrx``).
+    No devuelve memoria al sistema: eso lo hace el recolector de Python.
     """
     if not isinstance(block, Block):
         raise NotIndexableError(
@@ -100,8 +72,7 @@ def _suriax_release(block: Any) -> None:
             f"(recibió {block!r})")
     for cell in block.cells:
         cell.free()
-        # quien la lea despues por un prestamo viejo sabra que fue el BLOQUE
-        # el que se solto (el contenedor crecio o murio), no un 'free' suyo
+        # cambia el mensaje de un acceso posterior (ver 'freed_message')
         cell.released = True
 
 

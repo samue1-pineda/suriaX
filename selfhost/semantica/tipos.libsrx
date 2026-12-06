@@ -1,18 +1,6 @@
-/- semantica.tipos — el UNIVERSO de tipos: cada tipo distinto, una vez
-   (`compiler/syntax/types_ast.py`).
-
- En la V0 un `Type` contiene a otros (`inner`, `args`): es recursivo. El
- lenguaje no tiene tipos recursivos, así que aquí los tipos viven en una
- ARENA y se nombran por su índice, igual que los nodos del árbol
- (`frontend.arbol`). Un `ptr int` es un `Tipo` cuyo `inner` es el índice
- de `int`.
-
- Cada tipo se guarda UNA vez (interning): dos `int` construidos por
- separado son el mismo índice. Así comparar dos tipos es comparar dos
- enteros, que es lo que hace la V0 con `==` sobre sus `Type` (estructural).
-
- El índice 0 es "sin tipo" (el `None` de la V0).
--/
+// semantica.tipos: el universo de tipos, en una arena con cada forma una sola vez (comparar tipos es comparar índices).
+//
+// El índice 0 es "sin tipo" (el `None` de la V0).
 
 #import array.vector as vec
 #import collections.dictionary as dic

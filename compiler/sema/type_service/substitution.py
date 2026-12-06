@@ -9,18 +9,10 @@ from .canonical import _rebuild_function
 
 
 def substitute(t: Optional[Type], mapa: dict) -> Optional[Type]:
-    """Reemplaza los PARAMETROS de tipo de ``t`` por sus argumentos.
+    """Reemplaza los parámetros de tipo de ``t`` según ``mapa``.
 
-    Es lo que convierte la declaracion de un generico en un tipo concreto: el
-    campo ``T ptr mutable`` de un ``Vector<T>``, visto a traves de un
-    ``Vector<int>``, es ``int ptr mutable``. Sin esto los genericos serian
-    sintaxis sin significado — el consumidor escribiria ``Vector<int>`` y el
-    compilador seguiria viendo ``T``.
-
-    Recorre los envoltorios (``ptr``/``?``/``error``) y los argumentos de un
-    generico anidado (``Vector<Vector<T>>``). ``Type`` es frozen, asi que
-    reconstruye solo lo que cambia: si no hay nada que sustituir devuelve el
-    MISMO objeto, que es el caso de casi todos los tipos de un programa.
+    Recorre envoltorios, tipos función y argumentos anidados; devuelve el
+    mismo objeto si nada cambia.
     """
     if t is None or not mapa:
         return t
@@ -32,8 +24,6 @@ def substitute(t: Optional[Type], mapa: dict) -> Optional[Type]:
         return t if args == t.args else Type(TypeKind.NOMINAL, name=t.name,
                                              args=args)
     if t.kind is TypeKind.FUNCTION:
-        # 'fn(T ptr, T ptr) -> int' dentro de 'Vector<T>', visto desde un
-        # 'Vector<int>', es 'fn(int ptr, int ptr) -> int'
         return _rebuild_function(t, lambda x: substitute(x, mapa))
     if t.inner is None:
         return t
@@ -44,11 +34,8 @@ def substitute(t: Optional[Type], mapa: dict) -> Optional[Type]:
 
 
 def bindings(symbol: Symbol, t: Optional[Type]) -> dict:
-    """Mapa ``parametro -> argumento`` de un uso concreto de un generico.
-
-    Vacio si el tipo no es generico, que es lo que hace que :func:`substitute`
-    salga por el camino rapido en la inmensa mayoria de los casos.
-    """
+    """Mapa ``parámetro -> argumento`` de un uso concreto de un genérico
+    (vacío si no es genérico)."""
     if not symbol.type_params or t is None or not t.args:
         return {}
     return dict(zip(symbol.type_params, t.args))
@@ -56,8 +43,7 @@ def bindings(symbol: Symbol, t: Optional[Type]) -> dict:
 
 def mentions_param(t: Optional[Type], params) -> bool:
     """¿``t`` nombra alguno de los parámetros de tipo ``params`` (``T``,
-    ``Caja<T>``, ``T ptr``)? Es la pregunta de un GENÉRICO: lo que se sabe de
-    un ``T`` depende de con qué se instancie."""
+    ``Caja<T>``, ``T ptr``)?"""
     if t is None or not params:
         return False
     if t.kind is TypeKind.NOMINAL:

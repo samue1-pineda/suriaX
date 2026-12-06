@@ -1,13 +1,7 @@
-"""grammar/errors — cada error de sintaxis dispara SU código, y solo ese.
+"""Cada error de sintaxis dispara SU código, y solo ese; la forma válida de
+cada par no produce ningún diagnóstico.
 
-Contrato de la suite negativa aplicado a la gramática: se comprueba el
-CÓDIGO (``PAR003``, ``PAR026``...), nunca el texto del mensaje. El objetivo
-declarado de estos tests es hacer OBTENIBLE el error: dado un fuente roto de
-una forma concreta, saber qué código debe salir y en qué línea, sin leer el
-resto del pipeline.
-
-El otro lado del contrato importa igual: la forma VÁLIDA de cada par no debe
-producir ningún diagnóstico (cero falsos positivos).
+Se comprueba el código (``PAR003``, ``PAR026``...), nunca el texto del mensaje.
 """
 
 from __future__ import annotations
@@ -145,11 +139,8 @@ def test_import_sin_nombre():
 
 
 def test_alias_de_modulo_con_palabra_reservada():
-    """PAR026: el alias de un '#export' choca con una palabra clave.
-
-    El diagnóstico genérico ('se esperaba IDENTIFIER, se encontro STR') no
-    decía nada; este nombra la causa y la salida.
-    """
+    """PAR026: el alias de un '#export' choca con una palabra clave; el
+    diagnóstico nombra la causa y la salida."""
     _assert_code("#import bad.str;", "PAR026")
     _assert_code("#import free;", "PAR026")
     _assert_clean("#import bad.cadena;")
@@ -179,7 +170,7 @@ def test_bloque_suelto_no_es_sentencia():
 
 
 def test_case_con_bloque_no_se_lee_como_literal():
-    """Regresión: el patrón de un 'case' no debe comerse el '{' del cuerpo."""
+    """El patrón de un 'case' no debe comerse el '{' del cuerpo."""
     _assert_clean("fn f() -> void { match (c) { case Origen { g(1); }; } };")
 
 

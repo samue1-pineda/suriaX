@@ -1,26 +1,8 @@
-"""Verificador de caché de build (``./build/cache``).
+"""Caché persistente de build (``cache.dir``, por defecto ``./build/cache``) con su ``manifest.json``.
 
-Módulo del paquete ``config/``. El build system (**suriniX**) y el runtime
-system aún no existen (ROADMAP Fase 10), pero esta es su **puerta de
-entrada**: define DÓNDE vive la caché, su manifiesto y la regla de
-invalidación, para que cuando esas piezas lleguen no haya que decidir (ni
-migrar) nada de esto.
-
-Contenido hoy:
-
- - ``ensure_cache_dir``: crea/verifica ``cache.dir`` del yaml
-   (default ``./build/cache``, relativo a la raíz del proyecto).
- - manifiesto ``manifest.json``: mapa ``clave -> {path, mtime, size}``.
-   La clave es la ruta absoluta del archivo origen (p. ej. una ``.libsrx``
-   parseada); la invalidación es por **mtime + tamaño** (barata y
-   suficiente para archivos locales; si el objetivo WIP exige más, se
-   cambia por hash de contenido AQUÍ y en ningún otro sitio).
- - ``verify_cache``: poda del manifiesto las entradas cuyo origen cambió o
-   desapareció, y devuelve el reporte.
-
-La caché en memoria de librerías (``src/linker_p/cache.py``) es independiente
-(vive un proceso); este módulo es la versión PERSISTENTE entre procesos que
-suriniX consumirá.
+El manifiesto mapea ``ruta absoluta -> {path, mtime, size}`` y se invalida
+por mtime + tamaño. Aún sin consumidores; la caché en memoria del linker
+(``compiler/linker/cache.py``) es otra cosa.
 """
 
 from __future__ import annotations
@@ -96,11 +78,8 @@ def is_fresh(manifest: dict, key: str) -> bool:
 
 
 def verify_cache(config: Optional[dict]) -> dict:
-    """Verifica el manifiesto completo: poda entradas obsoletas.
-
-    Devuelve ``{"dir", "total", "fresh", "pruned"}``. Nunca lanza: una caché
-    rota se descarta, no bloquea la compilación.
-    """
+    """Poda del manifiesto las entradas obsoletas y devuelve ``{"dir",
+    "total", "fresh", "pruned"}``. Nunca lanza: una caché rota se descarta."""
     if not cache_enabled(config):
         return {"dir": cache_dir(config), "total": 0, "fresh": 0, "pruned": 0}
 

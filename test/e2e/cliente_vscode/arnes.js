@@ -1,18 +1,10 @@
 // @ts-check
 'use strict';
 /**
- * Arnés de `test_cliente_vscode.py`: carga el cliente de la extensión
- * (`tooling/vscode/extension.js`) con un módulo `vscode` FALSO y lo hace
- * hablar con el servidor de lenguaje de verdad.
- *
- * El `vscode` falso guarda lo que la extensión registra (proveedores,
- * oyentes, la colección de diagnósticos) para que el arnés haga de editor:
- * abre un documento, espera sus diagnósticos, pide hover/definición/símbolos/
- * completar, cambia el texto y desactiva la extensión. Al final escribe en
- * stdout UN JSON con lo que vio; las comprobaciones están en Python.
- *
- * No es VS Code: prueba que el cliente traduce bien el protocolo a la API,
- * no que la API se comporte como la del editor.
+ * Arnés de `test_cliente_vscode.py`: carga el cliente de la extensión con un
+ * módulo `vscode` FALSO, hace de editor contra el servidor de lenguaje de
+ * verdad y escribe en stdout UN JSON con lo que vio (las comprobaciones están
+ * en Python).
  *
  *     node arnes.js <carpeta de la extensión> <python> <raíz del compilador> <entrada.json>
  */

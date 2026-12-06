@@ -1,10 +1,4 @@
-# =============================================================================
-# SuriaXOptions — opciones y ajustes comunes a todo el lado nativo.
-#
-# Lo que antes se repetía en cada CMakeLists.txt de módulo (estándar de C++,
-# export de compile_commands, tipo de build por defecto) vive aquí y se aplica
-# una vez.
-# =============================================================================
+# Opciones y ajustes comunes a todo el lado nativo.
 
 include_guard(GLOBAL)
 
@@ -20,64 +14,59 @@ option(SURIAX_BUILD_BACKEND
     "Compilar el backend C++ (HIR, MIR, VM); solo necesita un compilador de C++20" ON)
 
 # Sanitizadores para el backend C++: "" (ninguno), "address", "undefined" o
-# "address;undefined". Es un build de DIAGNÓSTICO, no de uso: más lento y
-# con otros límites de pila. Ver suriax_aplicar_sanitizadores().
+# "address;undefined". Es un build de diagnostico. Ver
+# suriax_aplicar_sanitizadores().
 set(SURIAX_SANITIZE "" CACHE STRING
     "Sanitizadores del backend C++: address, undefined o address;undefined")
 
-# UBSan en modo TRAMPA: un comportamiento indefinido detiene el programa con
-# una instruccion ilegal en vez de llamar al runtime de UBSan. No dice QUE
-# regla se rompio (eso lo da el runtime), pero no lo necesita: sirve donde el
-# runtime no existe (clang para Windows x64 sin compiler-rt de UBSan). Solo
-# GCC/Clang. Ver cmake/README.md ("Un build de diagnostico").
+# UBSan en modo trampa: un comportamiento indefinido detiene el programa con
+# una instruccion ilegal, sin el runtime de UBSan (clang para Windows x64 no
+# lo trae). No dice que regla se rompio. Solo GCC/Clang.
 option(SURIAX_SANITIZE_TRAP
     "UBSan sin runtime (-fsanitize-trap=undefined): detiene en vez de informar" OFF)
 
 # MSVC: /RTC1 (el chequeo de pila de Debug) no convive con /fsanitize=address.
-# Se quita aquí, a nivel de directorio: las banderas por configuración se leen
-# al final del directorio y cambiarlas dentro de una función no llega.
+# Se quita a nivel de directorio: las banderas por configuracion se leen al
+# final del directorio y cambiarlas dentro de una funcion no llega.
 if(MSVC AND "address" IN_LIST SURIAX_SANITIZE)
     string(REPLACE "/RTC1" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
 endif()
 
-# El estándar de C++ NO es una opción: lo fija 'version.py' (CXX_STANDARD)
-# y lo lee el CMakeLists.txt raíz antes de llegar aquí (SURIAX_CXX_STANDARD).
+# El estandar de C++ no es una opcion: lo fija 'version.py' y lo lee el
+# CMakeLists.txt raiz (SURIAX_CXX_STANDARD).
 
 # --- ajustes comunes --------------------------------------------------------
 
-# Exactamente ese estándar (REQUIRED), sin extensiones del compilador
-# (gnu++20 no es C++20): así GCC, Clang y MSVC compilan el MISMO lenguaje.
+# Exactamente ese estandar, sin extensiones del compilador (gnu++20 no es
+# C++20): GCC, Clang y MSVC compilan el mismo lenguaje.
 set(CMAKE_CXX_STANDARD ${SURIAX_CXX_STANDARD})
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Posición independiente: todo módulo de Python es una biblioteca compartida.
+# Posicion independiente: todo modulo de Python es una biblioteca compartida.
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-# compile_commands.json para clangd/el IDE: sin esto, los headers de pybind11
-# aparecen como errores falsos en el editor (era el motivo del ajuste en el
-# CMakeLists de logic_mem).
+# compile_commands.json para clangd y el IDE.
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# Sin tipo de build explícito, CMake compila SIN optimizar y sin símbolos: el
-# backend de memoria se nota. Se elige uno por defecto y se avisa.
+# Sin tipo de build explicito, CMake compila sin optimizar: se elige uno por
+# defecto y se avisa.
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE "RelWithDebInfo" CACHE STRING
         "Tipo de build (Debug, Release, RelWithDebInfo, MinSizeRel)" FORCE)
     message(STATUS "suriaX: CMAKE_BUILD_TYPE no estaba definido -> RelWithDebInfo")
 endif()
 
-# Un build in-source mezclaría los artefactos con el código y rompería el
-# .gitignore (que ignora 'build/', no la raíz).
+# Un build in-source mezclaria los artefactos con el codigo y el .gitignore
+# (que ignora 'build/', no la raiz).
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_BINARY_DIR)
     message(FATAL_ERROR
         "suriaX: no compiles dentro del propio repositorio.\n"
         "  -> cmake -S . -B build && cmake --build build")
 endif()
 
-# Restos del esquema anterior (un build tree por módulo): su caché apunta a un
-# CMakeLists.txt que ya no existe, así que un 'cmake ..' ahí dentro fallaría
-# con un mensaje que no explica nada. Mejor decirlo al configurar.
+# Un build tree viejo dentro de un modulo tiene una cache que apunta a un
+# CMakeLists.txt que ya no existe: se avisa al configurar.
 file(GLOB _suriax_stale_caches "${CMAKE_SOURCE_DIR}/runtime/*/build/CMakeCache.txt")
 foreach(_cache IN LISTS _suriax_stale_caches)
     get_filename_component(_dir "${_cache}" DIRECTORY)

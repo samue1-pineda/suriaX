@@ -1,19 +1,9 @@
-"""backend/backend_cpp: cotas, deducción y métodos genéricos en la VM (paso 4).
+"""Cotas, deducción y métodos genéricos en la VM.
 
-Lo nuevo del paso 4 es casi todo del frontend: la deducción, las cotas que
-se comprueban (``<T: Ord>``) y los métodos genéricos no cambian el HIR —el
-genérico se instancia igual—, y la VM los ejecuta como antes.
-
-Lo único que el HIR lleva de nuevo es una llamada que la Semántica comprobó
-contra una COTA y no contra un tipo: ``print(x)`` con ``T: Print`` o
-``x.area()`` con ``T: Forma``. Viaja como un ``HookRef`` cuyo dueño es el
-PARÁMETRO (``T``), igual que ``hash(x)``, y el destino depende de la
-instancia. El intérprete la despacha con el tipo del valor; la VM la
-RECHAZA al bajar a MIR con ``VM003`` y su posición (antes salía como una
-llamada "SIN RESOLVER", sin código), y nunca ejecuta otra cosa.
-
-Se corren con ``SURIAX_HIR_BIN`` apuntando a una VM compilada del
-repositorio; sin VM, se omiten diciéndolo.
+Una llamada comprobada contra una COTA (``print(x)`` con ``T: Print``) viaja
+como un ``HookRef`` cuyo dueño es el parámetro ``T``: el intérprete la
+despacha por el tipo del valor; la VM la rechaza al bajar a MIR con ``VM003``.
+Sin VM (``SURIAX_HIR_BIN``), se omiten.
 """
 
 import os

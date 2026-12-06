@@ -14,7 +14,7 @@ def _void_kind_value() -> int:
     return load_hir_pb2().TypeKind.Value("VOID")
 
 
-#: se resuelven una vez por proceso: el enum del esquema no cambia en caliente.
+#: se resuelven una vez por proceso
 _VOID_KIND = None
 
 
@@ -31,7 +31,7 @@ _ERROR_KIND = None
 _KINDS_TEXT = None
 
 
-#: el prefijo de la ruta PUBLICA de una libreria de la stdlib
+#: el prefijo de la ruta pública de una librería de la stdlib
 #: (``Module.source_file``), el mismo que escribe el linker
 _STDLIB_PREFIX = "<stdlib>/"
 
@@ -55,7 +55,7 @@ _TK_STR = 6
 _TK_BYTE = 12   # 'byte': un int de Python en 0..255
 
 
-_TK_NOMINAL = 9   # espejo de TypeKind.NOMINAL en el esquema del HIR
+_TK_NOMINAL = 9
 
 
 _TK_POINTER = 7
@@ -73,4 +73,4 @@ _TK_FUNCTION = 13  # 'fn(A) -> R': args = parametros, inner = retorno
 _TK_ERROR = 11     # 'error T': transparente en la ruta de exito
 
 
-_SK_ENUM = 3      # espejo de SymbolKind.ENUM
+_SK_ENUM = 3      # SymbolKind.ENUM

@@ -10,20 +10,12 @@ from ...cursor import Cursor
 
 
 def _generic_type_args(cursor: Cursor, ctx: ParserContext, permitidos):
-    """``"<" type { "," type } ">"`` SI y solo si le sigue uno de ``permitidos``.
+    """``"<" type { "," type } ">"`` si y solo si le sigue uno de ``permitidos``.
 
-    Devuelve ``(argumentos, token que sigue)``, o ``(None, X)`` si lo que
-    hay no es esa forma (``X`` es el token tras el ``>`` si los tipos se
-    leyeron, ``None`` si ni eso) — en cuyo caso el cursor queda EXACTAMENTE donde
-    estaba y el ``<`` lo recoge el motor Pratt como comparacion. Es el unico
-    retroceso del parser, y esta acotado: nunca cruza el ``>``, y ningun
-    error llega a ``ctx`` porque ``parse_type_args`` senala lanzando, no
-    registrando.
-
-    ``permitidos`` es lo que separa ``Caja<int>{...}`` (literal) de
-    ``make<int>(...)`` (llamada). Dentro de la condicion de un ``if`` no se
-    admite el literal (``ctx.no_struct_literal``), pero la LLAMADA si: no
-    puede confundirse con el cuerpo del ``if`` porque termina en ``)``.
+    Devuelve ``(argumentos, token que sigue)``, o ``(None, X)`` con el cursor
+    donde estaba (``X`` es el token tras el ``>`` si los tipos se leyeron).
+    Es el único retroceso del parser: nunca cruza el ``>`` y no registra
+    errores en ``ctx``.
     """
     inicio = cursor.pos
     from ...grammar.types import parse_type_args
@@ -34,27 +26,20 @@ def _generic_type_args(cursor: Cursor, ctx: ParserContext, permitidos):
         return None, None
     siguiente = cursor.peek().type
     if siguiente not in permitidos:
-        # se devuelve QUE seguia: tras 'nombre<tipos>' un fin de valor
-        # ('maximo<int>;') es un generico sin llamar, no una comparacion
+        # tras 'nombre<tipos>' un fin de valor ('maximo<int>;') es un genérico
+        # sin llamar, no una comparación
         cursor.pos = inicio
         return None, siguiente
     return args, siguiente
 
 
-#: lo que puede seguir a un VALOR completo (fin de sentencia, de argumento o
-#: de agrupacion). Tras 'nombre<tipos>' ninguna comparacion termina asi —a
-#: 'a < b >' le falta un operando—, asi que ahi solo cabe un generico.
+#: lo que puede seguir a un valor completo; tras 'nombre<tipos>' ninguna
+#: comparación termina así ('a < b >' no tiene operando)
 _VALUE_END = (TokenType.SEMICOLON, TokenType.COMMA, TokenType.R_PAREN)
 
 
 def _generic_without_call(less, name: str) -> None:
-    """``maximo<int>`` sin llamarlo: una funcion GENERICA usada como valor.
-
-    Las funciones son valores, pero una generica todavia no: haria falta que
-    el HIR lleve la instancia (con que tipos se usa) para que un backend que
-    monomorfiza sepa que copia bajar, y eso no se decidio. Se rechaza aqui,
-    donde se ve la forma, con lo que hay que escribir; sin esto el error
-    salia sobre el '>' hablando de una comparacion que nadie escribio."""
+    """Rechaza ``maximo<int>`` sin llamarlo: una función genérica no es todavía un valor."""
     raise ParseError.InvalidExpressionError(
         f"'{name}<...>' sin llamar: una funcion GENERICA todavia no se "
         "puede usar como valor. Envuelvela en una funcion con los tipos "
@@ -65,13 +50,11 @@ def _generic_without_call(less, name: str) -> None:
 
 
 def _comparison_reading(ctx: ParserContext, name: str, type_args) -> str:
-    """La explicacion de ``a<b, c>(d)`` cuando tambien eran dos comparaciones.
+    """La explicación de ``a<b, c>(d)`` cuando también eran dos comparaciones, o ``""``.
 
-    Solo entre los argumentos de una llamada (``dos(a < b, c > (d))``), con
-    dos o mas argumentos de tipo y todos nombres a secas: es la unica forma
-    en que la coma puede separar dos comparaciones. La lectura GENERICA se
-    mantiene (decision del mantenedor); esto solo se pega al error que
-    produzca, para que diga por que se leyo asi y como escribir la otra."""
+    Solo entre argumentos de una llamada y con dos o más nombres a secas. La
+    lectura genérica se mantiene; esto se pega al error que produzca.
+    """
     if not ctx.in_call_args or len(type_args) < 2:
         return ""
     names = []

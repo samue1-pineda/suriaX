@@ -22,14 +22,12 @@ class _Continue(Exception):
 
 
 class ExpectFallido(Exception):
-    """Un ``expect`` que no se cumplio: la prueba en curso TERMINA.
+    """Un ``expect`` que no se cumplió: la prueba en curso termina.
 
-    No es un :class:`Thrown`: ningun ``catch`` lo atrapa (una prueba no puede
-    rescatarse de su propia comprobacion). Los ``finally`` que atraviesa si
-    corren, como con un ``return``. Lo recibe ``interpreter.run_tests``.
-
-    ``texto`` es la condicion como se escribio; ``valores``, los dos lados de
-    una comparacion (``None`` si la condicion no es una)."""
+    Ningún ``catch`` lo atrapa; los ``finally`` que atraviesa sí corren.
+    ``texto`` es la condición como se escribió; ``valores``, los dos lados de
+    una comparación (``None`` si no es una).
+    """
 
     __slots__ = ("texto", "ln", "col", "valores")
 
@@ -49,12 +47,7 @@ class ExpectFallido(Exception):
 
 
 class Thrown(Exception):
-    """Propagación de un ``throw`` por la pila (modelo de excepciones).
-
-    Distinta de :class:`SuriaXRuntimeError`: esto es control de flujo del
-    PROGRAMA (lo captura un ``try``/``catch``), no un fallo del intérprete.
-    Si escapa hasta la raíz, ``interpreter.run`` la reporta como error de
-    runtime no capturado."""
+    """Un ``throw`` del programa subiendo por la pila hasta un ``try``/``catch`` (o hasta ``run``)."""
 
     __slots__ = ("value", "ln", "col", "tipo", "unit")
 
@@ -63,10 +56,8 @@ class Thrown(Exception):
         self.value = value
         self.ln = ln
         self.col = col
-        #: clave del tipo ESTATICO del valor lanzado (el que decidio la
-        #: Semantica), o None si el HIR no lo trae. Es lo que filtra el
-        #: 'catch' — ver '_catches'.
+        #: clave del tipo estático del valor lanzado, o None si el HIR no lo
+        #: trae; es lo que filtra el 'catch'
         self.tipo = tipo
-        #: unidad (``loader.Unit``) del 'throw': ``ln``/``col`` son de SU
-        #: archivo, que puede ser una libreria. La pone ``exec_stmt``.
+        #: unidad (``loader.Unit``) del 'throw', de cuyo archivo son ``ln``/``col``
         self.unit = unit

@@ -1,24 +1,7 @@
-/- frontend.cursor — el estado del parser y la lectura de tokens.
-
- Traducción de `compiler/parse/cursor.py` y `context.py`. Todo el
- parser comparte UN `Parser` (pasado como `ptr mutable`): los tokens, la
- posición, el árbol que se va construyendo y el poco contexto sintáctico
- que hace falta (si un '{' puede abrir un literal de struct, y si se está
- dentro de un bucle).
-
- Los errores de sintaxis son EXCEPCIONES, como en la V0: quien encuentra
- algo inesperado lanza un `ErrorDeSintaxis`, y el bucle del programa lo
- atrapa, lo anota y se recupera en la declaración siguiente. Es la misma
- idea que usa la V0 con `raise ParseError`, escrita con el `throw` de
- suriaX.
-
- La ventana de tokens (`fin`): el análisis de una interpolación (`{expr}`
- de una f-string) necesita parsear OTROS tokens y volver. En vez de cambiar
- el vector de tokens —sacarlo del struct sería mover algo a través de un
- puntero, que el lenguaje no permite (SEM036)—, los tokens de la
- interpolación se AÑADEN al final y se parsean moviendo la ventana
- `[pos, fin]`. Al terminar, la ventana vuelve a la de antes.
--/
+// frontend.cursor: el estado del parser, la lectura de tokens y 'ErrorDeSintaxis'.
+//
+// Una interpolación se parsea añadiendo sus tokens al final y moviendo la
+// ventana `[pos, fin]`, que luego vuelve a la de antes.
 
 #import frontend.tokens as tk
 #import frontend.arbol as ar
@@ -38,8 +21,8 @@ public struct {
     int guardianes;             // cuantos 'with' sin nombre van (para 'with#N')
 } Parser;
 
-/- Lanza un error de sintaxis. Nunca vuelve: quien la llama escribe después
-   un `return` que no se ejecuta, porque el lenguaje exige uno. -/
+/- Lanza un error de sintaxis. Nunca vuelve; el `return` que sigue a cada
+   llamada solo lo exige el lenguaje. -/
 public fn falla(str codigo, str mensaje, int linea, int col) -> void {
     throw ErrorDeSintaxis{ codigo: codigo, mensaje: mensaje, linea: linea, col: col };
 }
@@ -99,10 +82,10 @@ public fn exige_nombre(Parser ptr mutable p) -> tk.Token {
 }
 
 // --------------------------------------------------------------------------- //
-// el valor de un token (la V0 lo trae ya calculado; aquí se deriva del lexema)
+// el valor de un token, derivado de su lexema
 // --------------------------------------------------------------------------- //
 
-/- El texto entre `desde` y `hasta` (no hay subcadenas en el lenguaje). -/
+/- El texto entre `desde` y `hasta`. -/
 public fn trozo(str s, int desde, int hasta) -> str {
     var str r = "";
     var int i = desde;
@@ -121,12 +104,10 @@ public fn nombre_dunder(tk.Token t) -> str {
     return trozo(t.lexema, 2, len(t.lexema) - 2);
 }
 
-/- El VALOR de un literal numérico, como texto decimal: `0xFF` -> `255`,
-   `1_000` -> `1000`. Es lo que guarda la V0 en su token. Un literal con
-   prefijo es un patrón de bits: los enteros de suriaX envuelven a 64 bits,
-   así que `0xFFFFFFFFFFFFFFFF` da `-1` sin hacer nada especial. Uno decimal
-   se deja como texto: la V0 no lo recorta, y si no cabe lo dice la
-   Semántica. -/
+/- El valor de un literal numérico, como texto decimal (`0xFF` -> `255`,
+   `1_000` -> `1000`). Uno con prefijo es un patrón de bits que envuelve a
+   64 bits (`0xFFFFFFFFFFFFFFFF` es `-1`); uno decimal no se recorta: si no
+   cabe, lo dice la Semántica. -/
 public fn valor_numerico(str s) -> str {
     var int base = 10;
     if (len(s) > 1 and s[0] == '0') {
@@ -158,7 +139,7 @@ public fn valor_numerico(str s) -> str {
     return limpio;
 }
 
-/- Un entero escrito en decimal (sin signo). Tampoco hay 'str -> int'. -/
+/- Un entero escrito en decimal (sin signo). -/
 public fn entero(str s) -> int {
     var int r = 0;
     var int i = 0;

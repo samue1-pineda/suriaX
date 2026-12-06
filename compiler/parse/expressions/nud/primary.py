@@ -28,7 +28,7 @@ def parse_primary(cursor: Cursor, ctx: ParserContext) -> ast.Expression:
 PRIMARY_HANDLERS: Dict[TokenType, Callable[[Cursor, ParserContext], ast.Expression]] = {
     TokenType.IDENTIFIER: _identifier,
     TokenType.DOT: lambda c, x: _receiver_member(c, x),   # '.campo' de un 'with'
-    TokenType.DUNDER: _identifier,  # referencia a un nombre '__x__' (p. ej. llamar un hook explicitamente)
+    TokenType.DUNDER: _identifier,  # un nombre '__x__'
     TokenType.INT_LIT: _lit_int,
     TokenType.FLOAT_LIT: _lit_float,
     TokenType.CHAR_LIT: _lit_char,
@@ -41,11 +41,10 @@ PRIMARY_HANDLERS: Dict[TokenType, Callable[[Cursor, ParserContext], ast.Expressi
     TokenType.CAST: _cast,
     TokenType.MOVE: _move,
     TokenType.LAMBDA: _lambda,
-    # 'make' vuelve a ser un IDENTIFIER corriente.
 }
 
 
-# Nombres que archivos anteriores de este paquete usan al ejecutar y que
-# no podían importar al cargar sin formar un ciclo: se los da este archivo.
+# nombres que otros archivos del paquete usan al ejecutar y no pueden importar
+# al cargar sin formar un ciclo
 from . import postfix as _postfix_module  # noqa: E402
 _postfix_module.parse_primary = parse_primary

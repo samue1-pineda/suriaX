@@ -1,22 +1,9 @@
-/- La V1: el compilador de suriaX escrito en suriaX.
-
-     suri selfhost/main.srcx <fuente.srcx> <salida.phir> [-O0] [--stdlib <carpeta>]
-
- Lee el fuente, lo analiza (lexer, parser, Semántica) y escribe su HIR, y
- el de cada librería que carga (una unidad por `.phir`, junto al del
- programa). La meta del bootstrap es que cada `.phir` sea IDÉNTICO, byte a
- byte, al que produce la V0 (`compiler/main.py fuente --emit-hir`).
-
- La stdlib (`lib/` del compilador) sale de `SURIAX_STDLIB` o de `--stdlib`:
- la V0 la deduce de dónde está instalada, y la V1 —un `.phir` que corre en
- la VM— no tiene forma de saberlo.
-
- Cubre un SUBCONJUNTO del lenguaje (ver `selfhost/readme.md`): lo que queda
- fuera se informa y detiene la compilación (nunca un `.phir` incompleto).
- Los errores léxicos, de sintaxis y semánticos se informan como en la V0
- (`ruta:linea:col: CODIGO mensaje`, en el mismo orden) y detienen la
- compilación; los semánticos llegan por tandas (lote 18).
--/
+// La V1: el compilador de suriaX escrito en suriaX (fuente -> `.phir` idéntico al de la V0).
+//
+//     suri selfhost/main.srcx <fuente.srcx> <salida.phir> [-O0] [--stdlib <carpeta>]
+//
+// La stdlib sale de `--stdlib` o de `SURIAX_STDLIB`. Lo que queda fuera de su
+// subconjunto del lenguaje se informa y detiene la compilación.
 
 #from io #import stdp
 #import frontend.arbol as ar
@@ -74,11 +61,8 @@ fn fuera_del_subconjunto(vec.Vector<ar.Nodo> ptr a, int raiz, res.Analisis ptr r
 }
 
 fn main() -> int {
-    // los argumentos: dos posicionales (fuente y salida), el nivel de
-    // optimización y la stdlib. '-O0' (el defecto) NO optimiza: es el que da
-    // el .phir IDÉNTICO al de la V0, y el único con el que el punto fijo del
-    // bootstrap tiene sentido. La V1 no optimiza: las optimizaciones llegan
-    // con la V3; hasta entonces pedirlas es un error, no un silencio.
+    // '-O0' (el defecto) es el único nivel: da el .phir idéntico al de la V0;
+    // pedir otro es un error, no un silencio
     var vec.Vector<str> posicionales = vec.dynamic<str>(2);
     var int nivel = 0;
     var str stdlib = rt.entorno("SURIAX_STDLIB");
@@ -113,9 +97,8 @@ fn main() -> int {
 
     var enl.Contexto ctx = enl.contexto(enl.raiz_del_proyecto(absoluta), stdlib);
     var enl.Arbol arbol = enl.lee(ruta);
-    // un error léxico o de sintaxis detiene aquí: el árbol es el "mejor
-    // esfuerzo" de la recuperación, y analizarlo daría errores falsos (la V0
-    // tampoco lo hace)
+    // un error léxico o de sintaxis detiene aquí: analizar el árbol de la
+    // recuperación daría errores falsos
     if (reporta(&arbol.errores, ruta)) { return 1; };
     var res.Analisis analisis = res.analiza(&arbol.p.arbol, arbol.raiz, &ctx, absoluta, "");
     // los diagnósticos de la Semántica: con alguno que bloquee, no hay .phir
@@ -129,9 +112,8 @@ fn main() -> int {
     arch.write_bytes(salida, &bytes);
     stdp.println(f"HIR ({bytes.len()} bytes) -> {salida}");
 
-    // las unidades: las que importa el programa y, de cada una, las que
-    // importa ella; cada una se analiza OTRA VEZ como un programa propio (con
-    // su unidad) y se emite como '<unidad>.phir' junto al del programa
+    // cada unidad importada se analiza otra vez como un programa propio y se
+    // emite como '<unidad>.phir' junto al del programa
     var str carpeta = rt.carpeta_de(salida);
     var vec.Vector<int> pendientes = vec.dynamic<int>(8);
     i = 0;

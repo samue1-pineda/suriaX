@@ -1,7 +1,5 @@
-"""negative_tests/diagnostics: desenvolver un ``T?`` y los enums genéricos.
-
-Cada regla del paso 3 ("Option") con su código y su POSICIÓN (línea,
-columna), nunca el texto. Los programas válidos no dan nada.
+"""Desenvolver un ``T?`` y los enums genéricos: cada regla con su código y su
+posición; los programas válidos no dan nada.
 
 - ``match`` sobre un ``T?``: ``case v`` LIGA un nombre nuevo; uno que ya
   existe es ambiguo (comparar o ligar) y es ``SEM002``. Lo que no entra en
@@ -39,10 +37,9 @@ def _expect(source: str, expected: list) -> None:
 
 def assert_ok(source: str) -> None:
     """Compila sin ningún diagnóstico. Va por ``analyze`` y no por
-    ``helpers.assert_ok`` a propósito: lo que pasa por ``error_codes`` entra
-    en el corpus del diferencial compiler/V1 (``bootstrap/test_diagnosticos_v1``),
-    y la V1 todavía no conoce ``??``, ``case v`` ni los enums genéricos (la
-    V1 se pone al día después, decisión del mantenedor)."""
+    ``helpers.assert_ok``: lo que pasa por ``error_codes`` entra en el corpus
+    del diferencial con la V1 (``bootstrap/test_diagnosticos_v1``), que no
+    conoce ``??``, ``case v`` ni los enums genéricos."""
     _expect(source, [])
 
 
@@ -273,8 +270,8 @@ def test_a_generic_enum_owns_what_its_payload_owns():
 
 
 def test_a_repeated_type_parameter_is_sem002():
-    """``Par<T, T>``: el segundo tapaba al primero y ``Par<int, str>``
-    ligaba ``T`` a ``str``, en silencio. Vale para struct y enum."""
+    """``Par<T, T>`` ligaría ``T`` al último argumento en silencio. Vale para
+    struct y enum."""
     _expect("enum Par<T, T> { A(T) };\nfn main() -> int { return 0; }\n",
             [("SEM002", 1, 1)])
     _expect("struct { T a; } Par<T, T>;\nfn main() -> int { return 0; }\n",

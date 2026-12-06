@@ -1,8 +1,4 @@
-"""backend/backend_cpp: el MIR completo (globales, enums, structs, hooks, excepciones).
-
-Parte de ``test_backend_cpp.py`` (partido por tema); lo compartido esta en
-``backend_cpp_support.py``.
-"""
+"""El MIR completo en la VM: globales, enums, structs, hooks, excepciones."""
 
 import os
 import sys
@@ -20,18 +16,12 @@ from backend_cpp_support import (  # noqa: E402
 # --------------------------------------------------------------------------- #
 # el MIR COMPLETO: lo que la etapa tiene que cubrir para no quedarse desnuda
 # --------------------------------------------------------------------------- #
-# Cada prueba de aquí abajo es el mismo diferencial —el intérprete como
-# oráculo— sobre una construcción que la aritmética no toca. La lista junta
-# es el inventario de lo que el MIR sabe bajar; una construcción que no
-# aparezca aquí es una que nadie está comprobando.
+# Cada prueba es el mismo diferencial (el intérprete como oráculo) sobre una
+# construcción: la lista es el inventario de lo que el MIR sabe bajar.
 
 def _salida_del_programa(corrida) -> list:
-    """Lo que imprimió el PROGRAMA, sin lo que dice el COMPILADOR.
-
-    El compilador escribe en stdout lo que emite ('HIR ... generado', una
-    línea por unidad de librería); comparar eso contra la salida de la VM
-    —que solo ejecuta— haría fallar todo programa con un ``#import``.
-    """
+    """Lo que imprimió el PROGRAMA, sin las líneas que el compilador escribe
+    en stdout al emitir (una por unidad de librería)."""
     def es_del_compilador(linea: str) -> bool:
         if linea.startswith(("frontend OK", "HIR ", "[exit]")):
             return True
@@ -57,8 +47,7 @@ def _diferencial(fuente: str, esperado: int) -> None:
 
 
 def test_una_global_calculada_vale_lo_mismo_en_los_dos():
-    """Registrar la global no basta: su inicializador es CÓDIGO y alguien
-    tiene que ejecutarlo antes que 'main'. Sin eso valía cero."""
+    """El inicializador de una global es CÓDIGO que corre antes que 'main'."""
     _diferencial("""\
 const int BASE = 7;
 const int DOBLE = BASE * 2;
@@ -92,11 +81,8 @@ fn main() -> int {
 
 
 def test_un_enum_con_payload_lleva_su_etiqueta_y_se_destructura():
-    """Un enum SUMA no puede ser un entero: lleva valores dentro. Viaja como
-    un objeto ``[etiqueta, campos...]``, el ``match`` compara la etiqueta y
-    liga el payload en la rama. Que las variantes SIN payload del mismo enum
-    también sean objetos no es desperdicio: el ``match`` lee siempre el campo
-    0, y no puede depender de con cuál se construyó el valor."""
+    """Un enum SUMA viaja como un objeto ``[etiqueta, campos...]``; también las
+    variantes sin payload, porque el ``match`` lee siempre el campo 0."""
     _diferencial("""\
 enum Dato { Vacio, Numero(int), Par(int, int) };
 fn saca(Dato d) -> int {
@@ -124,9 +110,8 @@ fn main() -> int { var P p = P{ x: 1 }; toca(&p); return p.x; };
 
 
 def test_las_cadenas_calculadas_existen_y_se_comparan_por_texto():
-    """Una 'str' es el índice de su texto, y la tabla CRECE en ejecución:
-    concatenar produce una cadena que no estaba en el fuente. Compararlas
-    por índice habría dado falso para dos textos iguales."""
+    """Una 'str' es el índice de su texto y la tabla crece en ejecución:
+    compararlas por índice daría falso para dos textos iguales."""
     _diferencial("""\
 fn __write__(str s) -> void;
 fn main() -> int {
@@ -149,10 +134,9 @@ fn main() -> int { var C c = C{ n: 5 }; return len(c) + c[3] + sizeof(C); };
 
 
 def test_el_destructor_corre_una_vez_por_valor_y_por_vuelta():
-    """La lista de drops es estática pero el drop NO es incondicional: cada
-    local destruible lleva una BANDERA de vivo, y el bucle la enciende en
-    cada vuelta. Se comprueba por su efecto, que es lo único que prueba que
-    corrió."""
+    """La lista de drops es estática pero el drop no es incondicional: cada
+    local destruible lleva una bandera de vivo, y el bucle la enciende en cada
+    vuelta."""
     _diferencial("""\
 struct { int id; } R;
 fn __write__(str s) -> void;
@@ -166,9 +150,8 @@ fn main() -> int {
 
 
 def test_un_return_temprano_tambien_destruye():
-    """Un bloque se cierra por 'return' igual que por caerse del final: en un
-    CFG eso son dos aristas, y las dos tienen que pasar por el destructor.
-    Uno que solo corriera al final sería una fuga."""
+    """Un 'return' y caerse del final son dos aristas del CFG, y las dos
+    pasan por el destructor."""
     _diferencial("""\
 struct { int id; } R;
 fn __write__(str s) -> void;
@@ -188,9 +171,8 @@ fn main() -> int { var R a = R{ id: 4 }; return toma(move a); };
 
 
 def test_un_throw_cruza_las_llamadas_y_lo_atrapa_la_rama_de_su_tipo():
-    """El filtro del 'catch' es dinámico en el intérprete —pregunta de qué es
-    el valor—; en el MIR el tipo lanzado viaja como una ETIQUETA, así que
-    decidir la rama es comparar dos enteros. Tiene que dar lo mismo."""
+    """En el MIR el tipo lanzado viaja como una ETIQUETA: decidir la rama es
+    comparar dos enteros."""
     _diferencial("""\
 fn falla() -> int { throw 9; return 0; };
 fn medio() -> int { try { return falla(); } catch (str s) { return 1; }; return 0; };
@@ -214,10 +196,7 @@ fn main() -> int { throw 1; return 0; };
 
 def test_el_indexado_crudo_de_un_bloque_no_es_el_de_una_cadena():
     """``buf[i]`` sobre un puntero es memoria; ``s[i]`` sobre una ``str`` es
-    un carácter. Se escriben igual y no son lo mismo: bajar el primero como
-    el segundo leería la tabla de constantes en vez del montón. El índice es
-    un VALOR, así que tampoco puede ser el acceso a campo de un struct, cuyo
-    índice se resuelve al compilar."""
+    un carácter (de la tabla de constantes)."""
     _diferencial("""\
 #import mem
 fn main() -> int {
@@ -230,10 +209,8 @@ fn main() -> int {
 
 
 def test_el_vector_de_la_stdlib_corre_igual_en_la_vm():
-    """El diferencial sobre la librería REAL, que es lo que ejercita a la vez
-    los genéricos, los métodos ``@impl``, los hooks de índice, las primitivas
-    de memoria del host y el crecimiento. Si la VM y el intérprete discrepan
-    aquí, discrepan en todo lo que se construya encima."""
+    """La librería REAL ejercita a la vez genéricos, métodos ``@impl``, hooks
+    de índice, primitivas de memoria del host y el crecimiento."""
     _diferencial("""\
 #import array.vector as vec
 fn __write__(str s) -> void;

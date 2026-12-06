@@ -18,29 +18,19 @@ def _with(cursor: Cursor, ctx: ParserContext) -> ast.Statement:
 
 
 def _fn_statement(cursor: Cursor, ctx: ParserContext) -> ast.Statement:
-    """``fn(int) -> int g = doble;``: un TIPO funcion arranca la declaracion.
-
-    Igual que ``int x = 3;`` se escribe sin ``var``, un binding de tipo
-    funcion tambien. ``fn`` seguido de ``(`` solo puede ser un tipo (una
-    declaracion de funcion lleva su nombre ahi); cualquier otra forma sigue
-    el camino de siempre, con el diagnostico de siempre."""
+    """``fn(int) -> int g = doble;``: ``fn (`` solo puede ser un tipo que arranca una declaración."""
     if cursor.peek(1).type is TokenType.L_PAREN:
         return parse_var_decl(cursor, ctx)
     return parse_expr_stmt(cursor, ctx)
 
 
 def _paren_statement(cursor: Cursor, ctx: ParserContext) -> ast.Statement:
-    """``(fn(int) -> int)? h = null;``: un tipo ENTRE PARENTESIS arranca la
-    declaracion, igual que ``fn(int) -> int g = doble;`` sin ``var``.
+    """``(fn(int) -> int)? h = null;``: un tipo entre paréntesis arranca la declaración.
 
-    Se decide con dos tokens de lookahead y sin retroceso: tras el ``(``,
-    ``fn (`` o una palabra de tipo (``int``, ``str``, ``error``...) no pueden
-    empezar ninguna expresion, asi que el parentesis solo puede agrupar un
-    tipo. Un nombre (``(Caja ptr)? p``) si podria empezar una expresion
-    (``(c) = d;``): ese caso sigue el camino de las expresiones y, si como
-    expresion no se entiende y tiene forma de tipo, el error pide ``var``.
-    Antes la forma con ``fn`` era ``PAR012: token inesperado en expresion:
-    FUNCTION``, que no decia que faltaba ``var``."""
+    Con dos tokens de lookahead: tras ``(``, ``fn (`` o una palabra de tipo
+    no empiezan expresión. Un nombre sí, y sigue el camino de las
+    expresiones (si falla con forma de tipo, el error pide ``var``).
+    """
     nxt = cursor.peek(1).type
     if (nxt is TokenType.FUNCTION and cursor.peek(2).type is TokenType.L_PAREN)             or nxt in _TYPE_ONLY_STARTS:
         return parse_var_decl(cursor, ctx)

@@ -1,14 +1,8 @@
-"""Lo compartido por los ``test_diagnostics_*.py`` (antes un solo archivo,
-``test_diagnostics.py``, partido por tema). Aqui van los imports, las constantes y los
-helpers; cada modulo de pruebas importa lo que usa.
+"""Lo compartido por los ``test_diagnostics_*.py``: cada diagnóstico se dispara
+en su caso y no en otros.
 
-negative_tests — cada diagnóstico se dispara EN SU CASO y no en otros.
-
-Se comprueba el CÓDIGO (``SEM001``, ``AST006``...), nunca el texto del
-mensaje: los mensajes se reescriben, los códigos son el contrato estable.
-
-El otro lado del contrato importa igual: un programa VÁLIDO no debe producir
-diagnósticos (cero falsos positivos, ver ``semantic/ARQUITECTURA.md`` 4.2).
+Se comprueba el CÓDIGO, nunca el texto del mensaje; y un programa válido no
+produce diagnósticos (cero falsos positivos).
 """
 from __future__ import annotations
 

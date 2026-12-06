@@ -16,12 +16,8 @@ def project_root(config: Optional[dict]) -> str:
 
 
 def resolve_path(config: Optional[dict], path: str) -> str:
-    """Resuelve ``path`` contra la raíz del proyecto si es relativo.
-
-    Regla ÚNICA de resolución de rutas de la configuración: los absolutos
-    pasan intactos; ``~`` se expande; lo relativo se ancla a
-    :func:`project_root` — nunca al CWD del proceso.
-    """
+    """Resuelve ``path`` contra la raíz del proyecto si es relativo (``~`` se
+    expande; los absolutos pasan intactos). Nunca contra el CWD."""
     path = os.path.expanduser(path)
     if os.path.isabs(path):
         return path

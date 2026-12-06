@@ -1,4 +1,4 @@
-"""``function_decl`` (EBNF).
+"""``function_decl`` y la firma de una lambda.
 
 ::
     function_decl = "fn" ( IDENTIFIER | DUNDER ) "(" [ param_list ] ")"
@@ -6,21 +6,8 @@
     param_list     = param { "," param }
     param          = type IDENTIFIER
 
-El nombre puede ser ``DUNDER`` (``fn __free__(...)``) ademas de
-``IDENTIFIER``: es la forma en la que se declara un *hook* de tipo (ver
-``semantic/hooks/``). El parser NO decide si el nombre es un hook
-reconocido -- solo transporta el hecho estructural (``FunctionDecl.dunder``)
-para que Semantica lo interprete.
-
-Dos formas relajadas (decision de usuario):
-
- - **``->`` opcional**: sin anotacion de retorno, la funcion devuelve
-   ``void`` (``fn get_char();`` == ``fn get_char() -> void;``). El nodo lleva
-   un ``PrimitiveTypeExpr('void')`` sintetico para que las fases posteriores
-   no distingan el caso.
- - **prototipo**: un ``;`` en lugar del bloque declara solo la FIRMA, sin
-   implementarla (``fn put_char(char c) -> void;``) -- una primitiva que
-   aporta el backend / ``#extern``. ``FunctionDecl.body`` queda en ``None``.
+Sin ``->`` el retorno es un ``void`` sintético; con ``;`` en lugar del bloque
+es un prototipo (``body`` en ``None``).
 """
 
 from __future__ import annotations
@@ -45,14 +32,11 @@ from .types import parse_type, parse_type_params
 def parse_function_decl(cursor: Cursor, ctx: ParserContext,
                         visibility: Optional[str] = None,
                         specifier: Optional[str] = None) -> ast.FunctionDecl:
-    """``[visibility] [hook|dunder] "fn" ( IDENTIFIER | DUNDER ) ...``.
+    """``[visibility] [hook|dunder] "fn" ( IDENTIFIER | DUNDER ) ...``, con el prefijo ya consumido.
 
-    ``visibility``/``specifier`` los pre-consume ``grammar/modifiers.py`` y se
-    pasan aqui ya resueltos. Si hay ``specifier`` (``hook``/``dunder``) el
-    nombre DEBE tener forma ``__x__`` (token ``DUNDER``): esos especificadores
-    solo tienen sentido sobre un metodo especial. Un ``fn __x__`` SIN
-    especificador es, deliberadamente, una funcion normal (el usuario puede
-    usar ``__`` sin colisionar con el sistema de hooks)."""
+    Con ``specifier`` el nombre debe ser ``__x__``; un ``fn __x__`` sin él es
+    una función normal.
+    """
     tok = cursor.expect(TokenType.FUNCTION)
     name_tok, dunder = _parse_function_name(cursor)
     if specifier is not None and dunder is None:
@@ -61,10 +45,7 @@ def parse_function_decl(cursor: Cursor, ctx: ParserContext,
             f"'{name_tok.lexeme}' no la tiene",
             line=name_tok.ln, column=name_tok.col,
         )
-    # 'fn make<T>(...)': los parametros de tipo van pegados al NOMBRE, igual
-    # que en 'struct { ... } Vector<T>;'. Aqui no hay ambiguedad con la
-    # comparacion —esto es una DECLARACION, no una expresion—, asi que se
-    # consumen directamente.
+    # 'fn make<T>(...)': en una declaración '<' no puede ser una comparación
     type_params, type_bounds = parse_type_params(cursor, ctx)
     cursor.expect(TokenType.L_PAREN)
     params = _parse_param_list(cursor, ctx)
@@ -79,8 +60,7 @@ def parse_function_decl(cursor: Cursor, ctx: ParserContext,
 
 
 def _parse_return_type(cursor: Cursor, ctx: ParserContext, fn_tok) -> ast.TypeExpr:
-    """``[ "->" type ]`` -- sin flecha, retorno ``void`` (nodo sintetico
-    ubicado en el ``fn`` para que tenga posicion como cualquier otro tipo)."""
+    """``[ "->" type ]``; sin flecha, un ``void`` sintético ubicado en el ``fn``."""
     if cursor.match(TokenType.ARROW):
         return parse_type(cursor, ctx)
     return ast.PrimitiveTypeExpr(ln=fn_tok.ln, col=fn_tok.col, name="void")
@@ -94,9 +74,7 @@ def _parse_body_or_prototype(cursor: Cursor, ctx: ParserContext) -> Optional[ast
 
 
 def parse_lambda_signature(cursor: Cursor, ctx: ParserContext, lambda_tok):
-    """``"(" [ param_list ] ")" "->" type`` de una lambda: los parametros
-    como los de una ``fn`` y la flecha OBLIGATORIA (sin ella el retorno no
-    estaria escrito, y una lambda no tiene otra declaracion donde leerlo)."""
+    """``"(" [ param_list ] ")" "->" type`` de una lambda: la flecha es obligatoria."""
     cursor.expect(TokenType.L_PAREN)
     params = _parse_param_list(cursor, ctx)
     cursor.expect(TokenType.R_PAREN)

@@ -1,14 +1,4 @@
-/- frontend.diagnosticos — un diagnóstico: lo que el compilador le dice al
-   programador sobre su programa.
-
- Lo producen el lexer, el parser y la Semántica, y es lo que la V1 compara
- con la V0 (`--emit-diagnostics`): el CÓDIGO, la LÍNEA y la COLUMNA, en el
- mismo orden. El mensaje es de la V1 y puede decirlo con otras palabras.
-
- Una sola forma para las tres fases, en vez del texto suelto de antes (cada
- una con su propio formato): quien los muestra, los compara o los cuenta no
- tiene que leer texto.
--/
+// frontend.diagnosticos: el diagnóstico (código, posición, mensaje, archivo) del lexer, el parser y la Semántica.
 
 struct {
     str codigo;     // "LEX007", "PAR012", "SEM001", "AST006"...
@@ -40,9 +30,8 @@ public fn texto(Diagnostico d) -> str {
     return f"{d.codigo} {d.linea}:{d.col} {d.mensaje}";
 }
 
-/- ¿Detiene la compilación? Todos, salvo los AVISOS (`SEM030`: un `match`
-   que no cubre todas las variantes) y las NOTAS (`NOTE...`): la misma escala
-   que la V0 (`Severity`). -/
+/- ¿Detiene la compilación? Todos salvo los avisos (`SEM030`) y las notas
+   (`NOTE...`), como la `Severity` de la V0. -/
 public fn bloquea(Diagnostico d) -> bool {
     if (d.codigo == "SEM030") { return false; }
     var str c = d.codigo;

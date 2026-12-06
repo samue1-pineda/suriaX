@@ -6,14 +6,10 @@ from typing import Any
 
 
 class FunctionValue:
-    """Una funcion con nombre usada como VALOR (``var fn(int) -> int g = doble``).
+    """Una función con nombre usada como valor (``var fn(int) -> int g = doble``).
 
-    No captura nada: es la declaracion y la unidad cuyos globales ve, y nada
-    mas. Por eso se copia libremente y no tiene destructor.
-
-    ``==`` es IDENTIDAD de la funcion (la misma declaracion), no del objeto de
-    Python: ``lib.f`` crea un ``FunctionValue`` nuevo cada vez que se evalua,
-    y dos lecturas de la misma funcion tienen que ser iguales.
+    No captura nada. ``==`` compara la declaración, no el objeto de Python:
+    ``lib.f`` crea uno nuevo cada vez que se evalúa.
     """
 
     __slots__ = ("unit_alias", "decl", "display_name")
@@ -22,8 +18,7 @@ class FunctionValue:
                  display_name: str = "") -> None:
         self.unit_alias = unit_alias
         self.decl = decl  # message FunctionDecl
-        # como se ESCRIBE: el nombre declarado, o 'Tipo.metodo' para un
-        # metodo (dos tipos pueden tener un metodo con el mismo nombre)
+        # 'Tipo.metodo' para un método: dos tipos pueden tener uno homónimo
         self.display_name = display_name or decl.name
 
     def __eq__(self, other: object) -> bool:
@@ -37,17 +32,10 @@ class FunctionValue:
 
 
 class LambdaValue:
-    """Una ``lambda`` evaluada: su cuerpo y el MARCO donde se escribio.
+    """Una ``lambda`` evaluada: su cuerpo, el marco donde se escribió y la unidad de sus tipos.
 
-    A diferencia de :class:`FunctionValue`, lee su entorno: los locales y
-    parametros de quien la escribio (sus capturas) se resuelven subiendo por
-    ``frame``, el mismo marco vivo, sin copiarlos. Es seguro porque no escapa
-    (lo garantiza la Semantica): solo existe como argumento de una llamada, y
-    muere antes de que esa llamada termine, cuando ``frame`` sigue vivo.
-
-    ``unit`` es la unidad donde se escribio: los tipos de su cuerpo son
-    indices en el pool de ESA unidad, aunque la llame una libreria
-    (``Vector.filter``).
+    Sus capturas se leen subiendo por ``frame`` sin copiarlas: la Semántica
+    garantiza que la lambda no escapa de la llamada que la recibe.
     """
 
     __slots__ = ("unit", "node", "frame", "ln", "col")

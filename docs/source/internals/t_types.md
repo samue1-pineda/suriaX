@@ -1,22 +1,15 @@
-# Tipos y tokens de suriaX
+# Vocabulario de tokens
 
-Este documento se reemplazó por la **referencia del lenguaje** del sitio de
-documentación, que es ahora la única descripción del lenguaje (y la de la
-librería estándar). Su contenido anterior queda en el historial de git.
+El lenguaje se describe en la referencia: los tokens en
+[Análisis léxico](../reference/lexical.rst), los tipos en
+[Modelo de datos](../reference/datamodel.rst) y la gramática en
+[grammar.ebnf](../reference/grammar.ebnf). Este documento es del compilador
+por dentro: el **nombre** de cada token, el que aparece en `--emit-tokens`, en
+`#test lexer` y en algunos mensajes de error. Cómo los produce el lexer está
+en `docs/source/internals/frontend.md`.
 
-Lo que estaba aquí está en:
-
-- Los tokens: identificadores, palabras reservadas, literales, operadores: [Análisis léxico](../../docs/source/reference/lexical.rst).
-- Los tipos y lo que se puede hacer con cada uno: [Modelo de datos](../../docs/source/reference/datamodel.rst).
-- La gramática completa: [docs/source/reference/grammar.ebnf](grammar.ebnf).
-
-## Vocabulario de tokens
-
-Esto sí sigue aquí, porque no es del lenguaje sino del compilador por dentro:
-el **nombre** de cada token, el que aparece en `--emit-tokens`, en `#test lexer`
-y en algunos mensajes de error. Su definición ejecutable es `TokenType` en
-[`compiler/syntax/t_types/`](../../compiler/syntax/t_types/), y una prueba
-(`test/unit/test_docs_al_dia.py`) exige que esta tabla los nombre todos.
+Su definición ejecutable es `TokenType` en `compiler/syntax/t_types/`, y
+`test/unit/test_docs_al_dia.py` exige que esta tabla los nombre todos.
 
 | Token | Lexema |
 |---|---|

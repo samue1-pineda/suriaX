@@ -1,8 +1,4 @@
-"""negative_tests/diagnostics: exhaustividad de match y regresiones de ejercicios reales.
-
-Parte de ``test_diagnostics.py`` (partido por tema); lo compartido esta en
-``diagnostics_support.py``.
-"""
+"""Exhaustividad de ``match`` y diagnósticos que destaparon programas reales."""
 
 import os
 import sys
@@ -97,15 +93,9 @@ def test_el_aviso_no_rechaza_el_programa():
 # --------------------------------------------------------------------------- #
 
 def test_indexar_un_primitivo_que_no_es_str_es_error_de_compilacion():
-    """``x[i]`` compilaba y moría en ejecución con ``RT014``. Un primitivo no
-    tiene dónde declarar ``__index__``, así que el sistema de tipos puede
-    decirlo al leer el programa.
-
-    La excepción es ``str``, que SÍ se indexa: nativamente y por el mismo
-    motivo por el que ``len(s)`` lo es —una cadena se lee sin que ninguna
-    librería lo declare, y ``str`` es primitivo, así que SEM006 le prohíbe
-    tener hooks propios—. Sin eso una cadena se podía medir pero no leer.
-    """
+    """Un primitivo no tiene dónde declarar ``__index__``, así que ``x[i]``
+    se rechaza al compilar. La excepción es ``str``, que se indexa
+    nativamente por el mismo motivo que ``len(s)``."""
     for tipo, valor in (("int", "0"), ("float", "0.0"), ("bool", "true"),
                         ("char", "'a'")):
         assert_has_code(
@@ -126,8 +116,7 @@ def test_indexar_un_nominal_sin_hook_no_se_rechaza():
 
 
 def test_ligar_un_valor_con_destructor_exige_move():
-    """``var R b = a;`` dejaba DOS dueños del mismo recurso y su destructor
-    corría dos veces — la doble liberación que el modelo promete evitar."""
+    """``var R b = a;`` dejaría DOS dueños del mismo recurso."""
     assert_has_code(
         "struct { int id; } R;\n"
         "hook fn __free__(R ptr r) -> void { };\n"
@@ -176,11 +165,8 @@ def test_move_como_expresion_invalida_el_origen():
 # --------------------------------------------------------------------------- #
 
 def test_un_contenedor_sin_nombre_dice_que_falta_el_nombre():
-    """'int vec.Vector[10];' no declara CÓMO se llama la variable.
-
-    El retroceso del parser tomaba 'vec' por el nombre y el error salía en el
-    '.' ('se esperaba SEMICOLON, se encontro DOT'), que señala el síntoma.
-    """
+    """'int vec.Vector[10];' no declara cómo se llama la variable: el error lo
+    dice, en vez de señalar el '.'."""
     _program, errores, _lex = parse(
         "fn main() -> int { int vec.Vector[10]; return 0; };")
     assert errores, "una declaración de contenedor sin nombre no es válida"
@@ -190,8 +176,7 @@ def test_un_contenedor_sin_nombre_dice_que_falta_el_nombre():
 
 def test_un_miembro_cualificado_en_from_import_lo_dice():
     """'#from vector #import vector.Vector': el miembro no lleva el módulo
-    delante, que ya lo dijo el '#from'. El '.' llegaba al motor de
-    expresiones y salía 'token inesperado en expresion: DOT'."""
+    delante, que ya lo dijo el '#from'."""
     _program, errores, _lex = parse(
         "#from vector #import vector.Vector\nfn main() -> int { return 0; };")
     assert errores, "un miembro cualificado no es válido en '#from'"
@@ -199,9 +184,8 @@ def test_un_miembro_cualificado_en_from_import_lo_dice():
 
 
 def test_ordenar_un_nullable_se_rechaza():
-    """``a < 7`` con ``a: int?`` pasaba el frontend, y con ``a`` en null el
-    interprete caia (ICE000): null no es menor ni mayor que nada. Comparar
-    por igualdad si vale (``a == 7``, ``a == null``)."""
+    """``a < 7`` con ``a: int?`` se rechaza: null no es menor ni mayor que
+    nada. Comparar por igualdad sí vale (``a == 7``, ``a == null``)."""
     assert_has_code("fn f(int? a) -> bool { return a < 7; };", "AST006")
     assert_has_code("fn f(int? a) -> bool { return 7 >= a; };", "AST006")
     assert_ok("fn f(int? a) -> bool { return a == 7 or a != null; };")
@@ -228,7 +212,7 @@ def test_hash_de_float_y_de_un_tipo_sin_hash():
 
 
 # --------------------------------------------------------------------------- #
-# los dos canales dan la misma lista (H6)
+# los dos canales dan la misma lista
 # --------------------------------------------------------------------------- #
 
 def _codigos_del_cli(fuente: str) -> list:
@@ -249,10 +233,8 @@ def _codigos_del_editor(fuente: str) -> list:
 
 
 def test_un_error_de_sintaxis_no_arrastra_semanticos_falsos():
-    """Regresión: la compilación normal corría la Semántica sobre el árbol
-    que dejó la recuperación del parser y reportaba 'suma' no está declarado
-    (SEM001) sobre una función que sí lo está: la recuperación había
-    descartado su declaración. El canal del editor no lo hacía."""
+    """La Semántica no corre sobre el árbol que dejó la recuperación del
+    parser, en ninguno de los dos canales."""
     fuente = ("fn suma(int a, int b) -> int { return a + ; }\n"
               "fn main() -> int { return suma(1, 2); }\n")
     assert _codigos_del_cli(fuente) == ["PAR012"]
@@ -280,9 +262,8 @@ def _diagnosticos_en_proceso(principal: str) -> list:
 
 
 def test_dos_analisis_en_un_proceso_dan_los_mismos_errores():
-    """Regresión (H10): la caché del linker vivía el proceso entero, y la
-    segunda vez que se analizaba un programa con una librería rota sus
-    errores ya no salían ("ya se dijeron"). Medido: de 7 diagnósticos a 2."""
+    """La caché del linker no puede callar los errores de una librería rota
+    la segunda vez que se analiza en el mismo proceso."""
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
         os.makedirs(os.path.join(tmp, "lib"))
@@ -297,8 +278,7 @@ def test_dos_analisis_en_un_proceso_dan_los_mismos_errores():
 
 
 def test_una_libreria_editada_se_relee():
-    """Regresión (H10): la caché positiva iba por ruta y no miraba el archivo:
-    una librería editada entre dos análisis del mismo proceso seguía vieja."""
+    """La caché del linker mira el archivo, no solo la ruta."""
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
         os.makedirs(os.path.join(tmp, "lib"))

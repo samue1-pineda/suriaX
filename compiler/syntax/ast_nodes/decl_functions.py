@@ -9,10 +9,6 @@ from .base import ASTNode, Declaration, TypeExpr
 from .stmt_bindings import Block
 
 
-# ============================================================================
-# declaraciones (top-level)
-# ============================================================================
-
 @dataclass(slots=True)
 class Parameter(ASTNode):
     type: TypeExpr
@@ -22,13 +18,7 @@ class Parameter(ASTNode):
 
 @dataclass(slots=True)
 class TypeBound(ASTNode):
-    """Una COTA de un parametro de tipo: el ``Ord`` de ``<T: Ord + Hash>``.
-
-    ``name`` es lo escrito: un trait del usuario o un concepto nativo
-    (``Eq``, ``Ord``, ``Hash``, ``Print``). Que nombra lo decide la Semantica
-    (``semantic/bounds.py``); el parser solo transporta el nombre y su
-    posicion, para que el diagnostico de una cota desconocida senale donde se
-    escribio."""
+    """Una cota de un parámetro de tipo: el ``Ord`` de ``<T: Ord + Hash>``, como se escribió."""
     name: str
 
 

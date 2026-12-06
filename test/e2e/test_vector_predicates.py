@@ -1,4 +1,4 @@
-"""e2e/vector_predicates — 'any', 'all', 'count_if' y 'find' de 'Vector'.
+"""'any', 'all', 'count_if' y 'find' de 'Vector'.
 
 Preguntan por los elementos con un predicado ``fn(T ptr) -> bool`` (una
 función con nombre o una lambda). 'any', 'all' y 'find' se detienen en

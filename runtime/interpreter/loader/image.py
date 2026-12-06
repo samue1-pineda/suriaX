@@ -18,25 +18,20 @@ class Image:
                                     index_dunders as _dunders,
                                     index_hooks as _hooks)
         self.main = main
-        self.units = units  # alias -> Unit (main NO está: su alias es "")
+        self.units = units  # alias -> Unit (main no está: su alias es "")
         every = [main, *units.values()]
         self.hooks = _hooks(every)
         self.casts = _casts(every)
-        # métodos de usuario (dunder fn) por (owner_type, nombre): x.__m__(...)
         self.dunders = _dunders(every)
-        # los PARAMETROS DE TIPO de todas las unidades ('T', 'K'...). Un
-        # HookRef cuyo dueño es uno de ellos viene de una COTA ('print(x)' con
-        # 'T: Print'): no hay hook de 'T', se despacha con el tipo del valor.
-        # Un parametro no choca con un tipo real de su archivo (la Semantica
-        # lo rechaza), y el despacho estatico se intenta siempre antes.
+        # Un HookRef cuyo dueño es un parámetro de tipo viene de una cota
+        # ('print(x)' con 'T: Print') y se despacha con el tipo del valor.
         self.type_params = frozenset(
             name for unit in every for decl in unit.module.items
             for name in _type_params_of(decl))
 
 
 def _type_params_of(decl):
-    """Los parametros de tipo que declara un item del HIR (una funcion
-    generica o un metodo de un '@impl' generico, un struct, un enum)."""
+    """Los parámetros de tipo que declara un item del HIR (función, struct o enum)."""
     which = decl.WhichOneof("node")
     if which == "function":
         return decl.function.type_params
@@ -48,11 +43,10 @@ def _type_params_of(decl):
 
 
 def load_image(main_path: str) -> Image:
-    """Carga el ``.phir`` principal y TODAS sus unidades referenciadas.
+    """Carga el ``.phir`` principal y todas sus unidades, transitivamente y una vez por alias.
 
-    Cada ``LibraryRef.phir`` se resuelve RELATIVO al directorio del archivo
-    que lo referencia; las unidades transitivas se cargan una sola vez
-    (worklist con vistos por alias).
+    Cada ``LibraryRef.phir`` es relativo al archivo que lo referencia.
+    ``HIRLoadError`` si falta alguna.
     """
     main = Unit("", main_path, load_module(main_path))
     units: Dict[str, Unit] = {}

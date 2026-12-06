@@ -7,11 +7,7 @@ from ...cursor import Cursor
 
 
 def _qualified_name(cursor: Cursor, head: str) -> str:
-    """``head { "." NAME }`` -> ``"dt"`` / ``"dt.int8"`` / ``"d_types.dt.int8"``.
-
-    El primer nombre ya viene consumido. Sin puntos (el caso comun) no se
-    construye ninguna lista: se devuelve ``head`` tal cual.
-    """
+    """``head { "." NAME }`` -> ``"dt"`` / ``"dt.int8"``, con ``head`` ya consumido."""
     if not cursor.check(TokenType.DOT):
         return head
     parts = [head]

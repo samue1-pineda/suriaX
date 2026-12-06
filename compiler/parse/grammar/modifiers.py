@@ -1,20 +1,10 @@
-"""Prefijo de modificadores de un item top-level y despacho del item.
-
-Un item de nivel superior puede llevar, en ORDEN FIJO:
+"""Despacho de un item de nivel superior y de su prefijo de modificadores.
 
 ::
     top_level = [ "@" deco [args] ] [ visibility ] [ hook | dunder ] declaration
     visibility = "public" | "private" | "internal"        (sin token = publico)
 
-El **decorador** (si lo hay) va PRIMERO y es dueño de su propio prefijo (ver
-``grammar/decorators.py``): ``@impl(x) public struct ...``. Sin decorador, la
-**visibilidad** precede al **especificador** (``hook``/``dunder``), que solo
-precede a ``fn``. Las **directivas** (``#import``/...) y ``test`` NO llevan
-prefijo.
-
-Este modulo es el unico dueño de "que inicia un item top-level y con que
-prefijo": ``program.py`` queda como bucle + recuperacion. Es el equivalente
-top-level de ``statements.parse_statement`` para el nivel de bloque.
+Las directivas y ``test`` no llevan prefijo.
 """
 
 from __future__ import annotations
@@ -47,8 +37,7 @@ def parse_top_level_item(cursor: Cursor, ctx: ParserContext) -> ast.ASTNode:
         return parse_directive(cursor, ctx)
     if tok.type is TokenType.TEST:
         return _parse_test_decl(cursor, ctx)
-    # el decorador va PRIMERO y es dueño de su propio prefijo (visibilidad,
-    # especificador y, para '@trait', su cuerpo): '@impl(x) public struct ...'.
+    # el decorador va primero y es dueño de su prefijo: '@impl(x) public struct ...'
     if tok.type is TokenType.DECORATOR:
         return parse_decorator_decl(cursor, ctx)
 
@@ -67,8 +56,8 @@ def parse_top_level_item(cursor: Cursor, ctx: ParserContext) -> ast.ASTNode:
                                    specifier=specifier)
 
     tok = cursor.peek()
-    # 'fn (' es un TIPO funcion arrancando un binding global
-    # ('fn(int) -> int g = doble;'): una declaracion lleva el nombre ahi.
+    # 'fn (' es un tipo función que abre un binding global
+    # ('fn(int) -> int g = doble;'); una declaración lleva ahí el nombre
     if tok.type is TokenType.FUNCTION \
             and cursor.peek(1).type is not TokenType.L_PAREN:
         return parse_function_decl(cursor, ctx, visibility=visibility)

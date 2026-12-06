@@ -1,20 +1,8 @@
-"""``enum_decl`` (EBNF):
+"""``enum_decl``; el ``;`` final es obligatorio.
 
 ::
     enum_decl = "enum" IDENTIFIER [ type_params ] "{" enum_item { "," enum_item } [ "," ] "}"
     enum_item = IDENTIFIER ( "(" type { "," type } ")" | [ "=" expression ] )
-
-La forma con parentesis es una variante con PAYLOAD ('Literal(int)'): el
-enum deja de ser un conjunto de enteros con nombre y pasa a ser un tipo
-SUMA. Ver ``ast_nodes.EnumDecl.es_suma``.
-
-``type_params`` tras el nombre lo hace GENERICO (``enum Res<T, E> { Ok(T),
-Err(E) };``). El nombre va delante de las llaves, asi que los parametros van
-pegados a el, como en la declaracion de una funcion (``fn f<T>``).
-
-``;`` final: **obligatorio** (decision explicita de usuario -- a diferencia
-de ``fn``/``if``/``while``/``region``/``match``, que la toleran opcional,
-ver ``grammar/block.py``).
 """
 
 from __future__ import annotations
@@ -61,9 +49,8 @@ def parse_enum_decl(cursor: Cursor, ctx: ParserContext,
 def _parse_enum_item(cursor: Cursor, ctx: ParserContext) -> ast.EnumItem:
     name_tok = cursor.expect_name()
 
-    # variante con PAYLOAD: 'Literal(int)', 'Suma(Nodo ptr, Nodo ptr)'. Los
-    # parentesis tras el nombre no pueden ser otra cosa aqui (una variante no
-    # es una llamada), asi que no hay ambiguedad que resolver.
+    # variante con payload: 'Literal(int)'; aquí los paréntesis no pueden ser
+    # una llamada
     if cursor.check(TokenType.L_PAREN):
         cursor.advance()
         payload = [parse_type(cursor, ctx)]

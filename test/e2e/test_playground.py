@@ -1,14 +1,9 @@
-"""e2e/playground — las fases que la página muestra salen del compilador.
+"""El playground: las fases que la página muestra salen del compilador.
 
-Lo que se fija aquí no es cómo se ven, sino que **son las de verdad**: el
-recolector (``driver/artifacts``) invoca el mismo lexer, el mismo parser y la
-misma semántica que la CLI, así que un cambio en cualquiera de ellos se ve en
-la página sin tocarla.
-
-Y una propiedad que la hace útil: **cada fase se entrega aunque las anteriores
-hayan fallado**. Un programa con un error de sintaxis igual tiene tokens, y
-verlos es lo que explica el error. Lo que no se pudo producir dice por qué —
-un panel vacío parecería un artefacto válido.
+El recolector (``driver/artifacts``) invoca el mismo lexer, parser y semántica
+que la CLI. Cada fase se entrega aunque las anteriores hayan fallado, y lo que
+no se pudo producir dice por qué. El servidor y sus proveedores (compilador y
+target web) fallan por separado; ver ``docs/source/internals/playground.md``.
 """
 
 from __future__ import annotations
@@ -21,8 +16,6 @@ import threading
 import urllib.error
 import urllib.request
 
-# helpers.omitir: la única forma de saltarse una prueba (el runner la cuenta
-# como OMITIDA, nunca como pasada).
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from helpers import omitir  # noqa: E402
 
@@ -78,12 +71,8 @@ def test_los_tokens_traen_su_posicion():
 
 
 def test_el_valor_de_un_token_no_es_un_repr_de_python():
-    """La página la mira alguien que no conoce las clases del compilador.
-
-    El valor de una cadena son los SEGMENTOS que el lexer separó; enseñarlos
-    como ``Str(['x ', Interp('a')])`` es enseñar la estructura interna en vez
-    de lo que el análisis léxico decidió.
-    """
+    """El valor de una cadena son los SEGMENTOS que el lexer separó, no la
+    estructura interna (``Str(['x ', Interp('a')])``)."""
     datos = _collect('fn main() -> int { var str a = "x"; '
                      'var str b = f"hola {a}!"; return 0; }')
     valores = [t["value"] for t in datos["phases"]["tokens"]["tokens"]
@@ -94,9 +83,8 @@ def test_el_valor_de_un_token_no_es_un_repr_de_python():
 
 
 def test_la_tabla_de_simbolos_es_un_ARBOL_de_scopes():
-    """Enseñar solo el scope global sugiere que el compilador no sabe nada de
-    lo que hay dentro de una función. Sabe: lo declara, lo tipa y lo destruye.
-    """
+    """El compilador sabe lo que hay dentro de una función: lo declara, lo
+    tipa y lo destruye."""
     datos = _collect(
         "fn doble(int n) -> int { return n + n; }\n"
         "fn main() -> int {\n"
@@ -118,12 +106,9 @@ def test_la_tabla_de_simbolos_es_un_ARBOL_de_scopes():
 
 
 def test_cada_simbolo_dice_donde_se_declara_y_donde_se_usa():
-    """La otra mitad de una tabla de símbolos: las referencias cruzadas.
-
-    Quien resuelve un nombre es el único que sabe a qué símbolo apunta —dos
-    'x' de scopes distintos se escriben igual—, así que la lista se llena en
-    la Semántica y no volviendo a buscar el texto en el fuente.
-    """
+    """Las referencias cruzadas las llena la Semántica, la única que sabe a
+    qué símbolo apunta cada nombre (dos 'x' de scopes distintos se escriben
+    igual)."""
     datos = _collect(
         "fn main() -> int {\n"
         "    var int x = 3;\n"
@@ -193,9 +178,8 @@ def test_la_tabla_de_simbolos_es_un_diagrama_de_clases():
 
 
 def test_el_diagrama_no_inventa_una_clase_por_parametro_de_tipo():
-    """``T`` en ``Caja<T>`` se registra en el scope (es lo que permite escribir
-    ``T valor;``) pero NO es un tipo: es un hueco. Dibujarlo ponía una caja
-    por cada genérico y una flecha ``Caja --> T`` que no significa nada."""
+    """``T`` en ``Caja<T>`` se registra en el scope pero NO es un tipo: no se
+    dibuja una caja ni una flecha ``Caja --> T``."""
     datos = _collect("struct { T valor; } Caja<T>;\n"
                      "fn main() -> int { return 0; };")
     mermaid = datos["phases"]["symbols"]["mermaid"]
@@ -204,9 +188,7 @@ def test_el_diagrama_no_inventa_una_clase_por_parametro_de_tipo():
 
 
 def test_el_diagrama_usa_la_notacion_del_lenguaje():
-    """Postfija (``Punto ptr``), como se escribe en suriaX. Antes salía de
-    ``repr(Type)``, que es prefija: el diagrama era el único sitio donde un
-    tipo se leía al revés que en el código."""
+    """Postfija (``Punto ptr``), como se escribe en suriaX."""
     datos = _collect("struct { int x; } Punto;\n"
                      "fn area(Punto ptr p) -> int { return p.x; };\n"
                      "fn main() -> int { return 0; };")
@@ -216,7 +198,7 @@ def test_el_diagrama_usa_la_notacion_del_lenguaje():
 
 def test_un_programa_sin_tipos_sigue_dando_un_diagrama_valido():
     """Un ``classDiagram`` sin una sola clase no es un diagrama vacío para
-    Mermaid: es un error de sintaxis, y el panel se quedaba en blanco."""
+    Mermaid: es un error de sintaxis."""
     datos = _collect("fn main() -> int { return 0; };")
     mermaid = datos["phases"]["symbols"]["mermaid"]
     assert mermaid.count("class ") >= 1, mermaid
@@ -347,10 +329,8 @@ def test_un_fuente_demasiado_grande_se_rechaza():
 # --------------------------------------------------------------------------- #
 
 def test_cada_token_trae_su_categoria_del_compilador():
-    """``lang_info`` existe "para que la extensión coloree sin reimplementar
-    la gramática". Sin una categoría por token, un editor la adivina — el
-    playground llegó a decidir por regex si ``INT`` era un tipo o un literal.
-    """
+    """La página no clasifica tokens por su cuenta: cada uno trae la
+    categoría que declara ``lang_info``."""
     from compiler.syntax.lang_info import build_language_info
     from compiler.syntax.t_types import TokenType
 
@@ -424,10 +404,8 @@ def test_el_enlace_muestra_QUE_trajo_de_cada_libreria():
 
 
 def test_lo_que_el_target_no_soporta_es_un_ERROR_de_compilacion():
-    """El programa va DIRECTO al backend web. Si el target no soporta algo,
-    eso no es "una fase que no produjo nada": es que el programa **no compila
-    para ese target**. Enseñarlo como un hueco invitaba a pensar que el
-    intérprete lo salvaría, y por ese camino no pasa el intérprete."""
+    """Si el target no soporta algo, el programa **no compila para ese
+    target**: es un diagnóstico, no un hueco que el intérprete salvaría."""
     if shutil.which("node") is None:
         omitir("node no está instalado; el target web no corre")
     from server import compile_source
@@ -481,9 +459,7 @@ def test_el_modo_depuracion_mide_la_misma_compilacion():
 
 
 def test_el_env_no_pisa_lo_que_ya_esta_en_el_entorno():
-    """Railway inyecta la configuración como variables; el .env es para el
-    otro caso. Si un .env olvidado pudiera cambiar el puerto donde escucha la
-    plataforma, sería una trampa."""
+    """Un .env olvidado no puede cambiar el puerto que fija la plataforma."""
     import tempfile
     from server import cargar_env
 
@@ -565,8 +541,7 @@ def _target_roto(datos):
 
 
 def test_un_target_web_que_no_responde_no_se_lleva_al_compilador():
-    """Antes el ``TimeoutExpired`` salía como un 500 y la página se quedaba
-    sin NINGUNA fase, también las que el compilador sí había producido."""
+    """El fallo del target no se lleva las fases que el compilador produjo."""
     from server import compile_source
 
     def lanzar(cmd):
@@ -580,9 +555,8 @@ def test_un_target_web_que_no_responde_no_se_lleva_al_compilador():
 
 
 def test_un_target_web_que_muere_dice_lo_que_dijo_al_morir():
-    """Sin informe no hay nada que atribuirle al programa. Su salida de error
-    es lo único que explica el fallo; antes se tiraba. Y se publica sin las
-    rutas de la máquina donde corre el servidor."""
+    """Sin informe no hay nada que atribuirle al programa: se publica su
+    salida de error, sin las rutas de la máquina."""
     from capas import config
     from server import compile_source
 
@@ -601,9 +575,8 @@ def test_un_target_web_que_muere_dice_lo_que_dijo_al_morir():
 
 
 def test_un_target_que_no_genera_ni_explica_no_culpa_al_programa():
-    """Con un informe válido, sin artefacto y sin diagnósticos, la página
-    decía "el target web todavía no compila construcciones del programa". Era
-    inventar un motivo: el target no había dicho nada."""
+    """Un informe válido, sin artefacto y sin diagnósticos, no inventa un
+    motivo."""
     from server import compile_source
 
     def lanzar(cmd):
@@ -671,9 +644,8 @@ def test_sin_node_el_target_no_esta_disponible_y_no_es_un_fallo():
 
 
 def test_un_compilador_que_falla_por_dentro_no_tira_el_servidor():
-    """Y viceversa: si el que falla es el compilador, el servidor contesta
-    200 con la MISMA forma de siempre y dice quién falló. Antes era un 500
-    con un solo campo, y la página no tenía pestañas que enseñar."""
+    """Si el que falla es el compilador, el servidor contesta 200 con la
+    MISMA forma de siempre y dice quién falló."""
     from capas import compilador
 
     def recolectar(fuente):
@@ -732,10 +704,9 @@ _VARIOS = (
 
 
 def test_compilar_a_la_vez_da_lo_mismo_que_compilar_en_serie():
-    """El frontend guarda estado global y el servidor atiende con hilos: sin
-    el candado del adaptador, un programa VÁLIDO salía con ``SEM010`` porque
-    otra compilación le había cambiado la caché del enlazador a media
-    resolución (medido: 10 de 90 en paralelo distintas de la serie)."""
+    """El frontend guarda estado global y el servidor atiende con hilos: el
+    candado del adaptador evita que una compilación le cambie a otra la caché
+    del enlazador a media resolución."""
     from capas import web
     from server import compile_source
 
@@ -804,9 +775,8 @@ def test_la_salud_dice_el_estado_de_cada_proveedor_sin_compilar():
 
 
 def test_un_error_http_tiene_la_forma_de_la_rfc_9457():
-    """Un error HTTP es "no pude atender la petición", que no es lo mismo que
-    un programa que no compila. Lleva una forma que una herramienta puede
-    leer, y conserva ``error`` para quien ya lo leía."""
+    """Un error HTTP no es un programa que no compila: lleva una forma que una
+    herramienta puede leer, y conserva ``error`` para quien ya lo leía."""
     def comprobar(base):
         from server import MAX_SOURCE_BYTES
         codigo, cabeceras, datos = _pedir(
@@ -1080,9 +1050,8 @@ def test_la_configuracion_documentada_es_la_que_se_lee():
 
 
 def test_el_procfile_publica_el_servidor():
-    """Se perdió una vez y el README lo seguía citando. En una plataforma hay
-    que escuchar en todas las interfaces: con el valor por defecto el
-    servidor arrancaría y nadie llegaría a él."""
+    """En una plataforma hay que escuchar en todas las interfaces: con el
+    valor por defecto el servidor arrancaría y nadie llegaría a él."""
     with open(os.path.join(_REPO_ROOT, "Procfile"), encoding="utf-8") as fh:
         orden = fh.read().strip()
     assert orden == "web: HOST=0.0.0.0 python tools/playground/server.py", orden
@@ -1116,9 +1085,8 @@ def test_el_servidor_le_pide_al_target_el_perfil_del_playground():
 
 
 def test_una_libreria_denegada_da_UN_diagnostico_que_dice_por_que():
-    """Con el perfil del target, un ``#import text`` daba cuarenta ``WEB002``
-    dentro de una librería que el usuario no escribió. Con el del playground
-    es uno, en su ``#import``, y distingue "nunca" de "todavía no"."""
+    """Con el perfil del playground, un ``#import text`` denegado da un solo
+    diagnóstico, en su ``#import``, y distingue "nunca" de "todavía no"."""
     if shutil.which("node") is None:
         omitir("node no está instalado; el target web no corre")
     from server import compile_source
@@ -1233,10 +1201,8 @@ def test_lo_que_la_pagina_carga_de_fuera_tiene_la_version_fija():
 # --------------------------------------------------------------------------- #
 # lo que el frontend acepta, el target lo lee
 #
-# Tres cosas que un programa VÁLIDO hacía salir como un fallo que no era
-# suyo: una prueba (`test`/`expect`) era ".phir corrupto", una suma de cien
-# términos pasaba el frontend y el lector del target la rechazaba, y una de
-# trescientos tumbaba al emisor del HIR.
+# Un programa VÁLIDO no puede salir como un fallo que no es suyo: una prueba
+# (`test`/`expect`), una suma de cien términos o una de trescientos.
 # --------------------------------------------------------------------------- #
 
 _CON_PRUEBA = """\
@@ -1260,9 +1226,8 @@ test "doble" {
 
 
 def test_un_programa_con_pruebas_compila_para_el_target_web():
-    """El target no corre pruebas —las quita y ejecuta el programa—, pero
-    tiene que leerlas: antes un `expect` era una sentencia "sin variante" y
-    el diagnóstico decía que el .phir estaba corrupto."""
+    """El target no corre pruebas (las quita y ejecuta el programa), pero
+    tiene que leerlas."""
     if shutil.which("node") is None:
         omitir("node no está instalado; el target web no corre")
     from server import compile_source
@@ -1297,9 +1262,8 @@ def test_una_expresion_larga_que_cabe_llega_hasta_el_webassembly():
 
 
 def test_una_expresion_demasiado_larga_es_un_error_del_programa():
-    """...y la que no cabe es `PAR025`, con su línea: un error DEL PROGRAMA.
-    Era un `RecursionError` en el emisor del HIR, y el playground lo enseñaba
-    como un fallo interno del compilador."""
+    """...y la que no cabe es `PAR025`, con su línea: un error DEL PROGRAMA,
+    no un fallo interno."""
     from capas import web
     from server import compile_source
 
@@ -1314,8 +1278,7 @@ def test_una_expresion_demasiado_larga_es_un_error_del_programa():
 def test_el_lector_del_target_admite_lo_que_el_parser_deja_pasar():
     """El tope del lector (mensajes anidados en el HIR) se calcula desde el
     límite del lenguaje (niveles del árbol): cada nivel son como mucho dos
-    mensajes. Valía 200 "porque el frontend no produce árboles tan hondos",
-    y nadie comprobaba esa frase."""
+    mensajes."""
     import re
     from compiler.parse.grammar.program import MAX_NESTING
 

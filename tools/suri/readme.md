@@ -16,10 +16,9 @@ python -m suri hola.srcx
 ## Qué es y qué no
 
 Es un **envoltorio**. Las banderas son las del compilador y salen de un solo
-sitio, [`compiler/cli/args.py`](../compiler/cli/args.py): aquí no se declara ninguna, no se
-traduce ninguna y no se inventa ninguna. Ese fue el motivo por el que ese
-parser se separó de `main()`, escrito en su propio docstring — *"permite que
-otro front consulte o reutilice el mismo parser sin arrastrar el resto"*.
+sitio, [`compiler/cli/args.py`](../../compiler/cli/args.py): aquí no se declara
+ninguna, no se traduce ninguna y no se inventa ninguna. Por qué, en
+[`docs/source/internals/playground.md`](../../docs/source/internals/playground.md).
 
 Por eso `suri --help` y `python compiler/main.py --help` imprimen **lo mismo**, y una
 bandera nueva aparece en los dos sin tocar esta carpeta.

@@ -1,3 +1,5 @@
+"""Errores del lexer (``LEX0xx``)."""
+
 from __future__ import annotations
 
 from typing import Optional, Any
@@ -9,12 +11,7 @@ except ImportError:  # pragma: no cover - compatibility for direct execution
 
 
 class LexError(CompilerError):
-    """Base para todos los errores del lexer.
-
-    Estos problemas suceden durante el primer paso del pipeline y suelen
-    estar asociados a caracteres, literales, directivas o límites del flujo
-    de entrada.
-    """
+    """Base de los errores del lexer (fase ``lexing``)."""
 
     def __init__(
         self,
@@ -114,42 +111,28 @@ class InvalidIdentifierError(LexError):
 
 
 class InvalidCharacterLiteralError(LexError):
-    """El literal de carácter está vacío o contiene más de un code point.
-
-    Lo usa el scanner de ``'x'``: a diferencia de
-    :class:`UnterminatedStringError` (que aplica cuando falta el delimitador de
-    cierre), este error señala que el literal sí cerró pero su contenido no es
-    exactamente un único carácter Unicode (``''`` o ``'ab'``).
-    """
+    """El literal de carácter cerró pero no tiene exactamente un code point
+    (``''`` o ``'ab'``)."""
 
     def __init__(self, message: Any = "literal de carácter inválido", **kwargs: Any):
         super().__init__(message, code="LEX012", **kwargs)
 
 
 class InvalidDecoratorError(LexError):
-    """El decorador iniciado con ``@`` no cumple la sintaxis esperada.
-
-    Cubre el token ``DECORATOR``: un ``@`` que no va seguido de un
-    identificador válido (p. ej. ``@`` solo, ``@123`` o ``@ algo``).
-    """
+    """Un ``@`` que no va seguido de un identificador (``@``, ``@123``, ``@ algo``)."""
 
     def __init__(self, message: Any = "decorador inválido", **kwargs: Any):
         super().__init__(message, code="LEX013", **kwargs)
 
 
 class UnterminatedExternBlockError(LexError):
-    """El bloque ``#extern cpp{ ... }`` no se cerró.
-
-    El contenido del bloque ``extern`` se captura como texto crudo (``RAW_BLOCK``)
-    sin tokenizarse con las reglas de suriaX; si no se encuentra la ``}`` que
-    cierra el bloque antes del fin del archivo, se reporta este error.
-    """
+    """El bloque ``#extern cpp{ ... }`` (texto crudo) llega al fin del archivo sin su ``}``."""
 
     def __init__(self, message: Any = "bloque '#extern' sin cerrar", **kwargs: Any):
         super().__init__(message, code="LEX014", **kwargs)
 
 
-# Alias para mantener compatibilidad con el módulo anterior.
+# alias camelCase
 unexpectedCharacter = UnexpectedCharacterError
 invalidToken = InvalidTokenError
 unterminatedString = UnterminatedStringError

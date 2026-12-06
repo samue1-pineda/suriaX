@@ -1,6 +1,4 @@
-/**
- * Sentencias y bloques.
- */
+// Lector de las sentencias y los bloques.
 import { type Block, type CaseArm, type CatchClause, EMPTY_BLOCK, type ElseBranch, type Expr, type HookRef, type IfStmt, type Stmt, type StmtNode, type Type } from "../schema.ts";
 import { Reader } from "../wire.ts";
 import { MISSING_EXPR, MISSING_STMT } from "./common.ts";
@@ -8,9 +6,6 @@ import { decodeExpr } from "./expressions.ts";
 import { inlineType, pooledType, pools } from "./pools.ts";
 import { decodeHookRef, decodeType } from "./symbols.ts";
 
-// --------------------------------------------------------------------------- //
-// sentencias
-// --------------------------------------------------------------------------- //
 
 export function decodeBlock(r: Reader): Block {
   const statements: Stmt[] = [];
@@ -239,9 +234,7 @@ function decodeTry(r: Reader): StmtNode {
     const tag = r.readUint32();
     switch (tag) {
       case 10: tryBlock = r.readMessage(decodeBlock); break;
-      // los tags 2 y 3 (catch_name/catch_block) quedaron 'reserved' al pasar
-      // de un catch unico a N ramas filtradas: se ignoran, nunca se leen como
-      // si fueran una rama.
+      // los tags 2 y 3 (catch_name/catch_block) son 'reserved': se ignoran.
       case 34: catches.push(r.readMessage(decodeCatch)); break;
       case 42: finallyBlock = r.readMessage(decodeBlock); break;
       default: r.skip(tag);

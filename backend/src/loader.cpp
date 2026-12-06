@@ -1,3 +1,4 @@
+// Carga de un '.phir' y de la imagen con sus librerias.
 #include "hir/loader.hpp"
 
 #include <algorithm>
@@ -68,8 +69,7 @@ LoadStatus load_module(const std::string& path, std::unique_ptr<pb::Module>& out
             "'python compiler/main.py <fuente>.srcx --emit-hir'.");
     }
 
-    // Fail-fast de esquema ANTES de mirar el contenido: un '.phir' de otra
-    // version no es "casi correcto", es un artefacto cuyo significado cambio.
+    // Fail-fast de esquema antes de mirar el contenido.
     if (!schema_supported(module->schema_version())) {
         return LoadStatus::failure(
             "schema_version " + std::to_string(module->schema_version()) +
@@ -79,8 +79,7 @@ LoadStatus load_module(const std::string& path, std::unique_ptr<pb::Module>& out
             "lector.");
     }
 
-    // El esquema 1 se NORMALIZA aqui y en ningun otro sitio: desde este punto
-    // la VM, el MIR y las vistas tienen un solo camino, el del esquema 2.
+    // El esquema 1 se normaliza aqui y en ningun otro sitio.
     if (module->schema_version() == 1) {
         std::string error;
         if (!normalize_schema_v1(*module, error)) {
@@ -106,17 +105,14 @@ void Unit::index() {
         switch (decl.node_case()) {
             case pb::Decl::kFunction: {
                 const pb::FunctionDecl& fn = decl.function();
-                // un METODO de '@impl' de nombre llano ('dunder' igual al
-                // nombre) no se llama por nombre: se despacha por (tipo,
-                // nombre), y aqui pisaria a una 'fn' homonima del modulo.
-                // Misma regla que 'runtime/interpreter/loader.py'.
+                // Un metodo de '@impl' de nombre llano se despacha por (tipo,
+                // nombre); aqui pisaria a una 'fn' homonima del modulo.
                 if (fn.dunder().empty() || fn.dunder() != fn.name()) {
                     functions_[fn.name()] = &fn;
                 }
                 if (!fn.dunder().empty()) {
-                    // ...y ademas resoluble como CUERPO de hook por (nombre,
-                    // linea): es como se enlazan los HookRef, porque los
-                    // overloads de '__cast__' comparten nombre.
+                    // ...y ademas resoluble como cuerpo de hook por (nombre,
+                    // linea): los overloads de '__cast__' comparten nombre.
                     dunders_[{fn.name(), decl.ln()}] = &fn;
                 }
                 break;
@@ -131,9 +127,8 @@ void Unit::index() {
                 std::int64_t next = 0;
                 for (const pb::EnumItem& item : enum_decl.items()) {
                     if (item.payload_type_ids_size() > 0) {
-                        // variante con PAYLOAD: no es un entero sino algo que
-                        // se invoca. La aridad la da el esquema, asi que el
-                        // consumidor no consulta la declaracion otra vez.
+                        // Variante con payload: un constructor, con la aridad
+                        // que da el esquema.
                         variants[item.name()] = item.payload_type_ids_size();
                         continue;
                     }
@@ -188,9 +183,8 @@ void Image::index() {
             hooks_[{entry.owner_type(), entry.kind(), entry.hook_name()}] =
                 &entry.symbol();
         }
-        // La clave del cast es DERIVABLE de la firma (origen =
-        // param_types[0], destino = type): el esquema no la repite y cada
-        // lector reconstruye su indice en O(n).
+        // La clave del cast se deriva de la firma (origen = param_types[0],
+        // destino = type): el esquema no la repite.
         for (const pb::Symbol& cast : symbols.casts()) {
             if (cast.param_types_size() == 0) continue;
             casts_[{type_key(cast.param_types(0)), type_key(cast.type())}] = &cast;
@@ -250,8 +244,7 @@ LoadStatus load_image(const std::string& main_path, Image& out) {
     out.main_ = std::make_unique<Unit>("", main_path, std::move(main_module));
     out.units_.clear();
 
-    // worklist con vistos por alias: una libreria compartida por dos
-    // consumidores se carga UNA vez.
+    // Worklist con vistos por alias: una libreria compartida se carga una vez.
     std::unordered_set<std::string> seen;
     std::vector<std::pair<std::string, const pb::LibraryRef*>> pending;
     for (const pb::LibraryRef& ref : out.main_->module().libraries()) {
@@ -263,8 +256,8 @@ LoadStatus load_image(const std::string& main_path, Image& out) {
         pending.pop_back();
         if (!seen.insert(ref->alias()).second) continue;
 
-        // relativo al directorio del archivo que la referencia: las unidades
-        // '.phir' viajan juntas, y esa es la regla que lo hace cierto.
+        // Relativo al directorio del archivo que la referencia: las unidades
+        // '.phir' viajan juntas.
         const fs::path unit_path =
             fs::absolute(fs::path(base_path)).parent_path() / ref->phir();
         if (!fs::is_regular_file(unit_path)) {

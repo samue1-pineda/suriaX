@@ -1,10 +1,4 @@
-"""Serializador JSON generico para arboles de dataclasses (AST / AST-tipado).
-
-Recorre cualquier nodo via ``dataclasses.fields()`` en lugar de exigir un
-metodo ``to_dict`` por clase: anadir un nodo nuevo a ``ast_nodes.py`` o a
-``types_ast.py`` no requiere tocar este archivo. Usado por las directivas
-``#test parser`` (AST) y ``#test ast`` (AST-tipado) para volcar la salida.
-"""
+"""Serializador JSON genérico de árboles de dataclasses (AST y AST-tipado), por reflexión."""
 
 from __future__ import annotations
 
@@ -13,9 +7,8 @@ from dataclasses import fields, is_dataclass
 from enum import Enum
 from typing import Any, Dict, Tuple
 
-# clase -> nombres de campos, resueltos UNA vez (dataclasses.fields()
-# reconstruye la tupla de Field en cada llamada; en un volcado de un arbol
-# grande eso domina el costo — mismo patron de cache que include/ast_walk.py).
+# clase -> nombres de campos, resueltos una vez: dataclasses.fields()
+# reconstruye la tupla en cada llamada y en un árbol grande domina el costo
 _FIELDS_BY_CLASS: Dict[type, Tuple[str, ...]] = {}
 
 

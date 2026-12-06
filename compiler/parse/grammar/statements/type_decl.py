@@ -12,12 +12,10 @@ from ..types import parse_type_params
 
 def parse_type_decl(cursor: Cursor, ctx: ParserContext, start_tok=None,
                     qualifier=None) -> ast.TypeDecl:
-    """``[qualifier] "type" IDENTIFIER [ "=" expression ] ";"`` (EBNF).
+    """``[qualifier] "type" IDENTIFIER [ "=" expression ] ";"``: un tipo nominal opaco.
 
-    Declara un tipo nominal OPACO (ver ``ast_nodes.TypeDecl``). Se alcanza
-    por dos vias: desde ``parse_var_decl`` cuando hay qualifier
-    (``const type int8;``) y desde el dispatch cuando no lo hay
-    (``type Blk;``); por eso ``start_tok``/``qualifier`` son opcionales.
+    ``start_tok``/``qualifier`` llegan desde ``parse_var_decl`` si hubo
+    qualifier; sin él, desde el despacho.
     """
     if start_tok is None:
         start_tok = cursor.peek()
@@ -27,8 +25,7 @@ def parse_type_decl(cursor: Cursor, ctx: ParserContext, start_tok=None,
 
     value = None
     if cursor.match(TokenType.ASSIGN):
-        # 'type' es de primera clase: el valor es una expresion que produce
-        # un tipo (p. ej. una llamada a una 'fn ... -> type').
+        # el valor es una expresión que produce un tipo ('fn ... -> type')
         value = pratt.parse_expression(cursor, ctx)
 
     cursor.expect(TokenType.SEMICOLON)
@@ -37,7 +34,7 @@ def parse_type_decl(cursor: Cursor, ctx: ParserContext, start_tok=None,
                         type_params=params, type_bounds=bounds)
 
 
-# Nombres que archivos anteriores de este paquete usan al ejecutar y que
-# no podían importar al cargar sin formar un ciclo: se los da este archivo.
+# nombres que otros archivos del paquete usan al ejecutar y no pueden importar
+# al cargar sin formar un ciclo
 from . import var_decl as _var_decl_module  # noqa: E402
 _var_decl_module.parse_type_decl = parse_type_decl

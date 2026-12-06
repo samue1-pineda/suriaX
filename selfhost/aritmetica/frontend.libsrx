@@ -1,26 +1,4 @@
-/- frontend — lexer + parser de una aritmética real, escritos EN suriaX.
-
- Primera pieza de la V1 (ver `selfhost/readme.md`): el compilador empezando a
- escribirse a sí mismo. No es un ejemplo — es la prueba de si el lenguaje
- aguanta lo que un compilador necesita, y por eso se escribe con las mismas
- reglas que cualquier librería del proyecto.
-
- Cubre las dos primeras etapas sobre expresiones enteras con precedencia:
-
-   "12 + 34 * (5 - 6)"  ->  tokens  ->  árbol  ->  valor
-
- El parser es de **precedencia por niveles** (descenso recursivo clásico):
- `expresion` maneja `+`/`-`, `termino` maneja `*`/`/`/`%` y `factor` los
- paréntesis y los literales. Que `*` ligue más que `+` no es una tabla: es
- que `expresion` llama a `termino`, y `termino` es quien consume los `*`.
-
- ### Por qué TODO está en un archivo
-
- No por gusto: un submódulo NO puede importar a un hermano de su propio
- paquete — el linker lo detecta como import circular al re-entrar en el
- paquete que está cargando. Separar `tokens`, `scanner` y `parser` es lo
- natural y es lo que hace la V0; aquí no se puede todavía.
--/
+// frontend: lexer y parser de expresiones enteras con precedencia, por descenso recursivo.
 
 #from io #import stdp
 #import array.vector as vec
@@ -29,10 +7,8 @@
 // vocabulario
 // --------------------------------------------------------------------------- //
 
-/- La clase de un token. Los valores son EXPLÍCITOS y no consecutivos a
-   propósito: agrupan por familia (10 = literales, 20 = operadores, 30 =
-   agrupación, 90 = control), así que `cast<int>(t) / 10` dice la familia sin
-   una tabla aparte. Es la misma idea que los códigos HTTP. -/
+// La clase de un token. La decena es la familia (10 literales, 20
+// operadores, 30 agrupación, 90 control): `cast<int>(t) / 10` la dice.
 enum TType {
     INT_LIT = 10,
 
@@ -49,15 +25,7 @@ enum TType {
     ERROR = 91
 };
 
-/- Un token: su clase, el valor si es un literal, y DÓNDE empezó.
-
-   `valor` solo significa algo cuando `tipo` es `INT_LIT`. Podría haber sido
-   un enum con payload —el lenguaje los tiene— pero entonces el token dejaría
-   de ser un entero con nombre y no se podría comparar con `==`; para un lexer,
-   que compara clases todo el tiempo, eso pesa más que la pureza.
-
-   La columna no es decoración: es lo que permite que un error señale el sitio.
--/
+// Un token: su clase, el valor (solo con `INT_LIT`) y la columna donde empezó.
 struct {
     TType tipo;
     int valor;
@@ -68,12 +36,7 @@ public fn token(TType tipo, int valor, int col) -> Token {
     return Token{ tipo: tipo, valor: valor, col: col };
 }
 
-/- El nombre de una clase, para diagnósticos y para leer un volcado.
-
-   Se escribe el `match` en vez de usar `TType.X.name` sobre la variable
-   porque ese atributo se resuelve al COMPILAR: vale sobre un item escrito
-   (`TType.PLUS.name`, que es lo que hay en cada rama), no sobre el que trae
-   una variable. -/
+// El nombre de una clase, para diagnósticos y volcados.
 public fn nombre_de(TType t) -> str {
     match (t) {
         case TType.INT_LIT: { return TType.INT_LIT.name; }
@@ -90,7 +53,7 @@ public fn nombre_de(TType t) -> str {
     return "?";
 }
 
-/- ¿Es un operador? La FAMILIA lo dice sin enumerar los casos. -/
+// ¿Es un operador?
 public fn es_operador(TType t) -> bool {
     return cast<int>(t) / 10 == 2;
 }
@@ -99,10 +62,7 @@ public fn es_operador(TType t) -> bool {
 // análisis léxico
 // --------------------------------------------------------------------------- //
 
-/- Dígito -> su valor, o `-1` si el carácter no lo es.
-
-   Se compara contra code points porque un `char` de suriaX ES un code point:
-   `cast<int>('0')` da 48. Restar la base es la aritmética de siempre. -/
+// El valor de un dígito ASCII, o `-1` si `c` no lo es.
 public fn valor_digito(char c) -> int {
     var int p = cast<int>(c);
     if (p < 48 or p > 57) { return -1; }
@@ -111,11 +71,10 @@ public fn valor_digito(char c) -> int {
 
 public fn es_espacio(char c) -> bool {
     var int p = cast<int>(c);
-    // espacio, tabulador, salto de línea, retorno de carro
     return p == 32 or p == 9 or p == 10 or p == 13;
 }
 
-/- El operador que corresponde a `c`, o `TType.ERROR` si no es ninguno. -/
+// El operador que corresponde a `c`, o `TType.ERROR` si no es ninguno.
 public fn operador_de(char c) -> TType {
     if (c == '+') { return TType.PLUS; }
     if (c == '-') { return TType.MINUS; }
@@ -127,15 +86,8 @@ public fn operador_de(char c) -> TType {
     return TType.ERROR;
 }
 
-/- `"12 + 3"` -> sus tokens, con `EOF` al final.
-
-   La reserva es `len(fuente) + 1`: ningún token ocupa menos de un carácter y
-   siempre se añade el `EOF`. Es una COTA, no una estimación — un vector de
-   capacidad fija exige saber que cabe, y aquí se puede saber.
-
-   El `EOF` no es decoración: es lo que permite que el parser pida el token
-   siguiente sin comprobar la longitud en cada paso.
--/
+// Los tokens de `fuente`, con `EOF` al final. La capacidad fija
+// `len(fuente) + 1` es una cota: ningún token ocupa menos de un carácter.
 public fn tokenizar(str fuente) -> vec.Vector<Token> {
     var int largo = len(fuente);
     var vec.Vector<Token> salida = vec.make<Token>(largo + 1);
@@ -151,8 +103,7 @@ public fn tokenizar(str fuente) -> vec.Vector<Token> {
 
         var int digito = valor_digito(c);
         if (digito >= 0) {
-            // un número son VARIOS caracteres: se acumula en base 10 mientras
-            // sigan siendo dígitos. La columna es la del PRIMERO.
+            // la columna de un número es la de su primer dígito
             var int inicio = i;
             var int valor = 0;
             while (i < largo) {
@@ -173,7 +124,7 @@ public fn tokenizar(str fuente) -> vec.Vector<Token> {
     return salida;
 }
 
-/- Los tokens, uno por línea: el `--emit-tokens` de esta V1. -/
+// Imprime los tokens, uno por línea.
 public fn mostrar_tokens(vec.Vector<Token> ptr tokens) -> void {
     var int i = 0;
     while (i < tokens.len()) {
@@ -187,17 +138,8 @@ public fn mostrar_tokens(vec.Vector<Token> ptr tokens) -> void {
 // análisis sintáctico
 // --------------------------------------------------------------------------- //
 
-/- El estado del parser: los tokens y por dónde va.
-
-   Se pasa por PUNTERO MUTABLE a cada nivel (`Parser ptr mutable p`) porque
-   avanzar es un efecto: si se pasara por valor, cada nivel avanzaría su
-   propia copia y el de arriba no se enteraría. Es el equivalente del `self`
-   de un método, escrito a mano — el lenguaje no tiene métodos libres sobre
-   un struct fuera de `@impl`.
-
-   `error` no es un `throw`: un parser que aborta a la primera solo puede
-   reportar un error por compilación, y lo que se quiere es seguir leyendo.
--/
+// El estado del parser: los tokens, por dónde va y el primer error. Cada
+// nivel lo recibe por puntero mutable: avanzar es un efecto compartido.
 struct {
     vec.Vector<Token> tokens;
     int pos;
@@ -206,11 +148,7 @@ struct {
     int donde;
 } Parser;
 
-/- El campo se llama 'fallo' y no 'error' porque `error` es PALABRA
-   RESERVADA: es el constructor del tipo `error T`. El diagnóstico que sale al
-   intentarlo ("se esperaba un nombre, se encontro ERRORTYPE") no lo dice, y
-   es de las cosas que solo se descubren escribiendo código de verdad. -/
-
+// Un parser al principio de los tokens de `fuente`.
 public fn parser_de(str fuente) -> Parser {
     return Parser{ tokens: tokenizar(fuente), pos: 0, fallo: false,
                    motivo: "", donde: 0 };
@@ -225,8 +163,7 @@ fn avanzar(Parser ptr mutable p) -> void {
     if (p.pos + 1 < p.tokens.len()) { p.pos = p.pos + 1; }
 }
 
-/- Registra el PRIMER error y no lo pisa: los siguientes suelen ser
-   consecuencia de este, y el que se busca es el primero. -/
+// Registra solo el primer error: los siguientes suelen ser su consecuencia.
 fn fallar(Parser ptr mutable p, str motivo, int donde) -> void {
     if (p.fallo) { return; }
     p.fallo = true;
@@ -234,7 +171,7 @@ fn fallar(Parser ptr mutable p, str motivo, int donde) -> void {
     p.donde = donde;
 }
 
-/- factor = INT_LIT | "-" factor | "(" expresion ")" -/
+// factor = INT_LIT | "-" factor | "(" expresion ")"
 fn factor(Parser ptr mutable p) -> int {
     var Token t = actual(p);
 
@@ -262,7 +199,7 @@ fn factor(Parser ptr mutable p) -> int {
     return 0;
 }
 
-/- termino = factor { ("*" | "/" | "%") factor } -/
+// termino = factor { ("*" | "/" | "%") factor }
 fn termino(Parser ptr mutable p) -> int {
     var int izq = factor(p);
     while (true) {
@@ -275,8 +212,6 @@ fn termino(Parser ptr mutable p) -> int {
         var int der = factor(p);
         if (op == TType.STAR) { izq = izq * der; }
         if (op == TType.SLASH) {
-            // dividir por cero no tiene respuesta entre enteros: es un error
-            // del PROGRAMA analizado, no del parser, y se reporta igual.
             if (der == 0) { fallar(p, "división por cero", col); }
             else { izq = izq / der; }
         }
@@ -288,10 +223,7 @@ fn termino(Parser ptr mutable p) -> int {
     return izq;
 }
 
-/- expresion = termino { ("+" | "-") termino }
-
-   Que `*` ligue más que `+` no es una tabla de precedencias: es que este
-   nivel llama a `termino`, y `termino` consume los `*` antes de devolver. -/
+// expresion = termino { ("+" | "-") termino }
 public fn expresion(Parser ptr mutable p) -> int {
     var int izq = termino(p);
     while (true) {
@@ -305,12 +237,8 @@ public fn expresion(Parser ptr mutable p) -> int {
     return izq;
 }
 
-/- Analiza la expresión ENTERA: lo que sobre al final también es un error.
-
-   Sin esta comprobación, "1 2" daría 1 en silencio — el parser habría leído
-   lo que entendía y tirado el resto, que es justo el fallo que hace que un
-   compilador acepte programas que no debería.
--/
+// El valor de la expresión entera: lo que sobre al final es un error
+// (si no, "1 2" daría 1 en silencio).
 public fn evaluar(Parser ptr mutable p) -> int {
     var int valor = expresion(p);
     if (actual(p).tipo != TType.EOF) {
@@ -319,8 +247,7 @@ public fn evaluar(Parser ptr mutable p) -> int {
     return valor;
 }
 
-/- El diagnóstico, con las cuatro cosas que un error necesita: qué, dónde,
-   sobre qué texto y qué se leyó en su lugar. -/
+// Imprime el error con su columna y el texto analizado.
 public fn mostrar_error(Parser ptr p, str fuente) -> void {
     stdp.println(f"error en la columna {p.donde}: {p.motivo}");
     stdp.println(fuente);

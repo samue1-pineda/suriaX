@@ -1,20 +1,15 @@
-"""ORQUESTADOR del paquete ``config/`` (refactorización de ``compiler/compilerconfig.py``).
+"""Punto de importación del paquete ``compiler.config``: reexporta la API de sus módulos.
 
-Un solo punto de importación para el resto del compilador — mantiene la API
-histórica (``import compilerconfig`` desde ``compiler/main.py`` sigue funcionando
-tras el cambio de ruta) mientras cada responsabilidad vive en su módulo:
+    dependencies.py   plataforma y verificación de dependencias
+    errors.py         diagnósticos del formato (CFG0xx)
+    validate.py       validación del .suriaX_config.yaml
+    yaml_config/      esquema, generación y carga del yaml; rutas
+    logs.py           logs (./log: por fuente + JSONL)
+    dumps.py          volcados (./dumps)
+    debug_report.py   reporte de --debug
+    cache.py          caché de build (./build/cache)
 
-    dependencies.py   plataforma + verificación de dependencias
-    errors.py         diagnósticos del formato (familia CFG0xx)
-    validate.py       validación del .suriaX_config.yaml contra el esquema
-    yaml_config.py    esquema/generación/carga de .suriaX_config.yaml
-                      + resolución de rutas relativa a la raíz del proyecto
-    logs.py           generador de logs (./log: JSONL + espejo legible)
-    dumps.py          volcados: AST .json y tokens .txt (./dumps)
-    cache.py          verificador de caché de build (./build/cache,
-                      entrada al runtime system y a suriniX)
-
-Diagnóstico por línea de comandos:  ``python -m config.compilerconfig``
+``--check`` imprime :func:`_print_report`.
 """
 
 from __future__ import annotations
@@ -53,13 +48,13 @@ from .dumps import (dump_ast_json, dump_hir, dump_tokens_txt, dumps_dir,
                     hir_pretty_path)
 from .cache import ensure_cache_dir, verify_cache
 
-# compat: nombre interno historico usado por compiler/main.py
+# alias interno
 _default_config = default_config
 _config_fname = CONFIG_FNAME
 
 
 # --------------------------------------------------------------------------- #
-# parseo de artefactos por plataforma (stubs, backend futuro)
+# parseo de artefactos por plataforma (sin implementar)
 # --------------------------------------------------------------------------- #
 def _parse_linux(source):
     """parse Linux .o"""
@@ -77,20 +72,12 @@ def _parse_web(source):
 # diagnóstico por línea de comandos
 # --------------------------------------------------------------------------- #
 def _print_extensions(config: dict) -> None:
-    """Estado de la capa HTIMS: el manifiesto y las rutas que declara.
-
-    ``--check`` respondía por las dependencias y por las rutas de librerías,
-    pero callaba sobre las EXTENSIONES, que es la otra mitad de lo que define
-    un proyecto: si ``extends.srcx`` no está donde el usuario cree, o declara
-    un directorio que no existe, no había forma de verlo sin compilar algo.
-    """
+    """Estado de HTIMS para ``--check``: el manifiesto y las rutas que declara."""
     import os
 
     from .yaml_config import project_root
 
-    # importacion PEREZOSA a proposito: 'config/' no depende de 'compiler/htims/' —
-    # solo lo consulta cuando alguien pide el reporte. Sin extensiones
-    # instaladas, el paquete puede ni existir y '--check' sigue respondiendo.
+    # perezoso: compiler.config no depende de compiler.htims
     try:
         import compiler.htims as htims
     except ImportError:
@@ -130,8 +117,7 @@ def _print_report() -> int:
         print(f"  [{mark}] {name}: {info['detail']}")
         if not info["ok"]:
             if opcional:
-                # una opcional que falta no es un fallo del entorno: se dice
-                # para que sirve, y '--check' sigue terminando en 0
+                # una opcional que falta no hace fallar '--check'
                 print(f"          (opcional: {info['use']})")
             else:
                 all_ok = False
@@ -148,7 +134,7 @@ def _print_report() -> int:
         for err in problemas:
             marca = "ERROR" if err.severity == "critical" else "AVISO"
             print(f"  [{marca}] {err.code}: {err.message}  ({err.loc})")
-    # un aviso no tumba el reporte: 'pyyaml' es opcional para compilar.
+    # un aviso no tumba el reporte: 'pyyaml' es opcional
     if criticos:
         all_ok = False
 

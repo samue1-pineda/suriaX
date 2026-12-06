@@ -168,7 +168,7 @@ export function withCapabilities(
     allowedUnits: base.allowedUnits,
     allowAllUnits: base.allowAllUnits,
     trustedUnits: base.trustedUnits,
-    deniedReasons: base.deniedReasons,
+    ...(base.deniedReasons === undefined ? {} : { deniedReasons: base.deniedReasons }),
   };
 }
 
@@ -186,7 +186,7 @@ export function withUnits(
     allowedUnits: new Set([...base.allowedUnits, ...units.map((u) => unitKey(u.alias))]),
     allowAllUnits: base.allowAllUnits,
     trustedUnits: trusted,
-    deniedReasons: base.deniedReasons,
+    ...(base.deniedReasons === undefined ? {} : { deniedReasons: base.deniedReasons }),
   };
 }
 

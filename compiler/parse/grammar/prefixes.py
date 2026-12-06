@@ -1,10 +1,4 @@
-"""Prefijos opcionales de una declaración: visibilidad y especificador.
-
-Módulo neutro (no importa a ``modifiers``/``decorators``) para que AMBOS lo
-usen sin ciclo de imports: ``modifiers.parse_top_level_item`` y
-``decorators.parse_decorator_decl`` consumen el mismo prefijo
-``[ visibility ] [ hook | dunder ]``.
-"""
+"""El prefijo ``[ visibility ] [ hook | dunder ]`` de una declaración, compartido por ``modifiers`` y ``decorators``."""
 
 from __future__ import annotations
 

@@ -1,8 +1,4 @@
-"""e2e/libraries: tipos y hooks publicados por una libreria, y los diagnosticos del linker.
-
-Parte de ``test_libraries.py`` (partido por tema); lo compartido esta en
-``libraries_support.py``.
-"""
+"""Tipos y hooks publicados por una librería, y los diagnósticos del linker."""
 
 import os
 import sys
@@ -128,11 +124,8 @@ def test_alias_del_export_debe_coincidir_con_el_import():
 
 
 def test_una_variante_con_payload_de_un_tipo_de_la_misma_libreria():
-    """Regresión: dentro de la librería que declara 'E' y 'P', 'E.Uno(P{...})'
-    era un AST006 falso ("se esperaba 'P', se encontró 'formas.P'") y la
-    unidad no se emitía. El símbolo de la variante guardaba el payload como
-    se escribió; el literal de struct ya salía canónico. En el programa (sin
-    unidad) los dos nombres coinciden y no se veía."""
+    """Dentro de la librería que declara 'E' y 'P', 'E.Uno(P{...})' compila:
+    el payload de la variante se guarda con su nombre canónico."""
     assert_project_output({
         "lib/formas.libsrx": """
 public struct { int x; } P;
@@ -194,13 +187,8 @@ fn main() -> int {
 
 
 def test_un_global_de_una_libreria_se_inicializa_con_los_tipos_de_la_libreria():
-    """El tipo de cada expresión viaja como un índice en el pool de SU
-    unidad. Las sentencias de nivel de módulo de una librería corrían con la
-    unidad principal puesta, así que ``f"{mitad:.2f}"`` en un ``var`` de la
-    librería resolvía su tipo en el pool del programa: un fallo interno
-    (``IndexError``) si el índice no existía allí, y otro tipo, en silencio,
-    si existía. Dentro de una función ya salía bien; la última línea lo
-    compara."""
+    """El tipo de cada expresión es un índice en el pool de SU unidad: el
+    nivel de módulo de una librería corre con su unidad puesta."""
     code, out, err = run_project(_CON_GLOBALES, args=["--run", "interpreter"])
     assert code == 0, err[-600:]
     assert out.splitlines()[-4:] == [

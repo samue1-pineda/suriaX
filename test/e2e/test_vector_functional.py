@@ -1,5 +1,5 @@
-"""e2e/vector_functional — 'Vector.sort_by', 'Vector.filter', el paquete
-'func' ('map', 'fold') y los índices de 'Vector' fuera de [0, len).
+"""'Vector.sort_by', 'Vector.filter', el paquete 'func' ('map', 'fold') y los
+índices de 'Vector' fuera de [0, len).
 
 El comportamiento se pasa como una función con nombre: del módulo, de una
 librería ('lib.f') o un método ('Tipo.metodo'). Cada elemento llega como
@@ -291,9 +291,8 @@ def test_library_functions_are_values_for_all_four():
 # --------------------------------------------------------------------------- #
 
 def test_indexes_between_len_and_cap_are_out_of_range():
-    """Antes 'v.get(2)' y 'v[2]' con len 1 y cap 4 daban 'null', y 'v[2] = x'
-    guardaba un elemento que 'len' no contaba. Ahora las cuatro operaciones
-    lanzan 'excepciones.IndiceFueraDeRango', que se atrapa."""
+    """Con len 1 y cap 4, 'v.get(2)', 'v[2]' y 'v[2] = x' lanzan
+    'excepciones.IndiceFueraDeRango', que se atrapa."""
     body = ("    var vec.Vector<int> v = vec.make<int>(4);\n"
             "    v.push(1);\n"
             "    try { var int a = v.get(2); } catch (exc.IndiceFueraDeRango e) { stdp.println(e.mensaje); };\n"
@@ -324,5 +323,5 @@ def test_an_uncaught_out_of_range_get_stops_the_program():
                   "    stdp.println(f\"{v.get(1)}\");\n"
                   "    return 0;\n}\n", "before\n", exit_code=70)
     # el 'IndiceFueraDeRango' de 'Vector' sale como el del runtime: EXC002,
-    # con la línea de la llamada del programa (H03)
+    # con la línea de la llamada del programa
     assert "EXC002: índice 1 fuera de rango [0, 1) (8:21)" in err, err

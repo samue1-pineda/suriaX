@@ -11,13 +11,8 @@ from ..tooling_bridge import compilerconfig
 
 
 class HirStages:
-    """Fase HIR: solo con el pipeline LIMPIO (el puente NO SE CRUZA CON UN
-    PROGRAMA INVALIDO, los errores del emisor son HIRxxx).
-
-    Se escribe el binario .phir Y su vista de texto .phir.txt (facilita
-    debug), junto a un .phir POR unidad .libsrx importada (Module.libraries
-    las referencia).
-    """
+    """Fase HIR, solo con el pipeline limpio: escribe el ``.phir``, sus vistas
+    pedidas y un ``.phir`` por unidad ``.libsrx`` importada."""
 
     __slots__ = ()
 
@@ -38,18 +33,15 @@ class HirStages:
             self._emit_libraries()
 
     def _load_protobuf_descriptor(self) -> None:
-        # el descriptor pool de protobuf se construye una vez por
-        # PROCESO y cuesta decenas de ms. Se carga aqui, con su propia
-        # medida, en vez de dentro de 'build_module': si no, el coste
-        # fijo de la dependencia se cobraba a la emision y hacia
-        # parecer que emitir un programa de 50 tokens tardaba 30 ms.
+        # el esquema se lee una vez por proceso: con su propia medida, para
+        # no cobrar ese coste fijo a la emisión
         with self._timed("hir-protobuf"):
             from compiler.hir.stubs import load_hir_pb2
             load_hir_pb2()
 
     def _build_main_module(self):
         """El ``Module`` del programa, o ``None`` si el emisor dio errores."""
-        from compiler.hir.emmit_IR import build_module  # diferido (protobuf)
+        from compiler.hir.emmit_IR import build_module  # diferido
         module, hir_errors = build_module(
             self.program, self.table, source_file=self.path,
             libraries=self.libraries, schema_version=self.options.hir_schema,
@@ -63,9 +55,7 @@ class HirStages:
     def _write_phir(self, module) -> None:
         from compiler.hir.emmit_IR import module_to_text, serialize
         hir_bytes = serialize(module)
-        # la vista de TEXTO del .phir solo se escribe si se pide
-        # (--hir-text o --debug): es el artefacto de debugging del
-        # formato, no parte de la compilacion normal.
+        # la vista de texto, solo con --hir-text o --debug
         text = module_to_text(module) if self.options.hir_text else None
         self.phir_path = compilerconfig.dump_hir(
             hir_bytes, source_path=self.path, config=self.config,
@@ -78,9 +68,7 @@ class HirStages:
             self.report.hir_text(text)
 
     def _write_hir_pretty(self, module) -> None:
-        # vista LEGIBLE, en streaming: para un programa grande son
-        # megabytes que no tiene sentido armar en memoria (era
-        # justo el defecto de la vista de texto del protobuf).
+        # en streaming: para un programa grande son megabytes
         if self.hir_pretty is None:
             return
         from compiler.hir.pretty import write_pretty
@@ -89,9 +77,7 @@ class HirStages:
             source_path=self.path, config=self.config,
             out_path=self.hir_pretty or None)
         with open(pretty_path, "w", encoding="utf-8") as fh:
-            # con '--hir-schema 1' el Module no tiene pool:
-            # la vista lee su forma NORMALIZADA (la misma que
-            # vera el lector), con 'schema 1' en la cabecera
+            # con '--hir-schema 1' la vista lee la forma normalizada
             write_pretty(with_type_pool(module), fh)
         self.result.artifacts["hir_pretty"] = pretty_path
         self.reporter.info(f"HIR legible en: {pretty_path}")

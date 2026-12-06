@@ -15,8 +15,7 @@ class TypesMixin:
     __slots__ = ()
 
     def _struct_of(self, nombre: str, unidad):
-        """La declaración del struct que nombra un tipo CANÓNICO (como
-        :meth:`_enum_of`)."""
+        """La declaración del struct que nombra un tipo canónico (como :meth:`_enum_of`)."""
         if self._structs is None:
             self._structs = {}
             for u in [self.image.main, *self.image.units.values()]:
@@ -33,9 +32,11 @@ class TypesMixin:
                 or self._structs.get((self.image.main.alias, nombre)))
 
     def _enum_of(self, nombre: str, unidad):
-        """La declaración del enum que nombra un tipo CANÓNICO: suelto es de
-        la unidad que lo usa (o del main); ``alias.Nombre`` es de esa
-        librería (se compara el último tramo del alias, como el MIR)."""
+        """La declaración del enum que nombra un tipo canónico.
+
+        Suelto es de la unidad que lo usa (o del main); ``alias.Nombre`` es de
+        esa librería (último tramo del alias, como el MIR).
+        """
         if self._enums is None:
             self._enums = {}
             for u in [self.image.main, *self.image.units.values()]:
@@ -65,10 +66,8 @@ class TypesMixin:
         elif kind == _TK_FLOAT and isinstance(value, (int, float)):
             return float(value)
         elif kind == _TK_CHAR and isinstance(value, int):
-            # un 'char' es un valor escalar de Unicode: 0..0x10FFFF sin los
-            # sustitutos (0xD800..0xDFFF), que solo existen en UTF-16 y no se
-            # pueden escribir. Antes: un fallo interno ('chr()'), o un
-            # sustituto que reventaba al imprimirlo.
+            # un 'char' es un escalar de Unicode: 0..0x10FFFF sin los
+            # sustitutos 0xD800..0xDFFF
             if not 0 <= value <= 0x10FFFF or 0xD800 <= value <= 0xDFFF:
                 raise ConversionError(
                     f"{value} no es un carácter: un 'char' va de 0 a 1114111 "
@@ -80,38 +79,23 @@ class TypesMixin:
         elif kind == _TK_BYTE and isinstance(value, int) and not isinstance(value, bool):
             return value & 0xFF   # trunca (modulo 256), como la VM
         elif kind == _TK_STR and isinstance(value, (str, bool, int, float)):
-            # primitivo -> 'str': la MISMA representacion que interpola un
-            # f-string ('format_value'), y no 'str()' de Python, porque si
-            # divergieran 'cast<str>(true)' y f"{true}" darian dos textos
-            # distintos para el mismo valor.
+            # el mismo texto que un f-string: 'cast<str>(true)' == f"{true}"
             return value if isinstance(value, str) else format_value(value)
 
-        # tabla de conversiones (__cast__): par (origen estático, destino).
-        # El origen es el tipo de la expresión, que viaja como ÍNDICE en el
-        # pool de su unidad (Expr.type_id); el destino va inline en el nodo.
-        # Hace falta el par completo porque un tipo puede declarar VARIAS
-        # conversiones ('int -> int8' y 'float -> int8'), y el HookRef del
-        # nodo —(dueño, clase, nombre)— no las distingue.
-        # 'cast<TType>(1)' hacia un ENUM sin payload: el valor ya ES el
-        # entero, asi que la conversion no transforma nada — solo le pone
-        # nombre, y el nombre es cosa de la compilacion. La Semantica ya
-        # comprobo que el literal sea uno de los declarados; aqui no queda
-        # trabajo. Va ANTES de la tabla para que un enum no necesite declarar
-        # un '__cast__' que no haria nada.
+        # '__cast__' se busca por el par (origen estático, destino): un tipo
+        # puede declarar varias conversiones y el HookRef no las distingue.
+        # Hacia un enum sin payload el valor ya es el entero: va antes de la
+        # tabla para no exigir un '__cast__' que no haría nada.
         if self._is_enum(node.type) and isinstance(value, int) \
                 and not isinstance(value, bool):
-            # ...salvo darle su nombre al valor: el item que lo lleva, para
-            # que un genérico lo escriba como 'VERDE' y no como '1' (A08)
+            # salvo darle su nombre, para que un genérico escriba 'VERDE'
             return self._enum_item_of(node.type.name, value)
 
         destino = type_key(node.type)
         bound = self.image.casts.get((self._type_of(node.value), destino))
         if bound is not None:
-            # un '__cast__' declarado como PROTOTIPO lo resuelve el host. No
-            # sirve el registro por NOMBRE de 'call_function': todos se llaman
-            # '__cast__' y lo que los distingue es el tipo DESTINO, que solo
-            # se conoce aquí (mismo motivo por el que el par viaja en
-            # 'image.casts' y no en el HookRef del nodo).
+            # un '__cast__' prototipo lo resuelve el host por el tipo destino:
+            # todos se llaman '__cast__', así que no sirve el registro por nombre
             if not bound[1].HasField("body"):
                 nativa = intrinsics.lookup_cast(node.type.name)
                 if nativa is not None:
@@ -127,13 +111,7 @@ class TypesMixin:
         )
 
     def _is_enum(self, tipo) -> bool:
-        """¿``tipo`` nombra un enum SIN payload de la unidad activa?
-
-        La respuesta esta en la tabla de simbolos que el HIR ya transporta
-        (``Module.symbols.types``), asi que no hace falta un dato nuevo en el
-        esquema ni que el frontend marque el nodo: el interprete pregunta lo
-        mismo que pregunto la Semantica.
-        """
+        """¿``tipo`` nombra un enum sin payload de la unidad activa? (según ``Module.symbols.types``)"""
         if tipo.kind != _TK_NOMINAL or not tipo.name:
             return False
         sym = self.unit.module.symbols.types.get(tipo.name)
@@ -143,9 +121,7 @@ class TypesMixin:
         return not any(m.param_types for m in sym.members.values())
 
     def _enum_item_of(self, name: str, value: int) -> int:
-        """El :class:`EnumItem` de valor ``valor`` del enum ``nombre`` (o el
-        mismo entero si ninguno vale eso: la Semántica ya comprobó el literal,
-        así que no debería pasar)."""
+        """El :class:`EnumItem` de valor ``value`` del enum ``name``, o el mismo entero si ninguno vale eso."""
         enum = self._enum_of(name, self.unit)
         if enum is not None:
             owner, decl = enum
@@ -161,9 +137,7 @@ class TypesMixin:
         return self.unit.module.types[expr.type_id].kind == _TK_BYTE
 
     def _type_of(self, expr):
-        """Clave del tipo estático de ``expr``, resuelta contra el pool de la
-        unidad activa. ``0`` = sin tipo anotado (el esquema lo permite), y
-        entonces no hay clave que buscar."""
+        """Clave del tipo estático de ``expr`` en el pool de la unidad activa (``None`` sin tipo anotado)."""
         if not expr.type_id:
             return None
         return type_key(self.unit.module.types[expr.type_id])

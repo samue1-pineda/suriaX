@@ -1,4 +1,5 @@
-// La MONOMORFIZACION (Instancias): una funcion del MIR por cada juego de tipos concretos con que se llama a una generica.
+// La monomorfizacion: una funcion del MIR por cada juego de tipos concretos
+// con que se llama a una generica.
 #pragma once
 
 #include "hir/view.hpp"
@@ -16,17 +17,8 @@
 
 namespace suriax::mir::lowering {
 
-// MONOMORFIZACION: cada funcion generica se baja una vez por cada juego de
-// tipos concretos con que se la llama ('Vector<Punto>.push' y
-// 'Vector<int>.push' son dos funciones del MIR), como en C++ y en Rust.
-//
-// Es lo que deja saber, al compilar, si un 'T' es un objeto propio —que hay
-// que copiar al guardarlo y liberar al soltarlo— o un escalar. Sin esto la
-// VM bajaba una sola version para todo 'T' y no podia liberar nada de lo que
-// un 'Vector<Punto>' guardaba.
-//
-// Los tipos concretos no viajan en la llamada: se DEDUCEN unificando la
-// firma de la funcion con los tipos que el HIR anota en los argumentos y en
+// Instancias de las funciones genericas. Los tipos concretos se deducen
+// unificando la firma con los tipos que el HIR anota en los argumentos y en
 // el resultado ('vec.dynamic<C>(4)' devuelve 'Vector<C>', luego T = C).
 class Instances {
 public:
@@ -41,13 +33,13 @@ public:
     };
 
     // Los parametros de tipo de una funcion: los declarados ('fn f<T>', los
-    // del '@impl Vector<T>') y los que su firma usa sin declarar (un hook
-    // como '__index__(Vector<T> ptr self, ...)' toma 'T' del receptor).
+    // del '@impl Vector<T>') y los que su firma usa sin declarar
+    // ('__index__(Vector<T> ptr self, ...)' toma 'T' del receptor).
     const std::vector<std::string>& type_params_of(std::size_t base);
 
-    // El indice de la funcion a llamar: la instancia de 'base' para estos
-    // tipos concretos, o 'base' si no es generica o si algun parametro no se
-    // pudo deducir (entonces se baja como antes: sin copiar ni liberar 'T').
+    // La instancia de 'base' para estos tipos concretos, o 'base' si no es
+    // generica o si algun parametro no se pudo deducir (sin copiar ni liberar
+    // 'T').
     int instance_for(int base, const std::vector<const pb::Type*>& args,
              const pb::Type* resultado);
 
@@ -57,16 +49,16 @@ public:
     // La funcion base (la del HIR) de un indice del programa.
     std::size_t base_of(std::size_t indice) const;
 
-    // Las instancias pedidas pasan al programa. Se hace ENTRE funciones y
-    // nunca a mitad de una: el lowering tiene una referencia a la funcion
-    // que baja, y hacer crecer el vector la dejaria colgando.
+    // Las instancias pedidas pasan al programa. Solo entre funciones: el
+    // lowering tiene una referencia a la funcion que baja, y hacer crecer el
+    // vector la dejaria colgando.
     void dump();
 
     bool has_pending() const;
     Pending next_pending();
 
 private:
-    // ¿Queda en 't' un nombre suelto que ninguna unidad declara (un 'T')?
+    // Queda en 't' un nombre suelto que ninguna unidad declara (un 'T').
     bool has_type_param(const pb::Type& t) const;
 
     static void add_unique(std::vector<std::string>& ps, const std::string& p);
@@ -78,7 +70,7 @@ private:
                          const std::vector<std::string>& ps, Substitution& s);
 
     // Tope de instancias: una recursion polimorfica ('f<T>' que llama a
-    // 'f<Caja<T>>') no termina nunca; al llegar aqui se baja la base.
+    // 'f<Caja<T>>') no termina; al llegar aqui se baja la base.
     static constexpr std::size_t kMaxInstancias = 4096;
 
     const hir::Image& image_;
@@ -92,9 +84,9 @@ private:
     std::vector<Function> nuevas_;
     std::deque<Pending> pendientes_;
 };
-// El '__free__' que declara el tipo 'dueno' (la funcion BASE, sin instanciar),
-// o -1. El hook da el nombre; el dueño —el tipo de su primer parametro, en el
-// pool de SU unidad— desempata entre dos tipos que declaran el suyo.
+// El '__free__' que declara el tipo 'dueno' (la funcion base), o -1. El dueño
+// (el tipo de su primer parametro, en el pool de su unidad) desempata entre
+// dos tipos que declaran el suyo.
 int destructor_of(const hir::Image& image, const hir::Program& resolved,
                   const std::string& dueno);
 

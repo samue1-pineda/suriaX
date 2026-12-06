@@ -11,8 +11,7 @@ from ..symbol_table import Symbol, SymbolKind
 
 
 def _resolve_bounds(program: ast.Program, ctx: SemanticContext) -> None:
-    """Resuelve las cotas escritas de cada declaracion generica y las guarda
-    en su Symbol (``Symbol.type_bounds``)."""
+    """Resuelve las cotas de cada declaración genérica en ``Symbol.type_bounds``."""
     reported: set = set()
     for item in program.items:
         decl = ast.undecorated(item)
@@ -39,27 +38,19 @@ def _resolve_bounds(program: ast.Program, ctx: SemanticContext) -> None:
 
 
 def _canonical(t, ctx: SemanticContext):
-    """El tipo con su nucleo nominal en nombre canonico ('a.Node').
+    """El tipo con su núcleo nominal en nombre canónico ('a.Node').
 
-    Las anotaciones se resuelven en el parser, que no conoce el scope; esto
-    las pasa por la identidad real antes de usarlas como CLAVE de un indice.
+    Las anotaciones salen del parser sin scope; esto les da su identidad
+    antes de usarlas como clave de un índice.
     """
     from .. import type_service
     return type_service.canonical(t, ctx.scope)
 
 
 def _register_type(symbol, ctx: SemanticContext) -> bool:
-    """Registra un tipo bajo el nombre escrito Y bajo el canonico.
+    """Registra un tipo bajo el nombre escrito y bajo el canónico.
 
-    Dentro de su propia libreria el tipo se sigue escribiendo ``Vector``,
-    pero su identidad ya es ``vector.Vector`` — y esa identidad viaja en los
-    tipos resueltos, asi que cualquier consulta posterior (el campo de un
-    ``self.datos``, un literal, un hook) la busca por el nombre canonico. Si
-    solo estuviera el escrito, esas consultas no encontrarian nada DENTRO de
-    la libreria que lo declara, que es justo donde mas se usa.
-
-    Es el MISMO Symbol bajo dos claves, no una copia: anotarlo por una via y
-    leerlo por la otra tiene que dar lo mismo.
+    Es el mismo Symbol bajo dos claves, no una copia.
     """
     if not ctx.scope.define_type(symbol):
         return False
@@ -70,23 +61,12 @@ def _register_type(symbol, ctx: SemanticContext) -> bool:
 
 
 def _declare_type_params(node, ctx: SemanticContext) -> None:
-    """Registra los parametros de un generico como tipos OPACOS del scope.
-
-    ``struct { T ptr datos; } Vector<T>;`` necesita que ``T`` sea un nombre de
-    tipo valido para que sus campos, sus metodos y sus hooks
-    (``fn __index__(Vector<T> ptr self, int i) -> T``) resuelvan. Un parametro
-    es exactamente eso: un tipo del que no se sabe nada mas que su nombre —
-    justo lo que ya significa un ``const type`` opaco, asi que no hace falta
-    una clase de simbolo nueva.
-
-    Se declara en el scope de la DECLARACION (el archivo de la libreria): el
-    consumidor nunca ve ``T``, ve ``Vector<int>``.
-    """
+    """Registra los parámetros de un genérico como tipos opacos del scope
+    de la declaración (``SymbolKind.TYPE``)."""
     vistos = set()
     for nombre in getattr(node, "type_params", ()):
         if nombre in vistos:
-            # 'Par<T, T>': el segundo tapaba al primero en silencio y
-            # 'Par<int, str>' ligaba 'T' a 'str' (el ultimo argumento)
+            # 'Par<T, T>' ligaría 'T' al último argumento en silencio
             ctx.error(SemanticError.DuplicateSymbolError(
                 f"el parametro de tipo '{nombre}' aparece dos veces en "
                 f"'{node.name}<{', '.join(node.type_params)}>': cada parametro "
@@ -98,9 +78,8 @@ def _declare_type_params(node, ctx: SemanticContext) -> None:
         param = Symbol(name=nombre, kind=SymbolKind.TYPE, ln=node.ln,
                        col=node.col, type=nominal(nombre), visibility="internal")
         if not ctx.scope.define_type(param):
-            # ya existe: o es el parametro de otro generico del mismo archivo
-            # (compartirlo es correcto: mismo nombre, mismo papel) o choca con
-            # un tipo real, y eso si es un error del autor de la libreria.
+            # compartirlo con otro genérico del archivo es correcto; chocar
+            # con un tipo real, no
             existente = ctx.scope.resolve_type(nombre)
             if existente is not None and existente.kind is not SymbolKind.TYPE:
                 ctx.error(SemanticError.DuplicateSymbolError(
@@ -111,9 +90,8 @@ def _declare_type_params(node, ctx: SemanticContext) -> None:
 
 
 def _declare_type(symbol: Symbol, node, ctx: SemanticContext) -> bool:
-    """Registra el tipo que declara ``node``; si el nombre ya era de otro
-    tipo, lo reporta (``SEM002``) y devuelve ``False``. Es el cierre comun de
-    un ``struct``, un ``enum`` y un ``const type``."""
+    """Registra el tipo de un ``struct``, ``enum`` o ``const type``; si el
+    nombre ya existe reporta ``SEM002`` y devuelve ``False``."""
     if _register_type(symbol, ctx):
         return True
     ctx.error(SemanticError.DuplicateSymbolError(

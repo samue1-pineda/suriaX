@@ -1,22 +1,4 @@
-"""Recorrido generico y RAPIDO de arboles de dataclasses (AST).
-
-Infraestructura compartida por ``parser/typed_ast.py`` y las pasadas de
-``semantic/``: cada pasada es un unico recorrido O(n) del arbol, asi que el
-costo del *mecanismo* de recorrido se paga N veces por nodo y domina el
-rendimiento del frontend si es lento.
-
-Dos decisiones de rendimiento (medidas, no especulativas):
-
- - **cache de campos por clase**: ``dataclasses.fields()`` reconstruye la
-   tupla de ``Field`` en cada llamada; aqui se resuelve UNA vez por clase y
-   se guarda solo el nombre de los campos que pueden contener hijos
-   (se excluyen ``ln``/``col``/``restype``/... por tipo en tiempo de cache).
- - **pila explicita en vez de recursion**: un ``Program`` real puede anidar
-   expresiones a profundidad arbitraria; la pila explicita evita tanto el
-   overhead de frames de Python como el ``RecursionError`` en arboles
-   adversariales (el parser ya los tolera, el walker no debe ser el nuevo
-   limite).
-"""
+"""Recorrido iterativo del AST (pila explícita, campos hijos cacheados por clase)."""
 
 from __future__ import annotations
 
@@ -35,9 +17,7 @@ _CHILD_FIELDS: Dict[type, Tuple[str, ...]] = {}
 # (``Type`` es un dataclass frozen SIN hijos AST) y strings estructurales.
 _LEAF_FIELDS = frozenset({"ln", "col", "restype", "return_restype", "hook",
                           "param_restypes",
-                          # 'drops' son ANOTACIONES (ast.Drop), no hijos: no
-                          # heredan de ASTNode y recorrerlas seria escanear una
-                          # lista por bloque para descartarla entera.
+                          # 'drops' son anotaciones (ast.Drop), no hijos
                           "drops", "temp_drop", "transfers"})
 
 
@@ -78,13 +58,7 @@ def walk(root: Any) -> Iterator[ASTNode]:
 
 
 def dispatch_walk(root: Any, handlers: Dict[type, Callable[[Any], None]]) -> None:
-    """Recorre el arbol invocando ``handlers[type(nodo)]`` si existe.
-
-    Variante de :func:`walk` para pasadas que solo procesan ALGUNAS clases
-    de nodo: el lookup por ``type()`` es O(1) (mismo patron de despacho por
-    tabla que ``KEYWORDS`` en el lexer y ``_STATEMENT_DISPATCH`` en el
-    parser). Los nodos sin handler solo aportan sus hijos.
-    """
+    """Recorre el árbol invocando ``handlers[type(nodo)]`` si existe; los demás solo aportan hijos."""
     get = handlers.get
     for node in walk(root):
         handler = get(node.__class__)
@@ -93,15 +67,11 @@ def dispatch_walk(root: Any, handlers: Dict[type, Callable[[Any], None]]) -> Non
 
 
 def deeper_than(root: Any, limit: int) -> Any:
-    """El primer nodo que queda a MAS de ``limit`` niveles bajo ``root``.
+    """El primer nodo a más de ``limit`` niveles bajo ``root``, o ``None`` si el árbol cabe.
 
-    ``None`` si el arbol cabe. ``root`` esta en el nivel 1 y cada nodo hijo,
-    un nivel mas; las listas no cuentan (son la forma de tener varios hijos).
-
-    Iterativo a proposito: es la funcion que decide si un arbol es demasiado
-    profundo para las pasadas recursivas, asi que no puede ser una de ellas.
-    Corta en el primer nodo que se pasa — un arbol adversarial no se recorre
-    entero para rechazarlo.
+    ``root`` está en el nivel 1; las listas no cuentan como nivel. Es
+    iterativa porque decide si el árbol cabe en las pasadas recursivas, y
+    corta en el primer nodo que se pasa.
     """
     nodes = [root]
     depths = [1]

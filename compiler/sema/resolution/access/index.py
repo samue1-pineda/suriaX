@@ -19,15 +19,8 @@ class IndexAccessMixin:
 
     def _check_index_type(self, node: ast.Index, index_type: Optional[Type],
                           expected: Optional[Type], hook_name: str) -> None:
-        """AST006 si el INDICE de ``v[i]`` no es del tipo que el operador pide.
-
-        ``expected`` es el 2.o parametro de ``__index__``/``__index_set__`` ya
-        sustituido (``int`` en un ``Vector<T>``), o ``int`` en ``s[i]`` sobre
-        un ``str``. Es la misma pregunta que ``v.get("a")`` (argumento 1 de
-        ``get``), y antes no se hacia: ``v["a"]`` llegaba al interprete y era
-        ICE000 (una traza de Python), y ``v[1.0]`` un EXC002 que decia
-        "fuera de rango" de un indice que estaba EN rango (H01). Un tipo
-        desconocido (``None``) no se juzga: otro error ya lo dijo."""
+        """AST006 si el índice de ``v[i]`` no es ``expected`` (el 2.º parámetro
+        del hook, sustituido, o ``int`` en un ``str``)."""
         if expected is None or index_type is None \
                 or type_service.es_desconocido(index_type):
             return
@@ -47,16 +40,11 @@ class IndexAccessMixin:
         ))
 
     def _expr_index(self, node: ast.Index) -> Optional[Type]:
+        """``v[i]``: nativo en ``str`` (``char``), ``__index__`` en un nominal,
+        lo apuntado en un puntero; un primitivo no se indexa."""
         obj_type = self.visit_expr(node.obj)
         index_type = self.visit_expr(node.index)
-        # 'v[i]' sobre un tipo nominal con hook __index__: el tipo de la
-        # expresión es el ELEMENTO (el retorno del hook). El indexado crudo de
-        # un puntero/bloque no tiene tipo definido en esta fase (None).
-        # 's[i]' sobre un 'str' es NATIVO, por lo mismo que 'len(s)': una
-        # cadena se lee sin que ninguna libreria lo declare, y 'str' es
-        # primitivo — SEM006 prohibe colgarle un '__index__'. Sin esto una
-        # cadena se podia MEDIR pero no LEER, que es media cadena: escribir un
-        # lexer en suriaX era imposible.
+        # 's[i]' es nativo, como 'len(s)'
         if obj_type is not None and obj_type.kind is TypeKind.STR:
             self._check_index_type(node, index_type, _INT,
                                    "una cadena se indexa con 'int'")
@@ -77,16 +65,11 @@ class IndexAccessMixin:
                         f"el 2.o parametro del '__index__' de '{owner}'")
                 self._record_instance(hook, mapa, node)
                 return type_service.substitute(hook.type, mapa)
-        # el indexado CRUDO de un puntero (un bloque de 'mem') lee un
-        # elemento de lo apuntado: 'self.datos[i]' con 'T ptr datos' es un 'T'
+        # indexado crudo de un bloque: 'T ptr datos' -> 'T'
         if obj_type is not None and obj_type.kind is TypeKind.POINTER \
                 and obj_type.inner is not None:
             return obj_type.inner
-        # Un PRIMITIVO no se indexa y nunca podrá: no tiene dónde declarar
-        # '__index__'. Rechazarlo aquí convierte un fallo de ejecución
-        # (RT014, lejos de la causa) en un error de compilación con posición.
-        # Lo demás se deja pasar: un nominal sin el hook puede recibirlo de
-        # una librería que esta pasada aún no vio.
+        # un nominal sin el hook pasa: puede venir de una librería aún no vista
         if obj_type is not None and obj_type.kind in _NO_INDEXABLES:
             self.ctx.error(SemanticError.NotIndexableError(
                 f"'{format_type(obj_type)}' no se puede indexar; "

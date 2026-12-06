@@ -5,15 +5,14 @@ namespace suriax::mir::lowering {
 
 bool Lowering::lower_match(const pb::Stmt& s) {
     const pb::MatchStmt& nodo = s.match_stmt();
-    // VM002 antes de bajar nada: 'case v' (binds) LIGA el contenido de un
-    // 'T?', y una variante sobre un sujeto 'E?' tendria que saltarse el
-    // null antes de leer la etiqueta. Ninguna de las dos se baja todavia.
+    // VM002: 'case v' sobre un 'T?' y una variante sobre un sujeto 'E?' no
+    // se bajan.
     pb::Type tipo_sujeto;
     const bool opcional = concrete_type_of(nodo.subject(), tipo_sujeto) &&
                           tipo_sujeto.kind() == pb::NULLABLE;
     for (const pb::CaseArm& arm : nodo.cases()) {
-        // una variante con payload ('E.A(x)', tambien pelada: 'A(x)') o
-        // una variante unidad de un enum SUMA ('E.Nada')
+        // Una variante con payload ('E.A(x)' o 'A(x)') o una variante unidad
+        // de un enum suma ('E.Nada').
         std::string lower_variant;
         const bool es_variante =
             opcional &&
@@ -29,9 +28,8 @@ bool Lowering::lower_match(const pb::Stmt& s) {
     }
     Reg sujeto = kNoReg;
     if (!lower_expression(nodo.subject(), sujeto, false)) return false;
-    // el sujeto se DESREFERENCIA solo: un puntero a un objeto ya es el
-    // objeto (su handle), pero uno a un escalar o a un enum sin payload
-    // es una celda, y se compara lo que guarda (antes no coincidia nunca)
+    // El sujeto se desreferencia solo: un puntero a un objeto ya es su
+    // handle, pero uno a un escalar o a un enum sin payload es una celda.
     bool flotante = is_float(nodo.subject());
     pb::Type apuntado;
     if (concrete_type_of(nodo.subject(), apuntado) && apuntado.kind() == pb::POINTER &&
@@ -52,9 +50,8 @@ bool Lowering::lower_match(const pb::Stmt& s) {
 
     const BlockId despues = new_block();
     for (const pb::CaseArm& arm : nodo.cases()) {
-        // Un patron que DESESTRUCTURA no se evalua: sus argumentos son
-        // nombres que se van a ligar, no valores que leer. Se compara la
-        // etiqueta y el payload entra en slots de la rama.
+        // Un patron que desestructura no se evalua: se compara la etiqueta y
+        // el payload entra en slots de la rama.
         std::string item;
         const pb::EnumDecl* suma = nullptr;
         if (arm.pattern().node_case() == pb::Expr::kCall) {
@@ -125,14 +122,13 @@ bool Lowering::lower_match(const pb::Stmt& s) {
         const BlockId next_pending = new_block();
         branch(igual, cuerpo, next_pending);
         actual_ = cuerpo;
-        // el payload se liga DENTRO de la rama: fuera de ella el nombre
-        // no existe, igual que en el interprete
+        // El payload se liga dentro de la rama.
         std::vector<Restoration> tapados;
         if (suma != nullptr &&
             arm.pattern().node_case() == pb::Expr::kCall) {
             const pb::Call& patron = arm.pattern().call();
-            // la variante del patron y la unidad que declara el enum: los
-            // 'payload_type_ids' son indices del pool de ESA unidad
+            // Los 'payload_type_ids' son indices del pool de la unidad que
+            // declara el enum.
             const pb::EnumItem* variante_patron =
                 sum_item(*suma, patron.callee());
             const pb::Module* dueno = module_with_enum(suma);
@@ -143,8 +139,7 @@ bool Lowering::lower_match(const pb::Stmt& s) {
                 }
                 const std::string& nombre =
                     patron.args(i).identifier().name();
-                // lo que el binding TAPA vuelve al salir de la rama (antes
-                // un nombre de afuera quedaba apuntando al payload)
+                // Lo que el binding tapa vuelve al salir de la rama.
                 Restoration r;
                 r.nombre = nombre;
                 const auto antes = nombres_.find(nombre);
@@ -154,8 +149,8 @@ bool Lowering::lower_match(const pb::Stmt& s) {
                     r.tipo = tipos_.count(nombre) ? tipos_[nombre] : 0;
                 }
                 tapados.push_back(std::move(r));
-                // el TIPO del payload: da el ancho del slot (un float no
-                // cabe en uno entero) y deja escribirlo o leer sus campos
+                // El tipo del payload da el ancho del slot y deja escribirlo
+                // o leer sus campos.
                 const pb::Type* tipo_payload = nullptr;
                 if (variante_patron != nullptr && dueno != nullptr &&
                     i < variante_patron->payload_type_ids_size()) {
@@ -196,7 +191,7 @@ bool Lowering::lower_match(const pb::Stmt& s) {
             }
         }
         if (!lower_statement(arm.body())) return false;
-        // el payload ligado no existe fuera de su rama
+        // El payload ligado no existe fuera de su rama.
         for (auto it = tapados.rbegin(); it != tapados.rend(); ++it) {
             escritos_.erase(it->nombre);
             if (it->habia) {
@@ -211,9 +206,8 @@ bool Lowering::lower_match(const pb::Stmt& s) {
         jump(despues);
         actual_ = next_pending;
     }
-    // Ningun caso encajo: se sale. No se inserta un 'default' — la
-    // exhaustividad la comprueba la Semantica (SEM030), y ponerlo aqui
-    // seria taparle el trabajo.
+    // Ningun caso encajo: se sale. Sin 'default': la exhaustividad la
+    // comprueba la Semantica (SEM030).
     jump(despues);
     actual_ = despues;
     return true;

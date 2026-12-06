@@ -1,36 +1,8 @@
-"""Escaneo ESTÁTICO de las declaraciones de hooks en Python (``calls_dir``).
+"""Escaneo estático de las declaraciones de hooks en los ``.py`` de ``calls_dir``.
 
-El usuario declara sus hooks en Python::
-
-    from htims import hook
-
-    PROJECT = "MiJuego"
-
-    @hook("__gravity__", owner="Body",
-          params=["Body ptr mutable", "float"], returns="void",
-          logic="gravity_cpp")
-    def gravity(body, dt):
-        ...
-
-y este módulo los extrae **sin importar ni ejecutar el archivo**: lo lee con
-``ast.parse`` y mira la forma del decorador. Es la diferencia entre leer una
-declaración y correr código arbitrario del proyecto en tiempo de compilación
-— compilar un ``.srcx`` jamás debe ejecutar el ``.py`` de nadie.
-
-Corolario del escaneo estático: **todo argumento del decorador tiene que ser
-un literal**. ``owner=NOMBRE_CALCULADO`` no es declarable (EXT025); no es una
-limitación del parser, es la condición para no ejecutar nada.
-
-La firma se escribe en tipos del LENGUAJE (``"Body ptr mutable"``, no un tipo
-de Python) porque su destinatario es la Semántica de suriaX: es la misma
-firma que tendrá que validar contra el ``hook fn __gravity__(...)`` escrito
-en ``.srcx``. Aquí solo se comprueba que esté PRESENTE y sea una cadena; el
-parseo del tipo pertenece al frontend, que es quien tiene la gramática.
+Lee cada archivo con ``ast.parse``, sin importarlo ni ejecutarlo, así que
+todo argumento de un decorador tiene que ser un literal (``EXT025``).
 """
-
-# Este paquete reemplaza al modulo declarations.py de un solo archivo:
-# cada responsabilidad vive en su propio archivo y aqui se reexporta todo,
-# asi que un 'import' de este paquete sigue funcionando igual.
 
 from __future__ import annotations
 

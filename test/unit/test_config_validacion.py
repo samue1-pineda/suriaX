@@ -1,11 +1,7 @@
-"""El ``.suriaX_config.yaml`` mal escrito se reporta, no se ignora.
-
-Existe porque pasaba lo contrario: un yaml roto, un ``target`` inventado, una
-clave con una letra de más (``libsrx_path`` por ``libsrx_paths``) o un valor
-del tipo equivocado se descartaban EN SILENCIO y la compilación seguía con
-los valores por defecto. El usuario veía el síntoma mucho después y en otro
-sitio —"no se encontró la librería X"— sin ninguna pista de que su
-configuración nunca llegó a aplicarse.
+"""Un ``.suriaX_config.yaml`` mal escrito se reporta, no se ignora: un yaml
+roto, un ``target`` inventado, una clave mal escrita o un valor del tipo
+equivocado no pueden dejar la compilación con los valores por defecto en
+silencio.
 """
 
 from __future__ import annotations
@@ -32,9 +28,7 @@ def _codigos(contenido: str) -> list[str]:
 
 
 def _exigir_yaml() -> None:
-    """Sin ``pyyaml`` el yaml no se llega a parsear: la prueba se OMITE, con
-    aviso. Antes hacía ``return`` y contaba como pasada sin haber leído un
-    solo yaml."""
+    """Sin ``pyyaml`` el yaml no se llega a parsear: la prueba se OMITE."""
     from helpers import omitir
     try:
         import yaml  # noqa: F401
@@ -89,12 +83,9 @@ def test_una_configuracion_valida_no_reporta_nada():
 
 
 def test_la_configuracion_del_repositorio_es_valida():
-    """La que se distribuye tiene que pasar su propia validación.
-
-    Si el repositorio no trae una (hoy '.suriaX_config.yaml' está en
-    .gitignore), no hay nada que validar: sin esta omisión la prueba validaba
-    los valores por DEFECTO y pasaba sin haber leído ningún archivo.
-    """
+    """La que se distribuye tiene que pasar su propia validación; si el
+    repositorio no trae una (está en .gitignore), se omite en vez de validar
+    los valores por defecto."""
     _exigir_yaml()
     if not os.path.isfile(os.path.join(_REPO_ROOT, ".suriaX_config.yaml")):
         from helpers import omitir

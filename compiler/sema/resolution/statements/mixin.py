@@ -1,4 +1,4 @@
-"""Las sentencias, compuestas de sus partes. La clase que compone los sub-mixins de este paquete."""
+"""``StatementsMixin``: compone los mixins de ``statements/`` en una base de ``ScopeResolver``."""
 
 from __future__ import annotations
 

@@ -1,10 +1,7 @@
 # Hooks, dunders y traits
 
-Este documento se reemplazó por la **referencia del lenguaje** del sitio de
-documentación, que es ahora la única descripción del lenguaje (y la de la
-librería estándar). Su contenido anterior queda en el historial de git.
-
-Lo que estaba aquí está en:
+Los hooks se describen en la **referencia del lenguaje** del sitio de
+documentación, la única descripción del lenguaje y de la librería estándar:
 
 - Qué es un hook, la tabla completa con la firma de cada uno y qué lo dispara: [Modelo de datos, «Métodos especiales: los hooks»](../docs/source/reference/datamodel.rst).
 - `hook fn` y `dunder fn`, los traits (`@trait`, `@impl(Contrato)`) y las cotas: [Declaraciones](../docs/source/reference/declarations.rst).

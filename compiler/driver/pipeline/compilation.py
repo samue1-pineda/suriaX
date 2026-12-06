@@ -1,11 +1,4 @@
-"""Una compilación como objeto: el estado compartido y el orden de las fases.
-
-Antes era ``_compilar``, una sola función de casi 400 líneas con unas treinta
-variables locales que pasaban de una fase a la siguiente. Ahora esas
-variables son el estado de :class:`Compilation`, cada fase es un método de
-un mixin de :mod:`.stages`, y :meth:`Compilation.run` es SOLO el orden: se
-lee de una vez y dice qué archivo mirar cuando una fase falla.
-"""
+"""``Compilation``: el estado compartido de una compilación y el orden de sus fases (:meth:`Compilation.run`)."""
 
 from __future__ import annotations
 
@@ -23,17 +16,11 @@ from .stages import (DumpStages, FrontendStages, HirStages, SetupStages,
 
 class Compilation(SetupStages, SourceStages, FrontendStages, DumpStages,
                   HirStages, DiagnosticsMixin, TimingMixin):
-    """El cuerpo de :func:`~driver.pipeline.compile_source`; anota en
+    """El cuerpo de :func:`~compiler.driver.pipeline.compile_source`; anota en
     ``phase`` dónde va.
 
-    Es el cuerpo del antiguo ``compiler/main.py::_run_source``, con dos cambios de
-    fondo: lo que se contaba por ``print`` ahora va por el ``reporter`` (la
-    CLI pone el suyo; un build system pondrá otro) y lo que se devolvía como
-    un ``int`` ahora es un :class:`CompileResult` con todo lo que la
-    compilación llegó a saber.
-
-    NO ejecuta el programa aunque el target lo pida: deja ``should_run`` y el
-    ``.phir`` listos y es el llamador quien decide (ver :mod:`driver.execute`).
+    No ejecuta el programa: deja ``should_run`` y el ``.phir`` listos para el
+    llamador (ver :mod:`compiler.driver.execute`).
     """
 
     def __init__(self, path: str, options: CompileOptions, *,
@@ -51,13 +38,10 @@ class Compilation(SetupStages, SourceStages, FrontendStages, DumpStages,
         self.emit_hir = options.emit_hir
         self.hir_pretty = options.hir_pretty
         if options.debug and self.hir_pretty is None:
-            # la vista LEGIBLE, no el volcado crudo del protobuf: para depurar un
-            # programa se quiere ver el programa. '--hir-text' sigue disponible
-            # para depurar el formato, que es otra pregunta.
+            # la vista legible; el texto del protobuf es '--hir-text'
             self.hir_pretty = ""
 
-        # --debug implica recolectar todo lo que las fases ya producen (cero
-        # computo extra, solo se retiene y se serializa al final).
+        # --debug retiene lo que las fases ya producen y lo serializa al final
         self.trace_events: Optional[list] = [] if options.debug else None
         self.report = None
 
@@ -119,8 +103,7 @@ class Compilation(SetupStages, SourceStages, FrontendStages, DumpStages,
         result.should_run = bool(self.wants_run) and ok and self.phir_path is not None
         result.times = self.times
         result.trace_events = self.trace_events
-        # el reporte de depuracion se cierra en 'finish_debug_report': necesita la
-        # traza, que solo existe DESPUES de ejecutar. Se guarda el objeto a medias.
+        # el reporte de --debug se cierra tras ejecutar (necesita la traza)
         result.debug_report = self.report
         result.lexer_errors = self.lexer.errors
         return result

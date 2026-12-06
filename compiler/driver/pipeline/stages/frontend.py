@@ -34,12 +34,9 @@ class FrontendStages:
                 self.program, source_path=self.path, config=self.config,
                 notes=self.notes, libraries=self.libraries,
             )
-        # Tras un error lexico o de sintaxis el AST es el "mejor esfuerzo" de
-        # la recuperacion: lo que se trago no esta en la tabla, y cada uso de
-        # ello salia como un SEM001 FALSO ('suma' no esta declarado sobre una
-        # funcion que si lo esta). Sus diagnosticos y notas se descartan, la
-        # misma regla que el canal del editor (inspect.emit_diagnostics): los
-        # dos dan la misma lista. La tabla se conserva para los volcados.
+        # tras un error léxico o de sintaxis el AST es el de la recuperación:
+        # sus diagnósticos darían SEM001 falsos y se descartan, como en
+        # inspect.emit_diagnostics; la tabla se conserva para los volcados
         if self.lexer.errors or self.parser.ctx.errors:
             self.sem_errors = ()
             self.notes = []
@@ -56,10 +53,7 @@ class FrontendStages:
             "simbolos_globales": n_syms, "hooks": len(table.hooks),
             "casts": len(table.casts), "librerias": len(self.libraries),
         }
-        # 'frontend OK' solo si de verdad lo esta: antes salia tambien con
-        # errores, justo encima de ellos, y se leia como que habia pasado.
-        # Un aviso (diagnostico que no bloquea) no lo impide. Las metricas
-        # siguen en 'result.metrics' y en el reporte de '--debug'.
+        # 'frontend OK' solo sin diagnósticos que bloqueen
         if not (self.lexer.errors or blocks(self.parser.ctx.errors)
                 or blocks(self.sem_errors)):
             self.reporter.info(
@@ -70,8 +64,7 @@ class FrontendStages:
             )
 
     def _report_notes(self) -> None:
-        # NOTAS: consola (breve) + log estructurado
-        # las notas no detienen compilacion, mas sin embargo tampoco deben ser ignoradas
+        # notas: consola (breve) y log estructurado; no detienen la compilación
         self.result.notes.extend(self.notes)
         for note in self.notes:
             self.reporter.warn(f"  NOTA {note['code']}: {note['message']}")
@@ -79,9 +72,7 @@ class FrontendStages:
                           line=note.get("line"), column=note.get("column"))
 
     def _report_frontend_diagnostics(self) -> None:
-        # Lo que DETIENE la compilacion es la severidad, no el hecho de haber
-        # diagnosticos: un aviso se reporta y la compilacion continua, que es
-        # lo que la escala de 'Severity' prometia desde el principio.
+        # detiene la severidad (error.blocks), no que haya diagnósticos
         for phase, diagnostics in (("sintaxis", self.parser.ctx.errors),
                                    ("semanticos", self.sem_errors)):
             if not diagnostics:

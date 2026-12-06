@@ -24,7 +24,6 @@ def _fnv1a(datos: bytes) -> int:
     return _signed(h)
 
 
-# Nombres que archivos anteriores de este paquete usan al ejecutar y que
-# no podían importar al cargar sin formar un ciclo: se los da este archivo.
+# 'formatting' usa estos nombres al ejecutar y no puede importarlos sin un ciclo
 from . import formatting as _formatting_module  # noqa: E402
 _formatting_module._M64 = _M64

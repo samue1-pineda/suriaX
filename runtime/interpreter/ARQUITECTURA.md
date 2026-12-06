@@ -5,7 +5,7 @@
 > de valores/memoria en runtime y el **orden de implementación** por fases
 > testeables. Mismo rigor y objetivo que
 > [`semantic/ARQUITECTURA.md`](../../compiler/sema/ARQUITECTURA.md)
-> y [`parser/ARQUITECTURA.md`](../../compiler/parse/ARQUITECTURA.md):
+> y [`docs/source/internals/frontend.md`](../../docs/source/internals/frontend.md):
 > **modularidad y sostenibilidad**, con el **rendimiento** como restricción
 > explícita (aquí, secundaria — ver secc. 11).
 
