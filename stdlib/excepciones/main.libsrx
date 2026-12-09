@@ -27,6 +27,9 @@ public struct { str mensaje; int linea; int columna; } ConversionInvalida;
 // EXC005: 'x << n' o 'x >> n' con 'n' fuera de [0, 64).
 public struct { str mensaje; int linea; int columna; } DesplazamientoInvalido;
 
+// EXC006: un 'match' sobre un enum o un 'T?' en el que ninguna rama encaja.
+public struct { str mensaje; int linea; int columna; } MatchFailure;
+
 // --------------------------------------------------------------------------- //
 // las de uso general (como las de Python)
 // --------------------------------------------------------------------------- //

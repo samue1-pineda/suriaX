@@ -37,6 +37,14 @@ class ShiftOutOfRangeError(ExcepcionDelPrograma):
     tipo_excepcion = "DesplazamientoInvalido"
 
 
+class MatchFailureError(ExcepcionDelPrograma):
+    """Un ``match`` sobre un enum o un ``T?`` en el que ninguna rama encaja
+    con el valor (F10a: como ``Match_failure`` de OCaml; ``SEM030`` lo avisa
+    al compilar)."""
+    code = "EXC006"
+    tipo_excepcion = "MatchFailure"
+
+
 class DivisionByZeroError(ExcepcionDelPrograma):
     """``a / 0`` o ``a % 0`` (por un cero literal ni compila: SEM035)."""
     code = "EXC001"

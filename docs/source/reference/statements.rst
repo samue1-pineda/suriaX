@@ -220,8 +220,19 @@ El sujeto puede ser un valor o un puntero a él: un ``match`` sobre un
 
 - Un ``match`` sobre un enum que no nombra todas sus variantes, o sobre un
   ``T?`` sin ``case null``, es un **aviso** (``SEM030``): el programa
-  compila, y el valor que no encaja no hace nada. Si no hay nada que hacer
-  con un caso, se dice con una rama vacía.
+  compila. Si no hay nada que hacer con un caso, se dice con una rama vacía.
+- Si al ejecutar ninguna rama de un ``match`` sobre un enum o un ``T?``
+  encaja con el valor, se lanza ``excepciones.MatchFailure`` (``EXC006``),
+  como el ``Match_failure`` de OCaml: el valor que nadie esperaba no pasa en
+  silencio. Son los ``match`` que ``SEM030`` puede avisar.
+
+.. admonition:: Decidido, sin implementar
+
+   Sobre un ``int``, un ``char`` o un ``str``, un ``match`` sin rama que
+   encaje todavía no hace nada: no hay rama comodín para "cualquier otro
+   valor" (``case v`` solo liga sobre un ``T?``). Cuando un nombre en un
+   patrón ligue siempre (F10b), ``case v { }`` será ese comodín y
+   ``EXC006`` valdrá para todo ``match`` (``c_errorstfix.md``, DEC-3).
 - Una rama que repite otra, o que está detrás de un ``case v`` que ya encaja
   con todo, nunca se ejecuta y es un error (``SEM046``).
 - Un patrón que liga el mismo nombre dos veces es un error.
@@ -229,7 +240,9 @@ El sujeto puede ser un valor o un puntero a él: un ``match`` sobre un
 .. note::
 
    **Estado:** ``case v`` sobre un ``T?``, y las variantes de un enum
-   genérico, solo funcionan en el intérprete (la VM: ``VM002``).
+   genérico, solo funcionan en el intérprete (la VM: ``VM002``). ``EXC006``
+   solo lo lanza el intérprete: la VM y el target web siguen sin hacer nada
+   (``c_errorstfix.md``, VM-24 y WEB-14).
 
 .. _ref-return:
 

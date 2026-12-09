@@ -21,6 +21,7 @@ CASOS = [
     ("WEB-8", "web_bits_formato", "el formato de un f-string y los operadores de bits"),
     ("WEB-8", "web_byte", "el tipo byte"),
     ("WEB-12", "web_try_finally", "el DCE no cuenta lo que se usa dentro de un finally"),
+    ("WEB-14", "typ4_match_no_arm", "un 'match' sin rama que encaje no termina el programa"),
 ]
 
 generate(globals(), CASOS, web_matches_interpreter)

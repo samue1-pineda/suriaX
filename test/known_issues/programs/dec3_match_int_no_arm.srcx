@@ -1,0 +1,7 @@
+#from io #import stdp
+fn main() -> int {
+    var int n = 7;
+    match (n) { case 1 { stdp.println("uno"); } case 2 { stdp.println("dos"); } }
+    stdp.println("after");
+    return 0;
+}

@@ -159,6 +159,14 @@ diferencial del póster.
 
 ### Corregido
 
+- **Un `match` en el que ninguna rama encaja lanza `EXC006`** (antes `TYP-4`).
+  Seguía como si nada: el valor que nadie esperaba pasaba en silencio. Ahora
+  el intérprete lanza `excepciones.MatchFailure` (nuevo en la librería),
+  como el `Match_failure` de OCaml, en un `match` sobre un enum o un `T?`;
+  `SEM030` sigue siendo el aviso al compilar. Es la decisión F10a de la
+  tanda 0. Sobre un `int` o un `str` espera a que haya rama comodín (F10b,
+  `DEC-3`), y la VM y el target web todavía no la lanzan (`VM-24`,
+  `WEB-14`).
 - **Una lambda no puede leer lo que la misma llamada presta como `mutable`**
   (`SEM052`, antes `DEC-2` y `LIM-2`). `apply(&x, lambda ...: ... x ...)`
   hacia un `ptr mutable`, o `v.sort_by(...)` (receptor `mutable`) con una

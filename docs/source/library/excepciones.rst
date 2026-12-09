@@ -36,9 +36,10 @@ código.
                                              existe, es una carpeta, no es UTF-8, falta permiso)
    ``ConversionInvalida``        ``EXC004``  un texto que no se convierte (``text.parse_int("12a")``)
    ``DesplazamientoInvalido``    ``EXC005``  ``x << n`` o ``x >> n`` con ``n`` fuera de 0..63
+   ``MatchFailure``              ``EXC006``  un ``match`` sobre un enum o un ``T?`` sin rama que encaje
    ============================  ==========  ===========================================================
 
-Las cinco tienen los campos ``str mensaje``, ``int linea`` e
+Las seis tienen los campos ``str mensaje``, ``int linea`` e
 ``int columna``.
 
 Las de uso general

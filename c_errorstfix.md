@@ -198,6 +198,11 @@ en varios archivos (`view.cpp`, `rutas.cpp`, `compiler.hir.cpp`).
   termina en el intérprete con 1 y en la VM con 70, "leer o escribir un campo
   de algo que no es un objeto". El `--check-mir` no lo rechaza, así que no
   cae al intérprete. (Lo encontró `utils/differential.py`.)
+- **[VM-24]** **Un `match` sin rama que encaje no lanza `EXC006`**: la VM sigue
+  como si nada, y el intérprete lanza `excepciones.MatchFailure` (F10a).
+  Hace falta una instrucción del MIR que lance la excepción al final de la
+  cadena de ramas (`backend/src/mir/match.cpp`); espera al toolchain de C++.
+  Reproducir: `typ4_match_no_arm c`.
 
 ## 2. Target web
 
@@ -252,6 +257,10 @@ en varios archivos (`view.cpp`, `rutas.cpp`, `compiler.hir.cpp`).
   WebAssembly.instantiate(): invalid memory index 0 for data section (having
   0 memories)`; el intérprete sale con 35. El emisor escribe una sección de
   datos sin declarar la memoria. (Lo encontró `utils/differential.py`.)
+- **[WEB-14]** **Un `match` sin rama que encaje no termina el programa**: el
+  target no tiene excepciones (rechaza `try`, WEB-12), así que tampoco
+  `EXC006`; el `match` baja a una cadena de `if` sin rama final y sigue.
+  Reproducir: `typ4_match_no_arm w`.
 
 ## 3. La V1 y la semilla (bootstrap)
 
@@ -519,12 +528,6 @@ completo, con lo que sí se cumple, es del mantenedor (`audit/`).
   que la única conversión implícita es el literal con rango, y en la sección
   de enums enseña ese ejemplo como válido. Decisión pendiente: pedir
   `cast<int>(c)` o escribirlo como segunda excepción.
-- **[TYP-4]** **Un `match` sobre un enum que no cubre todas sus variantes
-  compila**: es un aviso (`SEM030`), no un error, y la variante que falta no
-  hace nada al ejecutar. **Decidido** (tanda 0): sigue siendo un aviso, y si
-  al ejecutar ninguna rama encaja se lanza una excepción `EXC` (como OCaml).
-  Prueba de lo decidido: `test_known_decisions.py` (`typ4_match_no_arm`). Prueba del aviso:
-  `test/regression/sema/types/match_not_exhaustive.srcx` (afirma el aviso de hoy).
 ## 4. Propiedad y memoria (intérprete y V0)
 
 - **[MEM-1]** **Un puntero a un local sin destructor que escapa** (a un vector, a un
@@ -800,6 +803,12 @@ que afirma lo decidido.
 
 - **[DEC-1]** **La asignación es una sentencia**: `x = y = 3` y `print(x = 3)`
   no deben compilar. Hoy compilan (`3 3`). Reproducir: `chained_assignment i`.
+- **[DEC-3]** **Un `match` sobre un `int`, un `char` o un `str` sin rama que
+  encaje debe lanzar `EXC006`**, como ya lo hace sobre un enum o un `T?`.
+  Espera a F10b: hasta que un nombre en un patrón ligue siempre, no hay rama
+  comodín (`case v`) para "cualquier otro valor", y lanzar obligaría a
+  reescribir con `if` todo `match` que ignora el resto a propósito. Hoy no
+  hace nada. Reproducir: `dec3_match_int_no_arm i`.
 
 ## Comportamiento indefinido conocido (UB → ICE000)
 

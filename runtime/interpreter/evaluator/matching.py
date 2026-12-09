@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 from ..enviroment.environment import Frame
-from ..errors import SuriaXRuntimeError
+from ..errors import MatchFailureError, SuriaXRuntimeError
+from ..loader.unit import Unit
 from ..memory.pointer import Cell
 from ..values import EnumValue, VariantCtor
-from .kinds import _TK_ERROR, _TK_NULLABLE
+from .kinds import _TK_ERROR, _TK_NOMINAL, _TK_NULLABLE, _TK_POINTER
 
 
 class MatchingMixin:
+    unit: Unit   # la unidad en curso: la pone el Evaluator
+
     __slots__ = ()
 
     def _stmt_match(self, stmt, frame: Frame) -> None:
@@ -37,6 +40,12 @@ class MatchingMixin:
             if self._matches(arm.pattern, subject, frame, propio):
                 self.exec_stmt(arm.body, propio)
                 return
+        # F10a: solo donde 'SEM030' sabe qué falta (un enum o un 'T?'); sobre
+        # un 'int' o un 'str' no hay todavía rama comodín (F10b)
+        if optional or self._subject_is_enum(node.subject):
+            raise MatchFailureError(
+                "ninguna rama del 'match' encaja con el valor",
+                ln=stmt.ln, col=stmt.col)
 
     def _is_optional(self, expr) -> bool:
         """¿El tipo estático de ``expr`` es un ``T?`` (``error T?`` incluido)? Sin tipo, no."""
@@ -49,6 +58,20 @@ class MatchingMixin:
         while tipo.kind == _TK_ERROR and tipo.HasField("inner"):
             tipo = tipo.inner
         return tipo.kind == _TK_NULLABLE
+
+    def _subject_is_enum(self, expr) -> bool:
+        """¿El tipo estático de ``expr`` es un enum, con datos o sin ellos (o
+        un puntero a uno)?"""
+        if not expr.type_id:
+            return False
+        tipos = self.unit.module.types
+        if expr.type_id >= len(tipos):
+            return False
+        tipo = tipos[expr.type_id]
+        while tipo.kind in (_TK_ERROR, _TK_POINTER) and tipo.HasField("inner"):
+            tipo = tipo.inner
+        return tipo.kind == _TK_NOMINAL \
+                and self._enum_of(tipo.name, self.unit) is not None
 
     @staticmethod
     def _is_null(patron) -> bool:

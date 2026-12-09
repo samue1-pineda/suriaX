@@ -580,4 +580,4 @@ nominal de por medio, la conversión la aporta su hook ``__cast__``.
 
    ``cast<E>(n)`` de un entero que no es ninguna variante de ``E`` se acepta
    sin comprobar, y un ``match`` exhaustivo sobre ese valor no entra en
-   ninguna rama.
+   ninguna rama (lanza ``EXC006``).

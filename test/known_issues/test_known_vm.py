@@ -36,6 +36,7 @@ CASOS = [
     ("VM-11", "vm_mem_take", "leer una celda sacada con mem.take da 0 en la VM"),
     ("VM-13", "vm_prestamo_ramas", "un préstamo cruzado con una transferencia da otros códigos"),
     ("C3-6", "caza3/eval_order_index", "en 'v[i] = f(...)' la VM evalúa el índice antes que el valor"),
+    ("VM-24", "typ4_match_no_arm", "un 'match' sin rama que encaje no lanza EXC006 en la VM"),
 ]
 
 generate(globals(), CASOS, vm_matches_interpreter)

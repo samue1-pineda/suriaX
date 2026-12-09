@@ -11,7 +11,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from helpers import assert_output, run_program  # noqa: E402
+from helpers import assert_output, run_program, run_source  # noqa: E402
 
 W = "fn __write__(str s) -> void;\n"
 
@@ -338,6 +338,47 @@ def test_un_enum_suma_tambien_se_filtra():
     catch (e)        { __write__("NO\\n"); };
     return 0;""", "es un Estado\n",
          extra="enum Estado { Ok, Roto(int) };\n")
+
+
+# --------------------------------------------------------------------------- #
+# un 'match' sin rama que encaje lanza EXC006 (F10a)
+# --------------------------------------------------------------------------- #
+
+# Solo el intérprete lo lanza todavía (la VM: VM-24; el target web: WEB-14).
+
+def _interpreted(source: str) -> tuple[int, str, str]:
+    return run_source(source, args=["--run", "interpreter"])
+
+
+def test_un_match_sin_rama_que_encaje_lanza_exc006():
+    code, out, err = _interpreted(
+        "#import excepciones as exc\n" + W +
+        "enum E { A, B, C };\n"
+        "fn main() -> int {\n"
+        "    var E n = E.C;\n"
+        "    try {\n"
+        '        match (n) { case E.A { __write__("a\\n"); } case E.B { __write__("b\\n"); } }\n'
+        '        __write__("NO\\n");\n'
+        '    } catch (exc.MatchFailure e) { __write__(f"{e.mensaje}\\n"); };\n'
+        "    return 0;\n};\n")
+    assert code == 0, f"exit={code} err={err}"
+    assert "ninguna rama del 'match' encaja con el valor\n" in out, out
+    assert "NO" not in out, out
+
+
+def test_un_match_sin_rama_sin_atrapar_termina_con_70():
+    code, _out, err = _interpreted(
+        W + "enum E { A, B, C };\n"
+            "fn main() -> int { var E e = E.C; "
+            "match (e) { case E.A { } case E.B { } } return 0; };")
+    assert code == 70 and "EXC006" in err, f"exit={code} err={err}"
+
+
+def test_un_opcional_sin_case_null_lanza_exc006():
+    code, _out, err = _interpreted(
+        W + "fn main() -> int { var int? o = null; "
+            "match (o) { case 3 { } } return 0; };")
+    assert code == 70 and "EXC006" in err, f"exit={code} err={err}"
 
 
 # --------------------------------------------------------------------------- #

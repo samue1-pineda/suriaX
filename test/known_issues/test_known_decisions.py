@@ -16,10 +16,10 @@ from helpers import known_issue  # noqa: E402
 from known_issues_support import interpreter_gives, rejected_at_compile  # noqa: E402
 
 
-@known_issue("TYP-4", "un 'match' sin rama que encaje debe lanzar una excepción")
-def test_match_without_arm_throws():
+@known_issue("DEC-3", "un 'match' sobre un 'int' sin rama que encaje debe lanzar EXC006 (tras F10b)")
+def test_match_on_int_without_arm_throws():
     # sin "after": la excepción sin atrapar termina el programa con 70
-    interpreter_gives("typ4_match_no_arm", [], 70)
+    interpreter_gives("dec3_match_int_no_arm", [], 70)
 
 
 @known_issue("C3-16", "'move x;' sin receptor debe destruir x en ese punto")

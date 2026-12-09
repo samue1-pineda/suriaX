@@ -701,6 +701,7 @@ EXC — excepciones del runtime (se pueden atrapar)
 .. _EXC003-def:
 .. _EXC004-def:
 .. _EXC005-def:
+.. _EXC006-def:
 
 Una operación sin resultado posible no mata el programa: el runtime **lanza**
 un valor, y el ``try`` más cercano lo recibe igual que un ``throw`` del
@@ -756,6 +757,10 @@ las muestra en uso.
                                                          (``text.from_bytes``).
    ``EXC005``  ``excepciones.DesplazamientoInvalido``    ``x << n`` o ``x >> n`` con ``n`` fuera de
                                                          ``[0, 64)``: con 64 bits no hay resultado.
+   ``EXC006``  ``excepciones.MatchFailure``              Un ``match`` sobre un enum o un ``T?`` en el que
+                                                         ninguna rama encaja con el valor (como
+                                                         ``Match_failure`` de OCaml). ``SEM030`` lo avisa
+                                                         al compilar.
    ==========  ========================================  ================================================
 
 .. _vm-errores:

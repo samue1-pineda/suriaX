@@ -105,6 +105,10 @@
  "test/known_issues/programs/ptr_local_escapa.srcx": {
   "vm": "MEM-1"
  },
+ "test/known_issues/programs/typ4_match_no_arm.srcx": {
+  "vm": "VM-24",
+  "web": "WEB-14"
+ },
  "test/known_issues/programs/ub1_unicode.srcx": {
   "vm": "VM-6"
  },
