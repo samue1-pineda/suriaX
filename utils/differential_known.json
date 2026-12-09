@@ -1,0 +1,159 @@
+{
+ "selfhost/test.srcx": {
+  "vm": "VM-6"
+ },
+ "test/bootstrap/v1/bordes.srcx": {
+  "web": "WIN-4"
+ },
+ "test/bootstrap/v1/genericos_bordes.srcx": {
+  "vm": "VM-23"
+ },
+ "test/bootstrap/v1/recursion.srcx": {
+  "web": "WEB-13"
+ },
+ "test/bootstrap/v1_diagnosticos/linker_rotas/lib/script.srcx": {
+  "vm": "VM-6"
+ },
+ "test/known_issues/programs/caza3/borrow_grow.srcx": {
+  "vm": "C3-2"
+ },
+ "test/known_issues/programs/caza3/borrow_move_read.srcx": {
+  "vm": "VM-19"
+ },
+ "test/known_issues/programs/caza3/borrow_move_write.srcx": {
+  "vm": "C3-2"
+ },
+ "test/known_issues/programs/caza3/borrow_reassign.srcx": {
+  "vm": "C3-2"
+ },
+ "test/known_issues/programs/caza3/borrow_take.srcx": {
+  "vm": "C3-2"
+ },
+ "test/known_issues/programs/caza3/cast_int_big.srcx": {
+  "vm": "C3-7",
+  "web": "C3-7"
+ },
+ "test/known_issues/programs/caza3/cast_int_inf.srcx": {
+  "vm": "UB-3",
+  "web": "UB-3"
+ },
+ "test/known_issues/programs/caza3/char_cast_vm.srcx": {
+  "vm": "C3-8",
+  "web": "C3-8"
+ },
+ "test/known_issues/programs/caza3/double_free_alias.srcx": {
+  "vm": "C3-3"
+ },
+ "test/known_issues/programs/caza3/eval_order_index.srcx": {
+  "vm": "C3-6"
+ },
+ "test/known_issues/programs/caza3/exit_huge.srcx": {
+  "vm": "C3-13"
+ },
+ "test/known_issues/programs/caza3/host_handle.srcx": {
+  "vm": "C3-1"
+ },
+ "test/known_issues/programs/caza3/host_signature.srcx": {
+  "vm": "C3-1"
+ },
+ "test/known_issues/programs/caza3/main_params.srcx": {
+  "vm": "C3-4",
+  "web": "C3-4"
+ },
+ "test/known_issues/programs/caza3/nul_path.srcx": {
+  "vm": "C3-12"
+ },
+ "test/known_issues/programs/caza3/nul_print.srcx": {
+  "vm": "C3-9"
+ },
+ "test/known_issues/programs/caza3/reserve_huge.srcx": {
+  "vm": "C3-5"
+ },
+ "test/known_issues/programs/caza3/uninit_cell.srcx": {
+  "vm": "UB-6"
+ },
+ "test/known_issues/programs/cmp_lanza_sort.srcx": {
+  "vm": "MEM-6"
+ },
+ "test/known_issues/programs/falta_return.srcx": {
+  "web": "DIAG-1"
+ },
+ "test/known_issues/programs/free_bloque_mem.srcx": {
+  "vm": "MEM-4"
+ },
+ "test/known_issues/programs/global_por_funcion.srcx": {
+  "web": "DIAG-3"
+ },
+ "test/known_issues/programs/host_ejecutar_carpeta.srcx": {
+  "vm": "C2-1"
+ },
+ "test/known_issues/programs/lib_digito.srcx": {
+  "vm": "LIB-4"
+ },
+ "test/known_issues/programs/nuevo_vm_script.srcx": {
+  "vm": "VM-6"
+ },
+ "test/known_issues/programs/nuevo_vm_solo_defs.srcx": {
+  "vm": "VM-6"
+ },
+ "test/known_issues/programs/pila.srcx": {
+  "web": "PERF-1"
+ },
+ "test/known_issues/programs/ptr_campo_elemento.srcx": {
+  "vm": "MEM-3"
+ },
+ "test/known_issues/programs/ptr_local_escapa.srcx": {
+  "vm": "MEM-1"
+ },
+ "test/known_issues/programs/typ1_catch_binds_any.srcx": {
+  "vm": "TYP-1"
+ },
+ "test/known_issues/programs/ub1_unicode.srcx": {
+  "vm": "VM-6"
+ },
+ "test/known_issues/programs/v1_enlazador/text.srcx": {
+  "vm": "V1-3"
+ },
+ "test/known_issues/programs/vm_aborta_rt.srcx": {
+  "vm": "VM-9"
+ },
+ "test/known_issues/programs/vm_cmp.srcx": {
+  "vm": "VM-7"
+ },
+ "test/known_issues/programs/vm_global_destruye.srcx": {
+  "vm": "VM-8"
+ },
+ "test/known_issues/programs/vm_host_text.srcx": {
+  "vm": "VM-5"
+ },
+ "test/known_issues/programs/vm_host_tiempo.srcx": {
+  "vm": "VM-5"
+ },
+ "test/known_issues/programs/vm_igualdad.srcx": {
+  "vm": "VM-7"
+ },
+ "test/known_issues/programs/vm_indice.srcx": {
+  "vm": "VM-12"
+ },
+ "test/known_issues/programs/vm_mem_take.srcx": {
+  "vm": "VM-11"
+ },
+ "test/known_issues/programs/vm_prestamo_ramas.srcx": {
+  "vm": "VM-13"
+ },
+ "test/known_issues/programs/vm_test.srcx": {
+  "vm": "VM-6"
+ },
+ "test/known_issues/programs/web_div_cero.srcx": {
+  "web": "WEB-1"
+ },
+ "test/known_issues/programs/web_min_div_menos_uno.srcx": {
+  "web": "WEB-2"
+ },
+ "test/regression/interp/global_destructor.srcx": {
+  "vm": "VM-8"
+ },
+ "test/web/fixtures/calc.srcx": {
+  "vm": "VM-22"
+ }
+}

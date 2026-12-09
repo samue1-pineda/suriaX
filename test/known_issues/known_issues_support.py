@@ -40,9 +40,10 @@ def _salida(stdout: str) -> list:
             and not (l.lstrip().startswith("unidad '") and " -> " in l)]
 
 
-def _compilar(nombre: str, tmp: str) -> str:
-    """Copia ``programs/<nombre>.srcx`` a ``tmp`` con la librería y lo
-    compila a ``.phir`` (las unidades de librería quedan al lado)."""
+def _emitir(nombre: str, tmp: str) -> tuple:
+    """Copia ``programs/<nombre>.srcx`` a ``tmp`` con la librería e intenta
+    compilarlo a ``.phir``. Devuelve ``(ruta del .phir, proceso)``; el
+    ``.phir`` no existe si no compiló."""
     fuente = os.path.join(PROGRAMS, nombre + ".srcx")
     assert os.path.isfile(fuente), f"no existe el programa {fuente}"
     destino = os.path.join(tmp, "prog.srcx")
@@ -52,6 +53,13 @@ def _compilar(nombre: str, tmp: str) -> str:
     emit = subprocess.run([sys.executable, _COMPILER, destino, "--emit-hir", phir],
                           cwd=tmp, capture_output=True, encoding="utf-8",
                           errors="replace", env=_ENV, timeout=300)
+    return phir, emit
+
+
+def _compilar(nombre: str, tmp: str) -> str:
+    """Compila ``programs/<nombre>.srcx`` a ``.phir`` (las unidades de
+    librería quedan al lado); que no compile es un error de la prueba."""
+    phir, emit = _emitir(nombre, tmp)
     if not os.path.isfile(phir):
         # que no compile NO es el fallo conocido (la entrada es de un motor):
         # es otro error, y se reporta como tal
@@ -108,6 +116,31 @@ def web_matches_interpreter(nombre: str) -> None:
         web = subprocess.run([node, _WEB, phir, "--run"], cwd=tmp, capture_output=True,
                              encoding="utf-8", errors="replace", timeout=600)
     _iguales("el target web", oraculo, web)
+
+
+def rejected_at_compile(nombre: str, codigo: str | None = None) -> None:
+    """``programs/<nombre>.srcx`` no compila, con ``codigo`` si se da. Un
+    ICE no cuenta como rechazo: es un fallo del compilador, no la regla."""
+    with tempfile.TemporaryDirectory(prefix="suriax-known-") as tmp:
+        phir, emit = _emitir(nombre, tmp)
+        compilo = os.path.isfile(phir)
+    texto = emit.stdout + emit.stderr
+    assert not compilo, ("compiló, y la norma lo rechaza", texto[-400:])
+    assert "ICE" not in texto, ("se rechazó con un error interno, no con la regla", texto[-600:])
+    if codigo is not None:
+        assert codigo in texto, (f"se rechazó, pero sin {codigo}", texto[-600:])
+
+
+def interpreter_gives(nombre: str, salida: list, codigo_salida: int) -> None:
+    """``programs/<nombre>.srcx`` en el intérprete imprime ``salida`` y
+    termina con ``codigo_salida``: lo que dice la norma decidida."""
+    with tempfile.TemporaryDirectory(prefix="suriax-known-") as tmp:
+        phir = _compilar(nombre, tmp)
+        corrida = _interprete(phir, tmp)
+    assert _salida(corrida.stdout) == salida, (
+        "otra salida", salida, _salida(corrida.stdout)[-6:], corrida.stderr[-400:])
+    assert corrida.returncode == codigo_salida, (
+        "otro código de salida", codigo_salida, corrida.returncode, corrida.stderr[-400:])
 
 
 def generate(modulo_globals: dict, casos, comprobar) -> None:

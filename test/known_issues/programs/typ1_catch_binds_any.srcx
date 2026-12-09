@@ -1,0 +1,5 @@
+#from io #import stdp
+fn main() -> int {
+    try { throw 5; } catch (e) { var str s = e; var str t = s + "!"; stdp.println(t); }
+    return 0;
+}

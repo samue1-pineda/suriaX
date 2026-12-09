@@ -1,0 +1,8 @@
+#from io #import stdp
+fn apply(int ptr mutable p, fn(int) -> int f) -> void { p[0] = f(1); }
+fn main() -> int {
+    var int x = 5;
+    apply(&x, lambda (int a) -> int: a + x);
+    stdp.println(f"{x}");
+    return 0;
+}

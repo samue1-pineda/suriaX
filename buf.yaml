@@ -1,0 +1,23 @@
+# Configuración de buf para el esquema del HIR (compiler/hir/proto/hir.proto).
+#
+#   buf lint                       # reglas STANDARD
+#   python utils/lint_budget.py     # trinquete: ninguna regla con más hallazgos que hoy
+#
+# La deuda de hoy está en utils/lint_budget.json (clave "buf"):
+#   - ENUM_VALUE_PREFIX: los valores de enum no llevan el prefijo de su enum.
+#     Cambiarlo renombra los valores en los tres consumidores (Python, C++,
+#     TypeScript): va con la migración a la v1 del esquema.
+#   - PACKAGE_VERSION_SUFFIX: buf no acepta "v0" como versión; la v1 lo arregla.
+version: v2
+modules:
+  - path: compiler/hir/proto
+lint:
+  use:
+    - STANDARD
+  except:
+    # pide que el paquete 'suriax.hir.v0' viva en la carpeta suriax/hir/v0, y
+    # ninguna carpeta del repositorio puede llevar el nombre del lenguaje
+    - PACKAGE_DIRECTORY_MATCH
+breaking:
+  use:
+    - FILE

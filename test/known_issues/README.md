@@ -24,6 +24,7 @@ python test/main.py known_issues      # corre con la suite de siempre
 |---|---|
 | `test_known_vm.py` | El mismo `.phir`, en la VM y en el intérprete, da la misma salida, código de salida y códigos de error |
 | `test_known_web.py` | Lo mismo con el target web |
+| `test_known_decisions.py` | Lo que una decisión de diseño ya fijó y el compilador todavía no hace; aquí el oráculo es la norma decidida, no el intérprete |
 | `known_issues_support.py` | Compilar un programa de `programs/` y comparar los motores; generar una prueba por caso |
 | `programs/` | El programa mínimo de cada entrada (también los que todavía no son prueba) |
 | `run.sh` | Reproducir una entrada a mano: `bash test/known_issues/run.sh <programa> [i] [c] [w] [v1]` |

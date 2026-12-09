@@ -1,12 +1,16 @@
-"""Trinquete de ruff y mypy: ningún archivo puede tener más hallazgos que los anotados.
+"""Trinquete de ruff, mypy y buf: ningún archivo puede tener más hallazgos que los anotados.
 
 La deuda vieja (``utils/lint_budget.json``) se tolera; la nueva no. Un archivo
 que no está en el presupuesto tiene presupuesto 0.
 
 Uso::
 
-    python utils/lint_budget.py            # falla si algún archivo empeoró
-    python utils/lint_budget.py --update   # anota los conteos actuales (solo si nada empeoró)
+    python utils/lint_budget.py              # falla si algún archivo empeoró
+    python utils/lint_budget.py --update     # anota los conteos actuales (solo si nada empeoró)
+    python utils/lint_budget.py --only buf   # solo esas herramientas (separadas por comas)
+
+En buf la clave es ``archivo:REGLA``: el esquema es un solo archivo y lo que
+interesa es qué regla empeoró.
 
 Cuando un archivo mejora se dice, para bajar el presupuesto con ``--update``.
 """
@@ -50,14 +54,39 @@ def _mypy() -> Counter:
     return out
 
 
+def _buf() -> Counter:
+    proc = subprocess.run(["buf", "lint", "--error-format=json"], cwd=REPO,
+                          capture_output=True, text=True, encoding="utf-8")
+    if proc.returncode not in (0, 100):   # 100: corrió y encontró hallazgos
+        raise RuntimeError(f"buf no corrió: {proc.stderr.strip() or proc.stdout[-400:]}")
+    out: Counter = Counter()
+    for line in proc.stdout.splitlines():
+        if line.startswith("{"):
+            hallazgo = json.loads(line)
+            out[f"{_norm(hallazgo['path'])}:{hallazgo['type']}"] += 1
+    return out
+
+
+TOOLS = {"ruff": _ruff, "mypy": _mypy, "buf": _buf}
+
+
 def main(argv: list) -> int:
-    actual = {"ruff": _ruff(), "mypy": _mypy()}
+    nombres = list(TOOLS)
+    if "--only" in argv:
+        nombres = argv[argv.index("--only") + 1].split(",")
+        desconocidas = [n for n in nombres if n not in TOOLS]
+        if desconocidas:
+            print(f"herramienta desconocida: {', '.join(desconocidas)}")
+            return 2
+    actual = {n: TOOLS[n]() for n in nombres}
     presupuesto: dict = {}
     if os.path.isfile(BUDGET):
         with open(BUDGET, encoding="utf-8") as fh:
             presupuesto = json.load(fh)
-    elif "--update" in argv:
-        presupuesto = actual   # el primer presupuesto es la deuda de hoy
+    if "--update" in argv:
+        # el primer presupuesto de una herramienta es su deuda de hoy
+        for tool, conteo in actual.items():
+            presupuesto.setdefault(tool, dict(conteo))
     peor, mejor = [], []
     for tool, conteo in actual.items():
         anotado = presupuesto.get(tool, {})
@@ -74,8 +103,10 @@ def main(argv: list) -> int:
         print("\n".join(peor))
         return 1
     if "--update" in argv:
+        # las herramientas que no corrieron conservan su presupuesto
+        nuevo = {**presupuesto, **{t: dict(sorted(c.items())) for t, c in actual.items()}}
         with open(BUDGET, "w", encoding="utf-8", newline="\n") as fh:
-            json.dump({t: dict(sorted(c.items())) for t, c in actual.items()}, fh, indent=1)
+            json.dump(nuevo, fh, indent=1)
             fh.write("\n")
         print(f"presupuesto actualizado en {os.path.relpath(BUDGET, REPO)}")
     elif mejor:

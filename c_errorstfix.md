@@ -189,6 +189,15 @@ en varios archivos (`view.cpp`, `rutas.cpp`, `compiler.hir.cpp`).
   `--memoria-max` recoge antes de rendirse, pero puede cortar con algo más de
   memoria de la que el programa usa de verdad. (Es del diseño: no hay un
   programa corto que lo muestre.)
+- **[VM-22]** **Con `main`, no ejecuta las sentencias de nivel superior**: el
+  intérprete corre primero las sentencias sueltas del archivo y después
+  `main`; la VM solo `main`. `test/web/fixtures/calc.srcx` imprime
+  `suriaX en WebAssembly` en el intérprete y nada en la VM. (Lo encontró
+  `utils/differential.py`.)
+- **[VM-23]** **Structs genéricos anidados con dueño**: `test/bootstrap/v1/genericos_bordes.srcx`
+  termina en el intérprete con 1 y en la VM con 70, "leer o escribir un campo
+  de algo que no es un objeto". El `--check-mir` no lo rechaza, así que no
+  cae al intérprete. (Lo encontró `utils/differential.py`.)
 
 ## 2. Target web
 
@@ -238,6 +247,11 @@ en varios archivos (`view.cpp`, `rutas.cpp`, `compiler.hir.cpp`).
   `finally`** de un `try`: `collectUses` y `blockNames` de `web/src/opt/dce.ts`
   recorren `tryBlock` y `catches`, no `finallyBlock`. No se puede ejecutar:
   el target rechaza `try` (`web_try_finally w` → `WEB100`).
+- **[WEB-13]** **Un módulo con datos y sin memoria no instancia**:
+  `test/bootstrap/v1/recursion.srcx` termina en node con `CompileError:
+  WebAssembly.instantiate(): invalid memory index 0 for data section (having
+  0 memories)`; el intérprete sale con 35. El emisor escribe una sección de
+  datos sin declarar la memoria. (Lo encontró `utils/differential.py`.)
 
 ## 3. La V1 y la semilla (bootstrap)
 
@@ -370,7 +384,9 @@ final (UB-3 a UB-9).
 
 - **[C3-6]** **Orden de evaluación de `v[i] = f(...)`**: el intérprete evalúa primero
   el lado derecho y la VM el índice. Con `v[i] = inc(&i)`, el intérprete da
-  `0 7` y la VM `7 0`. Hay que fijar el orden en la especificación.
+  `0 7` y la VM `7 0`. **Decidido** (tanda 0): primero el valor, después el
+  lugar, para todos los tipos y también en `x op= e`; lo que hace el
+  intérprete. La VM es la que tiene que cambiar.
   Reproducir: `caza3/eval_order_index`.
 - **[C3-7]** **`cast<int>` de un float que no cabe en 64 bits**: el intérprete da un
   entero de Python sin límite (`1e30` → `1000000000000000019884624838656`;
@@ -417,12 +433,15 @@ final (UB-3 a UB-9).
 - **[C3-16]** **`move x;` como sentencia suelta pierde el recurso**: el destructor de
   `x` no corre nunca, ni en ese momento ni al cerrar el ámbito, en los dos
   motores. Lo esperable sería destruirlo ahí, como un temporal que nadie
-  recibe (falta decidirlo; ver la referencia, "Sentencias"). Reproducir:
+  recibe. **Decidido** (tanda 0): `move x;` sin receptor destruye `x` en
+  ese punto. Prueba: `test_known_decisions.py`. Reproducir:
   `caza3/move_statement_leak` (solo `after`, sin `free 1`).
 
 - **[C3-17]** **`free` a través de un préstamo de LECTURA**:
   `fn kill(R ptr r) { free r; }` compila y destruye el valor de quien llama.
-  Los dos motores dan `RT003` en la siguiente lectura. Reproducir:
+  Los dos motores dan `RT003` en la siguiente lectura. **Pendiente**: se
+  decide junto con el verificador de préstamos (un préstamo no es dueño y
+  no debería poder terminar la vida de lo prestado). Reproducir:
   `caza3/free_through_borrow`.
 - **[C3-18]** **Una lambda modifica, sin escribirlo, el contenedor que se recorre**: si
   la lambda de `g.count_if` llama a una función que hace `g.pop()` sobre una
@@ -437,8 +456,9 @@ final (UB-3 a UB-9).
   derecho es un temporal nuevo (`v.set(0, P{ ... })` sí compila).
   Reproducir: `caza3/index_set_temp`.
 - **[C3-21]** **Pendiente de decidir**: dos `ptr mutable` al mismo valor a la vez
-  (`both(&x, &x)`) compilan y corren. Hoy el lenguaje no exige
-  exclusividad, a diferencia de Rust. Reproducir:
+  (`both(&x, &x)`) compilan y corren. **Decidido** (tanda 0): un verificador
+  de préstamos con regiones lo rechazará al compilar; va al final, con el
+  resto del modelo de memoria. Prueba: `test_known_decisions.py`. Reproducir:
   `caza3/two_mut_borrows`.
 
 **Costes patológicos:**
@@ -476,7 +496,7 @@ final (UB-3 a UB-9).
 - **[C3-29]** **`type` como valor**: `const type Chosen = pick(1);` no liga `Chosen` al
   tipo calculado: declara otro opaco, sin relación (`SEM016`). Y `print(t)`
   de un `type` compila y es `RT006`. Reproducir: `caza3/type_value` y
-  `caza3/type_print`.
+  `caza3/type_print`. **Pospuesto** en la tanda 0: queda fuera del núcleo formal.
 - **[C3-30]** **`E.A(3)` sobre una variante sin datos** dice `SEM001: 'E' no está
   declarado`; con `case E.A(x)` pasa lo mismo. Reproducir:
   `caza3/variant_args`.
@@ -501,8 +521,9 @@ completo, con lo que sí se cumple, es del mantenedor (`audit/`).
   `t` vale el entero 7, se imprime, y el primer uso como texto (`len(t)`)
   es ICE000 (`TypeError` de Python en el intérprete). La referencia dice que
   el error "sale al ejecutar", pero no sale al ligarlo. Hoy: ICE000 al usar
-  `t`. Debería: rechazarse al compilar, o fallar al ligarlo con un código con
-  nombre (decisión pendiente).
+  `t`. **Decidido** (tanda 0): `error` es opaco; ligarlo a otro tipo es
+  `AST006` al compilar. Prueba: `test_known_decisions.py`
+  (`typ1_catch_binds_any`).
 - **[TYP-2]** **Un `enum` sin datos se convierte solo en `int`**
   (`var int n = Color.BLUE;` compila), y la referencia se contradice: dice
   que la única conversión implícita es el literal con rango, y en la sección
@@ -510,7 +531,9 @@ completo, con lo que sí se cumple, es del mantenedor (`audit/`).
   `cast<int>(c)` o escribirlo como segunda excepción.
 - **[TYP-4]** **Un `match` sobre un enum que no cubre todas sus variantes
   compila**: es un aviso (`SEM030`), no un error, y la variante que falta no
-  hace nada al ejecutar. Decisión pendiente: error (como Rust) o aviso. Prueba:
+  hace nada al ejecutar. **Decidido** (tanda 0): sigue siendo un aviso, y si
+  al ejecutar ninguna rama encaja se lanza una excepción `EXC` (como OCaml).
+  Prueba de lo decidido: `test_known_decisions.py` (`typ4_match_no_arm`). Prueba del aviso:
   `test/regression/sema/types/match_not_exhaustive.srcx` (afirma el aviso de hoy).
 ## 4. Propiedad y memoria (intérprete y V0)
 
@@ -665,6 +688,11 @@ El detalle está en [docs/source/internals/playground.md](docs/source/internals/
 - **[WIN-3]** La suite solo corre en Ubuntu en la CI (el build sí corre en los tres
   sistemas): lo específico de Windows no lo ve un workflow. En esta máquina
   la suite pasa entera sin variables de entorno.
+- **[WIN-4]** **El código de salida de `main` no se trunca a 8 bits en el
+  intérprete**: con `return -2;`, en Windows el intérprete sale con
+  4294967294 y el target web con 254 (la referencia dice que se toman los 8
+  bits bajos, como en POSIX). Reproducir: `test/bootstrap/v1/bordes.srcx`.
+  (Lo encontró `utils/differential.py`.)
 
 ## 12. Repositorio
 
@@ -775,6 +803,20 @@ quien las encuentra suele pensar que algo se rompió. Cada uno se ve con
 - **[LIM-16]** Agotar la pila (`RT019`) no se puede atrapar: un programa recursivo no
   puede recuperarse de un anidamiento demasiado profundo en su entrada.
   (`l16_rt019`)
+
+## 14. Decisiones tomadas y sin implementar
+
+Lo que la tanda 0 decidió y el compilador todavía no hace, cuando no tenía
+ya una entrada arriba. Cada una tiene su prueba en
+[`test/known_issues/test_known_decisions.py`](test/known_issues/test_known_decisions.py),
+que afirma lo decidido.
+
+- **[DEC-1]** **La asignación es una sentencia**: `x = y = 3` y `print(x = 3)`
+  no deben compilar. Hoy compilan (`3 3`). Reproducir: `chained_assignment i`.
+- **[DEC-2]** **Una lambda que captura `x` no puede ir en la misma llamada que
+  un préstamo mutable de `x`**: `apply(&x, lambda (int a) -> int: a + x)`
+  debe rechazarse al compilar. Hoy compila y da `6`. Reproducir:
+  `lambda_captures_mut_borrow i`.
 
 ## Comportamiento indefinido conocido (UB → ICE000)
 

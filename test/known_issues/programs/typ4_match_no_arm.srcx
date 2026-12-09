@@ -1,0 +1,8 @@
+#from io #import stdp
+enum E { A, B, C };
+fn main() -> int {
+    var E e = E.C;
+    match (e) { case E.A { stdp.println("a"); } case E.B { stdp.println("b"); } }
+    stdp.println("after");
+    return 0;
+}

@@ -3,7 +3,7 @@
 Uso::
 
     python utils/check.py             # todo
-    python utils/check.py --rapido    # sin backend, bootstrap ni documentación
+    python utils/check.py --rapido    # sin backend, bootstrap, diferencial ni documentación
 
 Sale con 0 si todo corrió y pasó, 1 si algo falló y 2 si nada falló pero
 alguna verificación no se pudo correr (falta la herramienta): una
@@ -35,12 +35,16 @@ def _tool(name: str) -> str | None:
 
 def _checks(rapido: bool) -> list:
     """``(nombre, comando o None, motivo si no se puede correr)``."""
-    out = []
+    out: list[tuple[str, list[str] | None, str | None]] = []
     out.append(("suite", [PY, "test/main.py"] if rapido else [PY, "test/main.py", "--todo"], None))
     out.append(("modelo C++ del HIR al día", [PY, "utils/gen_hir_cpp.py", "--check"], None))
     lint = _tool("ruff") and _tool("mypy")
-    out.append(("ruff y mypy (sin deuda nueva)", [PY, "utils/lint_budget.py"] if lint else None,
+    out.append(("ruff y mypy (sin deuda nueva)",
+                [PY, "utils/lint_budget.py", "--only", "ruff,mypy"] if lint else None,
                 "falta ruff o mypy"))
+    out.append(("buf lint del HIR (sin deuda nueva)",
+                [PY, "utils/lint_budget.py", "--only", "buf"] if shutil.which("buf") else None,
+                "falta buf"))
     node = shutil.which("node")
     out.append(("pruebas del target web", [node, "--test", *_web_tests()] if node else None,
                 "falta node"))
@@ -49,6 +53,9 @@ def _checks(rapido: bool) -> list:
                 [tsc, "--noEmit", "-p", "web", "--module", "preserve", "--moduleResolution", "bundler"]
                 if tsc else None, "falta tsc (TypeScript)"))
     if not rapido:
+        # todo el corpus en los tres motores: tarda, por eso solo en la corrida completa
+        out.append(("diferencial intérprete/VM/web",
+                    [PY, "utils/differential.py"] if node else None, "falta node"))
         sphinx = _tool("sphinx-build")
         out.append(("documentación (sphinx -W)",
                     [PY, "-m", "sphinx", "-W", "-b", "html", "docs/source", "docs/build/html"]

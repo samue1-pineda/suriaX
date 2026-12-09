@@ -35,6 +35,7 @@ CASOS = [
     ("VM-9", "vm_aborta_rt", "al abortar por un RT la VM no cierra sus ámbitos"),
     ("VM-11", "vm_mem_take", "leer una celda sacada con mem.take da 0 en la VM"),
     ("VM-13", "vm_prestamo_ramas", "un préstamo cruzado con una transferencia da otros códigos"),
+    ("C3-6", "caza3/eval_order_index", "en 'v[i] = f(...)' la VM evalúa el índice antes que el valor"),
 ]
 
 generate(globals(), CASOS, vm_matches_interpreter)

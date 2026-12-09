@@ -13,19 +13,21 @@ Un solo comando corre todo lo que hay instalado y dice qué no pudo correr:
 
 ```bash
 python utils/check.py            # todo
-python utils/check.py --rapido   # sin bootstrap ni sanitizadores
+python utils/check.py --rapido   # sin bootstrap, diferencial ni documentación
 ```
 
 | Qué | Cómo | Falla si… |
 |---|---|---|
 | La suite | `python test/main.py --todo` | una prueba falla, o un fallo conocido pasa con su marca puesta |
-| Python | `python utils/lint_budget.py` (ruff y mypy, configurados en `pyproject.toml`) | un archivo tiene más hallazgos que los anotados en `utils/lint_budget.json` |
+| Python | `python utils/lint_budget.py --only ruff,mypy` (configurados en `pyproject.toml`) | un archivo tiene más hallazgos que los anotados en `utils/lint_budget.json` |
+| Esquema del HIR | `python utils/lint_budget.py --only buf` (`buf lint`, configurado en `buf.yaml`) | una regla de buf tiene más hallazgos que los anotados |
+| Motores | `python utils/differential.py`: todo el corpus en el intérprete, la VM y el target web | un motor da otra cosa que el intérprete y la divergencia no está en `utils/differential_known.json` con su id de `c_errorstfix.md`, o una divergencia anotada ya no ocurre |
 | C++ | build con `-Werror`/`/WX`; `clang-tidy`; ASan y UBSan si cambió C++ | un aviso del compilador, un hallazgo de clang-tidy o de un sanitizador |
 | TypeScript | `tsc --noEmit` y `node --test test/web/*.test.ts` | un error de tipos o una prueba |
 | Generados | `python utils/gen_hir_cpp.py --check` y `python tooling/vscode/generar.py --check` | lo generado no es lo que el generador produce hoy |
 | Documentación | `sphinx-build -W` | un aviso de Sphinx (enlace roto, referencia que no existe) |
 
-La deuda de ruff y mypy anterior a esta guía se tolera, pero no puede crecer:
+La deuda de ruff, mypy y buf anterior a esta guía se tolera, pero no puede crecer:
 `utils/lint_budget.json` anota cuántos hallazgos tiene hoy cada archivo, y
 un archivo nuevo empieza en cero. Cuando un archivo mejora,
 `python utils/lint_budget.py --update` baja su número (y se niega a subir

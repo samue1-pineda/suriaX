@@ -1,0 +1,8 @@
+#from io #import stdp
+fn main() -> int {
+    var int x = 0;
+    var int y = 0;
+    x = y = 3;
+    stdp.println(f"{x} {y}");
+    return 0;
+}

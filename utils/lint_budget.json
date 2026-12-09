@@ -307,9 +307,12 @@
   "tools/suri/command.py": 2,
   "utils/bench/bench_hir.py": 1,
   "utils/bench/bench_vm.py": 5,
-  "utils/check.py": 4,
   "utils/diff/run_diff.py": 10,
   "utils/hir_cpp_gen/schema.py": 1,
   "utils/same_code.py": 3
+ },
+ "buf": {
+  "compiler/hir/proto/hir.proto:ENUM_VALUE_PREFIX": 39,
+  "compiler/hir/proto/hir.proto:PACKAGE_VERSION_SUFFIX": 1
  }
 }
