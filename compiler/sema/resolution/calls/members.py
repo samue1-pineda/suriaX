@@ -6,6 +6,7 @@ from compiler.errors import SemanticError
 from compiler.syntax import ast_nodes as ast
 from compiler.syntax.types_ast import Type, TypeKind, core_nominal_name
 from typing import Optional
+from ...context import SemanticContext
 from ... import type_service
 from ...bounds import bounds_text
 from ...extensions import format_type
@@ -13,17 +14,24 @@ from ...hooks import CALL_HOOKS, HookKind
 from ...symbol_table import SymbolKind
 from ..constants import _FROM_RECEIVER, _LENGTH_NAMES, _NOT_BOUND, _PRINTABLE_PRIMITIVES
 from ..node_utils import _text_of
-from ..type_utils import _core, _is_bare_param, _is_pointer
+from ..type_utils import _core, _is_bare_param, _is_pointer, opaque_error_use
 
 
 class CallMembersMixin:
+    ctx: SemanticContext   # lo pone ScopeResolver
+
     __slots__ = ()
 
     def _member_on_primitive(self, member: ast.MemberAccess,
                              obj_type: Optional[Type], called: bool) -> None:
         """SEM042: un método o campo sobre un primitivo (``s.len()``,
         ``n.abs()``), también a través de un puntero, con la forma de suriaX
-        como pista."""
+        como pista. Sobre el ``error`` opaco de un ``catch (e)``, AST006."""
+        opaque = opaque_error_use(
+            obj_type, f"'.{member.member}{'(...)' if called else ''}'", member)
+        if opaque is not None:
+            self.ctx.error(opaque)
+            return
         core = _core(obj_type)
         if core is None or core.kind not in _PRINTABLE_PRIMITIVES:
             return

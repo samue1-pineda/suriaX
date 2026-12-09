@@ -63,6 +63,9 @@ def _same_type_impl(a: Optional[Type], b: Optional[Type]) -> bool:
 
 
 def es_desconocido(t: Optional[Type]) -> bool:
-    """¿``t`` no dice nada del valor? ``None`` (no inferido) o ``error`` sin
-    envolver (el de un ``catch (e)``: ``throw`` acepta cualquier valor)."""
-    return t is None or (t.kind is TypeKind.ERROR and t.inner is None)
+    """¿``t`` no dice nada del valor? Solo ``None`` (no inferido).
+
+    El ``error`` sin envolver (el de un ``catch (e)``) NO es desconocido: es
+    un tipo opaco que solo se relanza (ver ``is_assignable``). Tratarlo como
+    desconocido dejaba pasar cualquier uso y el fallo salía al ejecutar."""
+    return t is None

@@ -3,12 +3,30 @@
 from __future__ import annotations
 
 import dataclasses
+from compiler.errors import ASTError
 from compiler.syntax.types_ast import Type, TypeKind, pointer_of, unwrap
 from typing import Optional
+from .. import type_service
 from ..extensions import format_type
 from ..hooks import HookKind
 from ..symbol_table import Symbol, SymbolKind
 from .constants import _BITS, _BYTE_BITS, _VOID
+
+
+def opaque_error_use(t: Optional[Type], what: str, node) -> Optional[ASTError.TypeMismatchError]:
+    """AST006 si ``t`` es el ``error`` opaco de un ``catch (e)`` y ``what``
+    (``print``, un campo, una interpolación) lo usa como otro tipo."""
+    if not type_service.is_bare_error(t):
+        return None
+    return ASTError.TypeMismatchError(
+        f"{what} no se aplica al 'error' de un 'catch (e)'{OPAQUE_ERROR_HINT}",
+        line=node.ln, column=node.col,
+    )
+
+
+OPAQUE_ERROR_HINT = (
+    ": es opaco y solo se relanza ('throw e') o pasa a otro 'error'; para "
+    "usarlo, atrápalo con su tipo ('catch (str e)', 'catch (MiError e)')")
 
 
 def _comparable(t: Type) -> Type:

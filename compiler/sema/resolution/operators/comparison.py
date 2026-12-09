@@ -6,14 +6,17 @@ from compiler.errors import ASTError
 from compiler.syntax import ast_nodes as ast
 from compiler.syntax.types_ast import Type, TypeKind
 from typing import Optional
+from ...context import SemanticContext
 from ... import type_service
 from ...hooks import HookKind
 from ...symbol_table import SymbolKind
 from ..constants import _ORD
-from ..type_utils import _comparable, _is_bare_param
+from ..type_utils import _comparable, _is_bare_param, opaque_error_use
 
 
 class ComparisonMixin:
+    ctx: SemanticContext   # lo pone ScopeResolver
+
     __slots__ = ()
 
     def _comparison(self, node: ast.BinaryOp, left, right) -> None:
@@ -23,6 +26,11 @@ class ComparisonMixin:
         if left is None or right is None or type_service.es_desconocido(left) \
                 or type_service.es_desconocido(right):
             return
+        for side in (left, right):
+            opaque = opaque_error_use(side, f"la comparación '{node.operator}'", node)
+            if opaque is not None:
+                self.ctx.error(opaque)
+                return
         a, b = _comparable(left), _comparable(right)
         if a != b:
             self.ctx.error(ASTError.TypeMismatchError(

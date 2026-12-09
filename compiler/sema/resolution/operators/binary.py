@@ -7,13 +7,16 @@ from compiler.errors import ASTError, SemanticError
 from compiler.syntax import ast_nodes as ast
 from compiler.syntax.types_ast import Type, TypeKind
 from typing import Optional
+from ...context import SemanticContext
 from ... import type_service
 from ..constants import _BITS, _BOOL, _BOOL_OPS
 from ..node_utils import _integer_literal
-from ..type_utils import _arithmetic
+from ..type_utils import _arithmetic, opaque_error_use
 
 
 class BinaryMixin:
+    ctx: SemanticContext   # lo pone ScopeResolver
+
     __slots__ = ()
 
     def _note_per_instance(self, field: str, typ: Type, what: str, node,
@@ -42,6 +45,11 @@ class BinaryMixin:
         if node.operator in _BOOL_OPS:
             self._comparison(node, left, right)
             return _BOOL
+        for side in (left, right):
+            opaque = opaque_error_use(side, f"'{node.operator}'", node)
+            if opaque is not None:
+                self.ctx.error(opaque)
+                return None
         # aritmética sin coerciones implícitas, si se conocen los dos lados
         if not type_service.es_desconocido(left) \
                 and not type_service.es_desconocido(right) and left != right:

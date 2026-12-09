@@ -6,14 +6,17 @@ from compiler.errors import SemanticError
 from compiler.syntax import ast_nodes as ast
 from compiler.syntax.types_ast import Type, TypeKind, core_nominal_name
 from typing import Optional
+from ...context import SemanticContext
 from ... import type_service
 from ...extensions import format_type
 from ...hooks import HookKind
 from ..constants import _NATIVE_CASTS
-from ..type_utils import _core, _is_bare_param
+from ..type_utils import _core, _is_bare_param, opaque_error_use
 
 
 class CastsMixin:
+    ctx: SemanticContext   # lo pone ScopeResolver
+
     __slots__ = ()
 
     def _expr_sizeof(self, node: ast.SizeofExpr) -> Optional[Type]:
@@ -62,10 +65,13 @@ class CastsMixin:
         self.types.bind_cast(node)
         value_type = self.visit_expr(node.value)
         target = node.restype
-        # origen desconocido (p. ej. un 'catch (e)'): se acepta
         if target is None or type_service.es_desconocido(value_type):
             return target
         if target == value_type:
+            return target
+        opaque = opaque_error_use(value_type, f"'cast<{format_type(target)}>(...)'", node)
+        if opaque is not None:
+            self.ctx.error(opaque)
             return target
         if (value_type.kind, target.kind) in _NATIVE_CASTS:
             return target

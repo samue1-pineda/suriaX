@@ -6,13 +6,17 @@ from compiler.errors import ASTError, SemanticError
 from compiler.syntax import ast_nodes as ast
 from compiler.syntax.types_ast import Type, TypeKind
 from typing import Optional
+from ..context import SemanticContext
 from .. import type_service
 from ..symbol_table import Symbol, SymbolKind
 from .constants import _STR
 from .node_utils import _is_null_literal
+from .type_utils import opaque_error_use
 
 
 class LiteralsMixin:
+    ctx: SemanticContext   # lo pone ScopeResolver
+
     __slots__ = ()
 
     #: rango de 'int': 64 bits con signo. El parser pliega el '-' pegado a un
@@ -34,7 +38,10 @@ class LiteralsMixin:
     def _expr_interp(self, node: ast.InterpolatedString) -> Optional[Type]:
         for part in node.parts:
             if not isinstance(part, str):
-                self.visit_expr(part)
+                opaque = opaque_error_use(self.visit_expr(part),
+                                          "la interpolación '{...}'", part)
+                if opaque is not None:
+                    self.ctx.error(opaque)
         return _STR
 
     def _expr_formatted(self, node: ast.FormattedValue) -> Optional[Type]:
@@ -44,8 +51,9 @@ class LiteralsMixin:
         ``0`` de números, el ancho de todo; ``!r`` no vale con punteros.
         """
         tipo = self.visit_expr(node.value)
-        if tipo is None or type_service.es_desconocido(tipo):
-            return tipo
+        if tipo is None or type_service.es_desconocido(tipo) \
+                or type_service.is_bare_error(tipo):
+            return tipo     # el error opaco lo rechaza el f-string
         import re
         m = re.fullmatch(r"(0?)([1-9][0-9]*)?(\.[0-9]+)?([dxXbof]?)", node.format_spec)
         cero, _ancho, precision, clase = m.groups() if m else ("", None, None, "")

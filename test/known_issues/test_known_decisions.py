@@ -16,11 +16,6 @@ from helpers import known_issue  # noqa: E402
 from known_issues_support import interpreter_gives, rejected_at_compile  # noqa: E402
 
 
-@known_issue("TYP-1", "ligar la 'e' de un 'catch (e)' a otro tipo debe ser AST006")
-def test_catch_binds_any():
-    rejected_at_compile("typ1_catch_binds_any", "AST006")
-
-
 @known_issue("TYP-4", "un 'match' sin rama que encaje debe lanzar una excepción")
 def test_match_without_arm_throws():
     # sin "after": la excepción sin atrapar termina el programa con 70

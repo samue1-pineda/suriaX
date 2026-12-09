@@ -29,7 +29,7 @@ def test_captura_en_el_mismo_bloque():
     try {
         throw 7;
         __write__("inalcanzable\\n");
-    } catch (e) {
+    } catch (int e) {
         __write__(f"cap {e}\\n");
     };
     return 0;""", "cap 7\n")
@@ -43,14 +43,14 @@ def test_el_catch_se_salta_si_no_hay_throw():
 
 def test_propagacion_desde_una_funcion():
     _run("""
-    try { boom(); } catch (e) { __write__(f"cap {e}\\n"); };
+    try { boom(); } catch (int e) { __write__(f"cap {e}\\n"); };
     return 0;""", "cap 42\n",
          extra="fn boom() -> error int { throw 42; };\n")
 
 
 def test_propagacion_por_dos_niveles():
     _run("""
-    try { outer(); } catch (e) { __write__(f"cap {e}\\n"); };
+    try { outer(); } catch (int e) { __write__(f"cap {e}\\n"); };
     return 0;""", "cap 9\n",
          extra="fn inner() -> error int { throw 9; };\n"
                "fn outer() -> error int { return inner(); };\n")
@@ -59,7 +59,7 @@ def test_propagacion_por_dos_niveles():
 def test_propagacion_a_traves_de_recursion_profunda():
     """El desenrollado atraviesa 50 marcos sin perder el valor."""
     _run("""
-    try { deep(50); } catch (e) { __write__(f"cap {e}\\n"); };
+    try { deep(50); } catch (int e) { __write__(f"cap {e}\\n"); };
     return 0;""", "cap 0\n",
          extra="fn deep(int n) -> error int {\n"
                "    if (n == 0) { throw 0; };\n"
@@ -68,7 +68,7 @@ def test_propagacion_a_traves_de_recursion_profunda():
 
 def test_se_puede_lanzar_una_cadena():
     _run("""
-    try { throw "roto"; } catch (e) { __write__(f"cap {e}\\n"); };
+    try { throw "roto"; } catch (str e) { __write__(f"cap {e}\\n"); };
     return 0;""", "cap roto\n")
 
 
@@ -79,7 +79,7 @@ def test_se_puede_lanzar_una_cadena():
 def test_el_try_interno_captura_y_el_externo_no_se_entera():
     _run("""
     try {
-        try { throw 1; } catch (e) { __write__(f"in {e}\\n"); };
+        try { throw 1; } catch (int e) { __write__(f"in {e}\\n"); };
         __write__("sigue\\n");
     } catch (e) {
         __write__("el externo NO debe capturar\\n");
@@ -91,7 +91,7 @@ def test_relanzar_desde_el_catch_lo_captura_el_externo():
     _run("""
     try {
         try { throw 1; } catch (e) { __write__("in\\n"); throw 2; };
-    } catch (e) {
+    } catch (int e) {
         __write__(f"out {e}\\n");
     };
     return 0;""", "in\nout 2\n")
@@ -110,7 +110,7 @@ def test_un_throw_desde_dentro_del_bucle_lo_corta():
             __write__(f"{i} ");
             i = i + 1;
         };
-    } catch (e) { __write__(f"| cap {e}\\n"); };
+    } catch (int e) { __write__(f"| cap {e}\\n"); };
     return 0;""", "0 1 2 | cap 3\n")
 
 
@@ -118,7 +118,7 @@ def test_try_dentro_del_bucle_captura_cada_vuelta():
     _run("""
     var int i = 0;
     while (i < 3) {
-        try { throw i; } catch (e) { __write__(f"c{e} "); };
+        try { throw i; } catch (int e) { __write__(f"c{e} "); };
         i = i + 1;
     };
     __write__("\\n");
@@ -173,7 +173,7 @@ def test_return_dentro_del_catch():
 
 def test_el_binding_del_catch_vive_solo_en_su_bloque():
     _run("""
-    try { throw 1; } catch (e) { __write__(f"{e}\\n"); };
+    try { throw 1; } catch (int e) { __write__(f"{e}\\n"); };
     __write__("fin\\n");
     return 0;""", "1\nfin\n")
 
@@ -199,34 +199,50 @@ def test_throw_no_capturado_desde_una_funcion_anidada():
 
 
 # --------------------------------------------------------------------------- #
-# el valor capturado, USADO
+# el binding de un 'catch (e)' sin tipo es OPACO
 # --------------------------------------------------------------------------- #
 # 'throw' acepta cualquier valor, así que el binding de un 'catch' sin tipo es
-# de tipo DESCONOCIDO: se puede ligar, pasar, operar y convertir.
+# un 'error' opaco: se relanza o pasa a otro 'error', y cualquier otro uso es
+# AST006 al compilar. Para usar el valor, se atrapa con su tipo.
 
-def test_el_valor_capturado_se_liga_a_un_tipo():
+def _rejected_ast006(body: str, extra: str = "") -> None:
+    code, _out, err = run_program(
+        W + extra + "fn main() -> int { try { throw 5; } catch (e) { "
+        + body + " }; return 0; };")
+    assert code != 0 and "AST006" in err, f"exit={code} err={err}"
+    assert "catch (e)" in err, err
+
+
+def test_el_catch_sin_tipo_no_se_liga_a_otro_tipo():
+    _rejected_ast006("var int n = e;")
+
+
+def test_el_catch_sin_tipo_no_opera():
+    _rejected_ast006("var int n = e + 1;")
+
+
+def test_el_catch_sin_tipo_no_se_pasa_como_otro_tipo():
+    _rejected_ast006("doble(e);", extra="fn doble(int n) -> void { };\n")
+
+
+def test_el_catch_sin_tipo_no_se_convierte():
+    _rejected_ast006("var int n = cast<int>(e);")
+
+
+def test_el_catch_sin_tipo_no_se_interpola():
+    _rejected_ast006('__write__(f"{e}");')
+
+
+def test_el_catch_sin_tipo_no_tiene_campos():
+    _rejected_ast006("var int n = e.codigo;")
+
+
+def test_el_catch_sin_tipo_se_relanza():
     _run("""
-    try { throw 42; } catch (e) { var int n = e; __write__(f"{n}\\n"); };
-    return 0;""", "42\n")
-
-
-def test_el_valor_capturado_opera():
-    _run("""
-    try { throw 21; } catch (e) { var int n = e; __write__(f"{n * 2}\\n"); };
-    return 0;""", "42\n")
-
-
-def test_el_valor_capturado_se_pasa_a_una_funcion():
-    _run("""
-    try { throw 5; } catch (e) { doble(e); };
-    return 0;""", "10\n",
-         extra='fn doble(int n) -> void { __write__(f"{n * 2}\\n"); };\n')
-
-
-def test_el_valor_capturado_se_convierte():
-    _run("""
-    try { throw 7; } catch (e) { var int n = cast<int>(e); __write__(f"{n}\\n"); };
-    return 0;""", "7\n")
+    try {
+        try { throw 5; } catch (e) { __write__("in\\n"); throw e; };
+    } catch (int n) { __write__(f"out {n}\\n"); };
+    return 0;""", "in\nout 5\n")
 
 
 def test_un_error_con_estructura_se_maneja_por_sus_campos():
@@ -236,7 +252,7 @@ def test_un_error_con_estructura_se_maneja_por_sus_campos():
     try {
         __write__(f"{dividir(10, 2)}\\n");
         __write__(f"{dividir(1, 0)}\\n");
-    } catch (e) {
+    } catch (Fallo e) {
         __write__(f"fallo {e.codigo}: {e.msg}\\n");
     };
     return 0;""", "5\nfallo 1: division por cero\n",
@@ -290,8 +306,8 @@ def test_una_rama_sin_tipo_atrapa_lo_que_quede():
     _run("""
     try { throw 1.5; }
     catch (int n) { __write__("NO\\n"); }
-    catch (e)     { __write__(f"otro {e}\\n"); };
-    return 0;""", "otro 1.5\n")
+    catch (e)     { __write__("otro\\n"); };
+    return 0;""", "otro\n")
 
 
 def test_lo_que_ninguna_rama_entiende_sigue_propagando():

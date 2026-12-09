@@ -6,16 +6,19 @@ from compiler.errors import ASTError, SemanticError
 from compiler.syntax import ast_nodes as ast
 from compiler.syntax.types_ast import Type, TypeKind, core_nominal_name, is_function
 from typing import Optional
+from ..context import SemanticContext
 from .. import type_service
 from ..extensions import format_type
 from ..hooks import CALL_HOOKS, HookKind
 from ..symbol_table import Symbol, SymbolKind
 from .constants import _HASH, _INT, _STR_LEN, _PRINT, _PRINTABLE_PRIMITIVES, _VOID
 from .node_utils import _text_of
-from .type_utils import _bound_print, _core, _is_bare_param, _print_of_primitive
+from .type_utils import _bound_print, _core, _is_bare_param, _print_of_primitive, opaque_error_use
 
 
 class HookDispatchMixin:
+    ctx: SemanticContext   # lo pone ScopeResolver
+
     __slots__ = ()
 
     def _type_hook(self, t: Optional[Type], kind: HookKind):
@@ -121,6 +124,10 @@ class HookDispatchMixin:
         un tipo nominal puede declarar el hook."""
         if arg_type is None or type_service.es_desconocido(arg_type):
             return
+        opaque = opaque_error_use(arg_type, f"'{name}(...)'", node)
+        if opaque is not None:
+            self.ctx.error(opaque)
+            return
         core = _core(arg_type)
         if core is None or core.kind in (TypeKind.META, TypeKind.SELF,
                                          TypeKind.ERROR, TypeKind.NOMINAL):
@@ -144,6 +151,10 @@ class HookDispatchMixin:
         """``hash(x)``: nativo en ``int``/``byte``/``bool``/``char``/``str``,
         ``__hash__`` en un tipo propio; sobre un parámetro de tipo se anota y
         lo decide cada instancia."""
+        opaque = opaque_error_use(t, "'hash(...)'", node)
+        if opaque is not None:
+            self.ctx.error(opaque)
+            return _INT
         while t.kind is TypeKind.ERROR and t.inner is not None:
             t = t.inner
         problem = self._hash_problem(t)

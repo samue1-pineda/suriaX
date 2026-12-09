@@ -174,7 +174,7 @@ fn main() -> int {
     try {
         var int v = medio(7);
         __write__("no llega\\n");
-    } catch (e) {
+    } catch (int e) {
         __write__(f"capturado {e}\\n");
     };
     return 0;

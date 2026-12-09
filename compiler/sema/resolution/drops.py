@@ -71,7 +71,9 @@ class DropsMixin:
                 if not _is_pointer(tipo):
                     drops.append(ast.Drop(path=[symbol.name], by_type=True))
                 continue
-            if symbol.kind is SymbolKind.VAR and type_service.es_desconocido(tipo):
+            if symbol.kind is SymbolKind.VAR and (
+                    type_service.es_desconocido(tipo)
+                    or type_service.is_bare_error(tipo)):
                 # 'catch (e)' sin tipo: el tipo se sabe al ejecutar
                 drops.append(ast.Drop(path=[symbol.name], by_type=True))
                 continue

@@ -159,6 +159,15 @@ diferencial del póster.
 
 ### Corregido
 
+- **El `e` de un `catch (e)` sin tipo es opaco** (antes `TYP-1` y `C2-5`). Se podía
+  ligar a una variable de cualquier tipo (`var str t = e;` con un `7`
+  lanzado) y el fallo salía en el primer uso, como ICE000; `print(e)` daba
+  `RT006`. Ahora ese `error` solo se relanza (`throw e;`) o pasa a otro
+  `error`, y cualquier otro uso (ligarlo, pasarlo, operar, comparar,
+  `cast`, `print`, `len`, `hash`, `f"{e}"`, un campo o un método) es
+  `AST006` al compilar, con la pista de atraparlo con su tipo
+  (`catch (str e)`). Es la decisión F11 de la tanda 0: el tipo de lo que se
+  usa se conoce siempre al compilar.
 - **Las 10 vulnerabilidades que reportaba OpenSSF Scorecard** (black,
   protobuf y pyyaml) no eran del código de suriaX, sino de dependencias
   opcionales sin versión o con solo una cota mínima: el escáner (OSV) supone

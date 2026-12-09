@@ -7,6 +7,7 @@ from typing import Optional
 from ... import type_service
 from ...symbol_table import SymbolKind
 from ..constants import _INT, _NATIVE_CASTS
+from ..type_utils import OPAQUE_ERROR_HINT
 
 
 class AssignabilityMixin:
@@ -23,6 +24,8 @@ class AssignabilityMixin:
         esa conversión; si no, ``""``."""
         if target is None or value_type is None:
             return ""
+        if type_service.is_bare_error(value_type):
+            return f"; el 'error' es el de un 'catch (e)'{OPAQUE_ERROR_HINT}"
         canonico = self._canonical(target)
         if (value_type.kind, target.kind) in _NATIVE_CASTS \
                 or self.ctx.table.lookup_cast(self._canonical(value_type),

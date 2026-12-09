@@ -11,9 +11,17 @@ def is_assignable(target: Optional[Type], value: Optional[Type]) -> bool:
     """¿Un valor de tipo ``value`` puede asignarse a un binding ``target``?
 
     Si alguno de los dos es desconocido (:func:`es_desconocido`) responde
-    ``True``. Aparte de la identidad, solo admite ``T`` -> ``T?``,
-    ``error T`` <-> ``T`` y ``ptr mutable T`` -> ``ptr T``.
+    ``True``, salvo una excepción: el ``error`` sin envolver de un
+    ``catch (e)`` es **opaco** y solo va a otro ``error`` (para usar el valor
+    hay que atraparlo con su tipo). Al revés no hay límite: cualquier valor
+    se puede lanzar, así que cualquiera cabe en un ``error``. Aparte de la
+    identidad, solo admite ``T`` -> ``T?``, ``error T`` <-> ``T`` y
+    ``ptr mutable T`` -> ``ptr T``.
     """
+    if is_bare_error(target):
+        return True
+    if is_bare_error(value):
+        return target is None
     if es_desconocido(target) or es_desconocido(value):
         return True
     if target == value or _same_nominal(target, value):
@@ -40,6 +48,11 @@ def is_assignable(target: Optional[Type], value: Optional[Type]) -> bool:
     ):
         return True
     return False
+
+
+def is_bare_error(t: Optional[Type]) -> bool:
+    """¿``t`` es el ``error`` sin envolver (el de un ``catch (e)``)?"""
+    return t is not None and t.kind is TypeKind.ERROR and t.inner is None
 
 
 def unify_literal_null(target: Optional[Type]) -> bool:

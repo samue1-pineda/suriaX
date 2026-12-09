@@ -370,12 +370,14 @@ El tipo ``error``
 (ver :ref:`ref-excepciones`). ``error`` a secas es el tipo de lo que liga un
 ``catch (e)`` sin filtro: un valor cuyo tipo no se conoce al compilar.
 
-.. admonition:: No especificado
-
-   Qué se puede hacer con un ``e`` de tipo ``error`` no está cerrado. Hoy se
-   puede ligar a una variable de cualquier tipo (``var str t = e;``), y si el
-   valor no era de ese tipo el error sale al ejecutar. ``print(e)`` compila y
-   da ``RT006`` al ejecutar.
+Ese ``error`` es **opaco**. Se puede relanzar (``throw e;``) o pasar a algo
+de tipo ``error``, y nada más: ligarlo a otro tipo (``var str t = e;``),
+pasarlo donde se espera otro tipo, operar con él, compararlo, convertirlo
+con ``cast``, escribirlo (``print(e)``, ``f"{e}"``), medirlo, leer un campo
+o llamar un método es ``AST006`` al compilar. Para usar el valor, se atrapa
+con su tipo: ``catch (str e)``, ``catch (Fallo e)``. Así el tipo de lo que
+se usa siempre se conoce al compilar, como en un ``catch`` de Java, y no
+como en Python, donde el fallo llega en el primer uso.
 
 .. _ref-tipos-opacos:
 

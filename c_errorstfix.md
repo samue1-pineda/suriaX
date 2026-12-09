@@ -314,8 +314,6 @@ daba una salida incorrecta o un fallo interno (ver el CHANGELOG). Queda:
 - **[C2-4]** **En un genérico, `{x!r}` de un `T` primitivo no distingue `str` de
   `char`** (el intérprete los representa igual): sale sin comillas.
   Reproducir: `generico_repr i`.
-- **[C2-5]** **`print(e)` con `e` de un `catch` sin filtro** (tipo desconocido) es
-  `RT006` al ejecutar, no un error al compilar. Reproducir: `print_catch i`.
 
 ## 3c. Tercera caza de fallos (2026-11-07)
 
@@ -516,14 +514,6 @@ final (UB-3 a UB-9).
 Lo que la auditoría de tipos encontró y no estaba arriba. El informe
 completo, con lo que sí se cumple, es del mantenedor (`audit/`).
 
-- **[TYP-1]** **`catch (e)` liga el valor a una variable de cualquier tipo sin
-  comprobarlo.** `try { throw 7; } catch (e) { var str t = e; ... }` compila;
-  `t` vale el entero 7, se imprime, y el primer uso como texto (`len(t)`)
-  es ICE000 (`TypeError` de Python en el intérprete). La referencia dice que
-  el error "sale al ejecutar", pero no sale al ligarlo. Hoy: ICE000 al usar
-  `t`. **Decidido** (tanda 0): `error` es opaco; ligarlo a otro tipo es
-  `AST006` al compilar. Prueba: `test_known_decisions.py`
-  (`typ1_catch_binds_any`).
 - **[TYP-2]** **Un `enum` sin datos se convierte solo en `int`**
   (`var int n = Color.BLUE;` compila), y la referencia se contradice: dice
   que la única conversión implícita es el literal con rango, y en la sección

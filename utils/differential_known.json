@@ -105,9 +105,6 @@
  "test/known_issues/programs/ptr_local_escapa.srcx": {
   "vm": "MEM-1"
  },
- "test/known_issues/programs/typ1_catch_binds_any.srcx": {
-  "vm": "TYP-1"
- },
  "test/known_issues/programs/ub1_unicode.srcx": {
   "vm": "VM-6"
  },

@@ -53,6 +53,7 @@ class ExhaustivenessMixin:
             typ = getattr(pattern, "restype", None)
             typ = unwrap(typ, TypeKind.ERROR, keep_bare=True)
             if type_service.es_desconocido(typ) \
+                    or type_service.is_bare_error(typ) \
                     or typ.kind is TypeKind.NULLABLE:
                 opaque = True
             else:
