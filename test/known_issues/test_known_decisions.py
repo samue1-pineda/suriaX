@@ -22,6 +22,11 @@ def test_match_on_int_without_arm_throws():
     interpreter_gives("dec3_match_int_no_arm", [], 70)
 
 
+@known_issue("DEC-4", "'x op= e' evalúa 'e' antes de leer 'x' (F3, también en op=)")
+def test_op_assign_evaluates_value_first():
+    interpreter_gives("dec4_op_assign_value_first", ["11"], 0)
+
+
 @known_issue("C3-16", "'move x;' sin receptor debe destruir x en ese punto")
 def test_move_statement_destroys():
     interpreter_gives("caza3/move_statement_leak", ["free 1", "after"], 0)

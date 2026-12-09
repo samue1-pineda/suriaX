@@ -1,0 +1,8 @@
+#from io #import stdp
+var int g = 0;
+fn f() -> int { g = 10; return 1; }
+fn main() -> int {
+    g += f();
+    stdp.println(f"{g}");
+    return 0;
+}

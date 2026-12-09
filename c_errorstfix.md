@@ -809,6 +809,13 @@ que afirma lo decidido.
   comodín (`case v`) para "cualquier otro valor", y lanzar obligaría a
   reescribir con `if` todo `match` que ignora el resto a propósito. Hoy no
   hace nada. Reproducir: `dec3_match_int_no_arm i`.
+- **[DEC-4]** **`x op= e` evalúa `e` antes de leer `x`** (F3: primero el valor,
+  también en `op=`, como C++17). Con `g += f()` y `f` que pone `g = 10`, debe
+  dar 11; los tres motores dan 1, porque el parser lo reescribe como
+  `g = g + f()` y `g` se lee antes de la llamada. El destino de un `op=` no
+  tiene llamadas (el parser lo exige), así que solo se nota si `e` modifica
+  el destino. Espera a F4: con la asignación como sentencia, `x op= e` baja a
+  un temporal (`t = e; x = x op t`). Reproducir: `dec4_op_assign_value_first i`.
 
 ## Comportamiento indefinido conocido (UB → ICE000)
 
