@@ -31,7 +31,9 @@ class ReturnMixin:
         node.transfers = type_service.owns_resources(
             value_type, self.ctx.scope, self.ctx.table)
         genericos = self._generic_params()
-        if genericos and not _is_pointer(value_type)                 and type_service.mentions_param(value_type, genericos)                 and self._borrow_of(node.value) is None:
+        if genericos and not _is_pointer(value_type) \
+                and type_service.mentions_param(value_type, genericos) \
+                and self._borrow_of(node.value) is None:
             # un 'T' propio se cede; uno prestado se copia (abajo)
             node.transfers = True
         self._no_borrow_surrender(node.value, value_type, "return")

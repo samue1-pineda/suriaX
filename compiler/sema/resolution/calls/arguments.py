@@ -218,7 +218,8 @@ class CallArgumentsMixin:
                 zip(node.args, declared, arg_types), start=1):
             if type_service.mentions_param(declarado, sin_ligar):
                 continue
-            esperado = type_service.substitute(declarado, mapa) if mapa                 else declarado
+            esperado = type_service.substitute(declarado, mapa) if mapa \
+                    else declarado
             ln = getattr(arg, "ln", node.ln)
             col = getattr(arg, "col", node.col)
             if _is_null_literal(arg):

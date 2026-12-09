@@ -168,7 +168,8 @@ class CallMembersMixin:
             for index, (arg, declarado) in enumerate(
                     zip(node.args, declarados), start=2):
                 # sustituido: con 'Vector<R>', 'v.push(r)' también exige 'move'
-                instanciado = type_service.substitute(declarado, mapa)                     if mapa else declarado
+                instanciado = type_service.substitute(declarado, mapa) \
+                        if mapa else declarado
                 self._transferred_argument(
                     f"{owner}.{callee.member}", index, arg, instanciado)
             if type_service.mentions_param(

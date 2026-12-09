@@ -32,7 +32,8 @@ def _paren_statement(cursor: Cursor, ctx: ParserContext) -> ast.Statement:
     expresiones (si falla con forma de tipo, el error pide ``var``).
     """
     nxt = cursor.peek(1).type
-    if (nxt is TokenType.FUNCTION and cursor.peek(2).type is TokenType.L_PAREN)             or nxt in _TYPE_ONLY_STARTS:
+    if (nxt is TokenType.FUNCTION and cursor.peek(2).type is TokenType.L_PAREN) \
+            or nxt in _TYPE_ONLY_STARTS:
         return parse_var_decl(cursor, ctx)
     start = cursor.pos
     try:
