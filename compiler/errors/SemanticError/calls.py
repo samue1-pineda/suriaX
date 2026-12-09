@@ -79,3 +79,18 @@ class FunctionParameterEscapeError(SemanticError):
 
     def __init__(self, message: str, **kwargs):
         super().__init__(message, code="SEM051", **kwargs)
+
+
+class LambdaBorrowConflictError(SemanticError):
+    """Una ``lambda`` que lee ``x`` en la misma llamada que un préstamo
+    mutable de ``x`` (``apply(&x, lambda ...: ... x ...)``, o
+    ``x.metodo(lambda ...)`` con un receptor ``mutable``).
+
+    La lambda no escapa de la llamada (``SEM050``/``SEM051``), pero mientras
+    la llamada corre la función puede escribir ``x`` por el puntero y la
+    lambda leerlo a medias. La comprobación es local: mira los argumentos de
+    esa llamada y no sigue a un ``ptr mutable`` guardado en otra variable.
+    """
+
+    def __init__(self, message: str, **kwargs):
+        super().__init__(message, code="SEM052", **kwargs)

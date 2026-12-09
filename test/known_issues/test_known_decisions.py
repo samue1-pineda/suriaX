@@ -32,11 +32,6 @@ def test_chained_assignment_rejected():
     rejected_at_compile("chained_assignment")
 
 
-@known_issue("DEC-2", "una lambda que captura x no puede ir con un préstamo mutable de x en la misma llamada")
-def test_lambda_with_mutable_borrow_rejected():
-    rejected_at_compile("lambda_captures_mut_borrow")
-
-
 @known_issue("C3-21", "dos préstamos mutables simultáneos del mismo lugar deben rechazarse al compilar")
 def test_two_mutable_borrows_rejected():
     rejected_at_compile("caza3/two_mut_borrows")

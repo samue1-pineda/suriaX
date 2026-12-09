@@ -377,10 +377,14 @@ función que la recibe solo puede llamarla o pasarla a otro parámetro de tipo
 función (``SEM051``), nunca guardarla. Así que la lambda termina antes de que
 termine esa llamada, y lo que captura sigue vivo mientras tanto.
 
-Lo que la regla no cubre: mientras la lambda corre, la función que la
-recibió puede estar modificando lo mismo que la lambda lee
-(``v.sort_by(...)`` con una lambda que lee ``v``). Hoy eso es un error al
-ejecutar (``RT001``).
+Falta una cosa: mientras la lambda corre, la función que la recibió puede
+estar modificando lo mismo que la lambda lee. Si esa misma llamada presta
+``x`` como ``mutable`` (``apply(&x, ...)`` hacia un ``ptr mutable``, o
+``v.sort_by(...)``, cuyo receptor es ``mutable``) y una lambda de la llamada
+lee ``x``, el programa no compila (``SEM052``). La comprobación es local:
+mira por la raíz (``&q.a`` y una lambda que lee ``q.b`` también se rechazan)
+y no sigue a un ``ptr mutable`` guardado antes en otra variable, que sigue
+siendo un error al ejecutar (``RT001``).
 
 .. _ref-arenas:
 

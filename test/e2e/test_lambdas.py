@@ -86,7 +86,10 @@ def test_block_form_returns_from_the_lambda_not_from_the_function():
 def test_a_capture_is_read_live_not_copied():
     """La lambda lee la variable, no una copia tomada al escribirla: si la
     funcion que la recibe cambia el valor (por un puntero que le dio quien la
-    escribio) entre dos llamadas, la segunda llamada ve el valor nuevo."""
+    escribio) entre dos llamadas, la segunda llamada ve el valor nuevo.
+
+    Con '&n' en la misma llamada es SEM052; a traves de un puntero guardado
+    la comprobacion local no lo ve, y la lectura viva se nota."""
     _output(HEAD + "fn change_between(int ptr mutable p, fn(int) -> int f) -> int {\n"
             "    var int a = f(0);\n"
             "    p[0] = 50;\n"
@@ -94,7 +97,8 @@ def test_a_capture_is_read_live_not_copied():
             "}\n"
             "fn main() -> int {\n"
             "    var int n = 1;\n"
-            "    var int r = change_between(&n, lambda (int x) -> int: n);\n"
+            "    var int ptr mutable p = &n;\n"
+            "    var int r = change_between(p, lambda (int x) -> int: n);\n"
             "    stdp.println(f\"{r} {n}\");\n"
             "    return 0;\n}\n", "51 50\n")
 
@@ -180,13 +184,41 @@ def test_a_block_lambda_that_falls_off_the_end_is_a_runtime_error():
     assert "lambda de la linea 6" in text and "sin devolver" in text, text
 
 
-def test_reading_what_the_callee_is_moving_is_a_runtime_error():
-    """Lo que la regla no cubre (como el resto de los prestamos): la lambda
-    lee 'v' mientras 'sort_by' tiene sus elementos fuera de su sitio. Es un
-    error de ejecucion explicito (RT001), no un valor equivocado."""
+def test_a_lambda_cannot_read_what_the_same_call_borrows_mutably():
+    """SEM052 (F9): la lambda lee 'v' y 'sort_by' recibe 'v' como receptor
+    'mutable'; mientras ordena, sus elementos estan fuera de su sitio."""
     code, out, err = run_source(
         HEAD + "fn main() -> int {\n" + _ints("v", [3, 1, 2]) +
         "    v.sort_by(lambda (int ptr a, int ptr b) -> int { var int s = v.get(0); return a[0] - b[0]; });\n"
+        "    return 0;\n}\n", args=["--run", "interpreter"])
+    text = out + err
+    assert code != 0, text
+    assert "SEM052" in text and "receptor 'v'" in text, text
+
+
+def test_a_lambda_and_a_mutable_argument_of_the_same_variable():
+    """SEM052 tambien con un argumento '&x' (o '&x.campo') hacia un 'ptr mutable'."""
+    for borrow, reads in (("&n", "n"), ("&q.a", "q.b")):
+        code, out, err = run_source(
+            HEAD + "struct { int a; int b; } Q;\n"
+            "fn apply(int ptr mutable p, fn(int) -> int f) -> void { p[0] = f(1); }\n"
+            "fn main() -> int {\n"
+            "    var int n = 5;\n"
+            "    var Q q = Q{ a: 1, b: 2 };\n"
+            f"    apply({borrow}, lambda (int x) -> int: x + {reads});\n"
+            "    return 0;\n}\n", args=["--run", "interpreter"])
+        text = out + err
+        assert code != 0 and "SEM052" in text, (borrow, text)
+
+
+def test_reading_what_the_callee_is_moving_through_a_pointer_is_a_runtime_error():
+    """Lo que la comprobacion local no ve: el receptor es un puntero guardado
+    en otra variable. Sigue siendo un error de ejecucion explicito (RT001),
+    no un valor equivocado, hasta el verificador de prestamos (F7)."""
+    code, out, err = run_source(
+        HEAD + "fn main() -> int {\n" + _ints("v", [3, 1, 2]) +
+        "    var vec.Vector<int> ptr mutable pv = &v;\n"
+        "    pv.sort_by(lambda (int ptr a, int ptr b) -> int { var int s = v.get(0); return a[0] - b[0]; });\n"
         "    return 0;\n}\n", args=["--run", "interpreter"])
     text = out + err
     assert code != 0, text

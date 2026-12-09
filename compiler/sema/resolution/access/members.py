@@ -6,6 +6,7 @@ from compiler.errors import SemanticError
 from compiler.syntax import ast_nodes as ast
 from compiler.syntax.types_ast import META_TYPE, Type, core_nominal_name, function_of
 from typing import Optional
+from ...context import SemanticContext
 from ... import type_service
 from ...extensions import format_type
 from ...symbol_table import Symbol, SymbolKind
@@ -15,6 +16,8 @@ from ..type_utils import _core, _is_bare_param, _is_pointer
 
 
 class MembersAccessMixin:
+    ctx: SemanticContext   # lo pone ScopeResolver
+
     __slots__ = ()
 
     def _expr_member(self, node: ast.MemberAccess) -> Optional[Type]:
@@ -47,6 +50,8 @@ class MembersAccessMixin:
                 ))
                 return None
             self.ctx.usar(base, obj.ln, obj.col)
+            # 'q.w' dentro de una lambda también captura 'q'
+            self._capture_of(base, obj.name)
             if base.kind is SymbolKind.IMPORT:
                 member = self._resolve_import_member(base, node)
                 return self._member_value_type(member, node)

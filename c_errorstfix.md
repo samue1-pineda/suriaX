@@ -752,9 +752,6 @@ quien las encuentra suele pensar que algo se rompió. Cada uno se ve con
   (`SEM044`). Un "modo no seguro" para escapar de estas reglas, como el
   `unsafe` de Rust, está anotado como idea para después
   ([ROADMAP](ROADMAP.md#después-de-la-041-ideas-y-lo-decidido)). (`l01_lambda_escapa`, `l02_generica_valor`)
-- **[LIM-2]** **Una lambda que lee lo que la función que la recibe está modificando**
-  (`v.sort_by` con una lambda que lee `v`) es `RT001` al ejecutar: no se
-  detecta al compilar. (`l03_lambda_lee_v`)
 - **[LIM-3]** **Un enum sin datos no cumple `Print`**: al ejecutar es un entero, y su
   `__print__` no se llamaría. (`l04_enum_print`)
 - **[LIM-4]** No hay bucle `for` ni un concepto de recorrido (iterador o rango): todo
@@ -803,10 +800,6 @@ que afirma lo decidido.
 
 - **[DEC-1]** **La asignación es una sentencia**: `x = y = 3` y `print(x = 3)`
   no deben compilar. Hoy compilan (`3 3`). Reproducir: `chained_assignment i`.
-- **[DEC-2]** **Una lambda que captura `x` no puede ir en la misma llamada que
-  un préstamo mutable de `x`**: `apply(&x, lambda (int a) -> int: a + x)`
-  debe rechazarse al compilar. Hoy compila y da `6`. Reproducir:
-  `lambda_captures_mut_borrow i`.
 
 ## Comportamiento indefinido conocido (UB → ICE000)
 

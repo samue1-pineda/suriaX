@@ -387,6 +387,7 @@ SEM — semántica
 .. _SEM049-def:
 .. _SEM050-def:
 .. _SEM051-def:
+.. _SEM052-def:
 
 
 .. table::
@@ -570,6 +571,12 @@ SEM — semántica
                                                tipo función (guardarlo, devolverlo, compararlo,
                                                pasarlo a un ``T``): es prestado, puede ser una
                                                lambda. Para guardarlo, ``(fn(...) -> R)?``.
+   ``SEM052``  LambdaBorrowConflictError       Una ``lambda`` lee ``x`` en la misma llamada que
+                                               presta ``x`` como ``mutable`` (``apply(&x, ...)``
+                                               hacia un ``ptr mutable``, o ``x.m(...)`` con
+                                               receptor ``mutable``). Se mira solo esa llamada:
+                                               un ``ptr mutable`` guardado antes sigue siendo
+                                               ``RT001`` al ejecutar.
    ==========  ==============================  ====================================================
 
 .. _hir-errores:

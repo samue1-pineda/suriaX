@@ -159,6 +159,17 @@ diferencial del póster.
 
 ### Corregido
 
+- **Una lambda no puede leer lo que la misma llamada presta como `mutable`**
+  (`SEM052`, antes `DEC-2` y `LIM-2`). `apply(&x, lambda ...: ... x ...)`
+  hacia un `ptr mutable`, o `v.sort_by(...)` (receptor `mutable`) con una
+  lambda que lee `v`, compilaban; la función podía escribir `x` mientras la
+  lambda lo leía, y en `sort_by` salía `RT001` al ejecutar. Ahora no
+  compilan. Es la decisión F9 de la tanda 0: una comprobación local, por la
+  raíz del lugar (`&q.a` con una lambda que lee `q.b` también se rechaza);
+  un `ptr mutable` guardado antes en otra variable sigue siendo `RT001`
+  hasta el verificador de préstamos. De paso, leer un campo de un local
+  dentro de una lambda (`q.w`) lo anota como captura en `Lambda.captures`,
+  que antes lo omitía.
 - **El `e` de un `catch (e)` sin tipo es opaco** (antes `TYP-1` y `C2-5`). Se podía
   ligar a una variable de cualquier tipo (`var str t = e;` con un `7`
   lanzado) y el fallo salía en el primer uso, como ICE000; `print(e)` daba

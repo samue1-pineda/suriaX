@@ -4,17 +4,70 @@ from __future__ import annotations
 
 from compiler.errors import ASTError, SemanticError
 from compiler.syntax import ast_nodes as ast
-from compiler.syntax.types_ast import Type, TypeKind
+from compiler.syntax.types_ast import Type, TypeKind, unwrap
 from typing import Optional
 from ... import type_service
+from ...context import SemanticContext
 from ...extensions import format_type
 from ...symbol_table import Symbol, SymbolKind
 from ..constants import _DEDUCTION_RULE
-from ..node_utils import _call_name, _is_null_literal
+from ..node_utils import _call_name, _is_null_literal, _text_of
 from ..type_utils import _core
 
 
+def place_root(expr) -> Optional[str]:
+    """La variable al principio de la ruta ``expr`` (``c`` en ``c.a[i].b``),
+    o ``None`` si no empieza en un nombre."""
+    while isinstance(expr, (ast.MemberAccess, ast.Index)):
+        expr = expr.obj
+    return expr.name if isinstance(expr, ast.Identifier) else None
+
+
+def _mutable_borrows(args, params) -> list[tuple[str, str]]:
+    """Los ``&lugar`` de ``args`` que llegan a un parámetro ``ptr mutable``:
+    pares (raíz, ``'&lugar'``)."""
+    borrows = []
+    for arg, param in zip(args, params, strict=False):
+        if not isinstance(arg, ast.AddrOf) or not getattr(arg, "mut", False):
+            continue
+        ptr = unwrap(param, TypeKind.NULLABLE)
+        if ptr is None or ptr.kind is not TypeKind.POINTER or not ptr.mut:
+            continue
+        root = place_root(arg.operand)
+        if root is not None:
+            borrows.append((root, f"'&{_text_of(arg.operand)}'"))
+    return borrows
+
+
+def lambda_borrow_conflict(ctx: SemanticContext, name: str,
+                           node: ast.Call, borrows: list[tuple[str, str]]) -> None:
+    """SEM052: una lambda de esta llamada lee lo que otro argumento (o el
+    receptor) presta como ``mutable``. ``borrows`` son pares (raíz,
+    texto del préstamo). Solo ve los argumentos: un ``ptr mutable`` ya
+    guardado en otra variable lo sigue detectando el runtime (RT001)."""
+    if not borrows:
+        return
+    for arg in node.args:
+        if not isinstance(arg, ast.Lambda):
+            continue
+        for root, written in borrows:
+            if root not in arg.captures:
+                continue
+            ctx.error(SemanticError.LambdaBorrowConflictError(
+                f"'{name}' recibe {written}, un préstamo mutable de "
+                f"'{root}', y una lambda que lee '{root}': mientras la "
+                f"llamada corre, '{name}' puede modificar '{root}' por el "
+                "puntero a la vez que la lambda lo lee. Lee antes lo que "
+                f"la lambda necesita de '{root}' en otra variable "
+                "y que la lambda use esa",
+                line=arg.ln, column=arg.col,
+            ))
+            break
+
+
 class CallArgumentsMixin:
+    ctx: SemanticContext   # lo pone ScopeResolver
+
     __slots__ = ()
 
     def _check_call(self, symbol: Symbol, node: ast.Call,
@@ -224,3 +277,6 @@ class CallArgumentsMixin:
             else:
                 # sustituido: un 'T' instanciado con destructor también exige 'move'
                 self._transferred_argument(name, index, arg, param_type)
+        if only is None:
+            lambda_borrow_conflict(
+                self.ctx, name, node, _mutable_borrows(node.args, expected))

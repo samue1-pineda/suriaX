@@ -15,6 +15,7 @@ from ...symbol_table import SymbolKind
 from ..constants import _FROM_RECEIVER, _LENGTH_NAMES, _NOT_BOUND, _PRINTABLE_PRIMITIVES
 from ..node_utils import _text_of
 from ..type_utils import _core, _is_bare_param, _is_pointer, opaque_error_use
+from .arguments import _mutable_borrows, lambda_borrow_conflict, place_root
 
 
 class CallMembersMixin:
@@ -154,6 +155,16 @@ class CallMembersMixin:
                                      "host" if dunder.prototype else "")
             self._check_method_args(f"{owner}.{callee.member}", node, dunder,
                                     declarados, mapa, arg_types)
+            borrows = _mutable_borrows(node.args, [
+                type_service.substitute(d, mapa) if mapa else d
+                for d in declarados])
+            receiver_root = place_root(obj) if receptor is not None \
+                and _is_pointer(receptor) and receptor.mut else None
+            if receiver_root is not None:
+                borrows.append((receiver_root,
+                                f"el receptor '{_text_of(obj)}'"))
+            lambda_borrow_conflict(self.ctx, f"{_text_of(obj)}.{callee.member}",
+                                   node, borrows)
             for index, (arg, declarado) in enumerate(
                     zip(node.args, declarados), start=2):
                 # sustituido: con 'Vector<R>', 'v.push(r)' también exige 'move'
