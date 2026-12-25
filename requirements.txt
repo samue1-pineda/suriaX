@@ -17,7 +17,7 @@
 #   propio hir.proto (V0/src/HIR/{schema,wire}.py). Ver PROTOBUF_BRIDGE.md
 #   secc. 2 — el motivo es que protoc y el runtime se instalan por vias
 #   distintas y tienen que ser compatibles entre si, cosa que nada garantiza.
-protobuf==7.36.2   # OPCIONAL: solo para la comprobacion cruzada del codec
+protobuf==7.37.1   # OPCIONAL: solo para la comprobacion cruzada del codec
                    # (test_hir_reproducible); sin el, esa prueba se salta y
                    # todo lo demas funciona igual
 
